@@ -1,0 +1,4 @@
+# Only the app (index.html) is published. Keep local notes and backups out.
+*.bak
+*.before-*.html
+Character Forge TODO.md
