@@ -1,0 +1,62 @@
+# Changelog
+
+## v1.0 — 2026-12-07
+
+### Gear and feats
+- Armor types and weapon descriptions.
+- Custom items, which you can save to Homebrew.
+- Custom feats.
+
+### Play sheet
+- **Dice:** the tray starts collapsed and shows each result in a pill. Roll pills, and Normal/Adv/Dis buttons on the dice bar.
+- **Spell slots:** using one shows a toast with Undo. Undo also ends or restores concentration.
+- **HP and conditions:** HP buttons for −5, −1, +1 and +5. Conditions and exhaustion tracking.
+- **Desktop layout:** tabs for Spells, Features, Gear, and Story & notes. Sheet actions sit in the header.
+- **Phone layout:** a vitals strip at the top and a More menu.
+- **Smaller changes:**
+  - The story is now editable.
+  - The skill list can show Trained or All.
+  - Player only shows when it's filled in.
+  - XP is gone.
+
+### Look and feel
+- Redesign with embedded Alegreya fonts.
+- Parchment background on the sheet and in print.
+- Warm "candlelit" dark mode.
+- Chips and bigger tap targets.
+
+### Phone
+- The header is one row.
+- Vitals stay pinned to the top.
+- Tab bar along the bottom and a dice bar docked above it.
+
+### Home
+- Starter heroes with difficulty badges.
+- Each character card shows level, AC and HP, with Play as the main button.
+- ⋯ menus on cards and a Backup menu.
+- "v1.0" label at the bottom of the page.
+
+### Builder
+- Class now comes before Race, with ★ badges.
+- Calmer step checkmarks.
+- The last step is now "Story & Review".
+- Ability cards show the modifier first.
+- Optional sections.
+- Preset portraits.
+- A 🎲 Roll idea button.
+- Fixed: progress carried over when you switched characters.
+- Fixed: a new character showed "✓ Ready" too early. It now says "In progress".
+
+### Performance and offline
+- The parchment texture is drawn once instead of every time.
+- Notes no longer slow down while you type.
+- The app works offline and can be installed to the home screen.
+
+### Fixes
+- Five copy bugs.
+- The "choose a class" text.
+- The name warning appeared too early.
+- The conditions box caused sideways scrolling on phones.
+
+## First release — 2026-12-05
+- Character Forge app added.
