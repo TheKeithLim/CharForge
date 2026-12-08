@@ -1,4 +1,7 @@
-# Only the app (index.html) is published. Keep local notes and backups out.
+# GitHub Pages publishes the repo root. Keep local notes, backups and test output out.
 *.bak
 *.before-*.html
 Character Forge TODO.md
+node_modules/
+test-results/
+playwright-report/

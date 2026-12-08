@@ -1,0 +1,58 @@
+// Every main screen opens without errors and fits its width.
+import { test, expect } from "@playwright/test";
+import { PHONE, trackErrors, startHero, go } from "./helpers.mjs";
+
+const screens = (id) => [
+  ["Home", "#/"],
+  ["Concept step", `#/build/${id}/concept`],
+  ["Class step", `#/build/${id}/class`],
+  ["Story step", `#/build/${id}/details`],
+  ["Play sheet", `#/sheet/${id}`],
+  ["Print view", `#/print/${id}`],
+  ["Rules", "#/rules"],
+  ["Homebrew", "#/homebrew"],
+];
+
+for (const [label, opts] of [["desktop", { viewport: { width: 1280, height: 850 } }], ["phone", PHONE]]) {
+  test.describe(label, () => {
+    test.use(opts);
+    test("screens load without errors or sideways scrolling", async ({ page }) => {
+      const errors = trackErrors(page);
+      const id = await startHero(page);
+      for (const [name, hash] of screens(id)) {
+        await go(page, hash);
+        await expect(page.locator("main"), name).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+        expect(overflow, `${name} scrolls sideways`).toBe(false);
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
+test("desktop header stays on one row, even with a long name", async ({ page }) => {
+  await startHero(page);
+  await page.getByLabel(/Character name/).fill("Seraphina Wintermoor of the Silver Vale");
+  const id = await page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0].id);
+  await go(page, `#/sheet/${id}`);
+  for (let w = 1300; w >= 900; w -= 50) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const h = await page.locator(".topbar").evaluate((t) => t.getBoundingClientRect().height);
+    expect(h, `header height at ${w}px`).toBeLessThan(80);
+  }
+});
+
+test("phone: pinned sheet controls leave most of the screen for content", async ({ browser }) => {
+  const page = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await page.mouse.wheel(0, 900);
+  await page.waitForTimeout(300);
+  const share = await page.evaluate(
+    () =>
+      [".cf-vitals", ".roll-tray", ".cf-qnav"]
+        .map((s) => document.querySelector(s).getBoundingClientRect().height)
+        .reduce((a, b) => a + b, 0) / innerHeight,
+  );
+  expect(share).toBeLessThan(0.36);
+});
