@@ -12,6 +12,7 @@
 - A failed import no longer adds the file's homebrew anyway. Files holding only homebrew still import.
 - The "Imported …" message now shows when the file also contained homebrew.
 - Back on the Rules and Homebrew pages no longer leaves the app when you opened them directly or arrived from another site.
+- Uploaded portraits with a transparent background no longer turn black. Ordinary photos are still saved as small JPEGs.
 
 ### Offline and install
 - When a newer version has been published, a "A new version of Character Forge is ready" message with a Reload button appears. Before, you saw the old version until a later visit, with no sign an update was waiting.
@@ -21,6 +22,7 @@
 ### Look and feel
 - Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
 - Light mode: grey helper text and the gold help icon are a little darker, to meet contrast guidelines.
+- Desktop header: a long character name is shortened with "…" instead of pushing the buttons onto a second row. Around tablet width (1010px and below), the sheet actions fold into the ⋯ menu sooner.
 - Phone play sheet: the pinned vitals strip is shorter, the dice bar sits flush on the tab bar, and the tab bar shows an edge shadow when more tabs are off-screen.
 
 ## v1.0 — 2026-12-07
