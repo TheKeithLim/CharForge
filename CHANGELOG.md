@@ -10,6 +10,11 @@
 - The play sheet no longer calls a missing name an "unfinished choice". It says the hero is ready to play and links straight to the name field, matching the Home card.
 - Deleting a character also clears its saved builder progress.
 
+### Look and feel
+- Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
+- Light mode: grey helper text and the gold help icon are a little darker, to meet contrast guidelines.
+- Phone play sheet: the pinned vitals strip is shorter, the dice bar sits flush on the tab bar, and the tab bar shows an edge shadow when more tabs are off-screen.
+
 ## v1.0 — 2026-12-07
 
 ### Gear and feats
