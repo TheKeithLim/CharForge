@@ -5,6 +5,10 @@
 ### Fixes
 - Saved characters or homebrew that can't be read are no longer erased. The original data is kept under a `.recovered-…` key in browser storage and a message explains what happened. If there's no room to keep a copy, saving pauses instead of overwriting.
 - A custom item saved to Homebrew from the play sheet was lost the next time you edited Homebrew in the same session.
+- Clicking a starter hero again reopens the one you haven't touched yet, instead of adding another "Unnamed hero" each time.
+- A starter hero no longer opens with a red "Give your character a name" error. It appears once you leave the step without a name.
+- The play sheet no longer calls a missing name an "unfinished choice". It says the hero is ready to play and links straight to the name field, matching the Home card.
+- Deleting a character also clears its saved builder progress.
 
 ## v1.0 — 2026-12-07
 
