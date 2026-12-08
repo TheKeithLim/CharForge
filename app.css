@@ -6944,3 +6944,114 @@ html[data-theme="light"] body:has(.sheet) {
   color: var(--ink);
   background: var(--accent-soft);
 }
+/* Tooltips: dark panel with light text in every theme (in dark mode the text
+   colour is light, so it can't be the background). */
+.tip {
+  background: #2a2117;
+  color: #fdf7ea;
+}
+@media screen {
+  html[data-theme="dark"] .tip {
+    background: #362b21;
+    border: 1px solid rgba(223, 172, 82, 0.45);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .tip {
+    background: #362b21;
+    border: 1px solid rgba(223, 172, 82, 0.45);
+  }
+}
+/* "All actions" expands the list of standard actions. */
+.cf-all-acts summary {
+  cursor: pointer;
+  list-style: none;
+}
+.cf-all-acts summary::-webkit-details-marker {
+  display: none;
+}
+.cf-all-acts-tog {
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.cf-all-acts-tog::after {
+  content: " ▾";
+}
+.cf-all-acts[open] .cf-all-acts-tog::after {
+  content: " ▴";
+}
+.cf-all-acts summary:hover .cf-all-acts-tog {
+  color: var(--ink);
+}
+.cf-all-acts dl {
+  margin: 0.6rem 0 0.1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.cf-all-acts dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.75rem;
+}
+.cf-all-acts dt {
+  font-weight: 700;
+}
+.cf-all-acts dd {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .cf-all-acts dl > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+/* Attack rolls on action cards keep the full Roll style, like damage rolls. */
+.act-card .roll-btn.cf-d20 {
+  background: #f7ecda !important;
+  border-color: rgba(139, 74, 30, 0.42) !important;
+  box-shadow: 0 1px 0 var(--line-strong);
+  padding: 0.15rem 0.5rem !important;
+}
+.act-card .roll-btn.cf-d20 .die-icon {
+  filter: none !important;
+  opacity: 1 !important;
+}
+.act-card .roll-btn.cf-d20:hover,
+.act-card .roll-btn.cf-d20:focus-visible {
+  background: #2b2118 !important;
+  border-color: #2b2118 !important;
+  color: #fdf7ea;
+}
+@media screen {
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20 {
+    background: #2d241c !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20 .die-icon {
+    opacity: 1 !important;
+  }
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20:hover,
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20:focus-visible {
+    background: #dfac52 !important;
+    border-color: #dfac52 !important;
+    color: #171310;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .act-card .roll-btn.cf-d20 {
+    background: #2d241c !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+  html:not([data-theme]) .act-card .roll-btn.cf-d20 .die-icon {
+    opacity: 1 !important;
+  }
+  html:not([data-theme]) .act-card .roll-btn.cf-d20:hover,
+  html:not([data-theme]) .act-card .roll-btn.cf-d20:focus-visible {
+    background: #dfac52 !important;
+    border-color: #dfac52 !important;
+    color: #171310;
+  }
+}

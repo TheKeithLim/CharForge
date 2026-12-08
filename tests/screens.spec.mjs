@@ -147,3 +147,36 @@ test("conditions list opens and closes with a clearly named toggle", async ({ pa
   await expect(page.getByRole("button", { name: "+ Petrified" })).toHaveCount(0);
   await expect(more).toBeVisible();
 });
+
+test("Actions heading lists the options, and All actions expands the full list", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page, "Champion Fighter");
+  await go(page, `#/sheet/${id}`);
+  expect(await page.locator(".act-action h4").innerText()).toBe("Actions – Attack, Cast a Spell, Dash, Dodge, Help, Hide…");
+  const all = page.locator(".cf-all-acts");
+  await expect(all.getByText("Grapple", { exact: true })).toBeHidden();
+  await all.getByText("All actions").click();
+  for (const a of ["Attack", "Grapple", "Shove", "Dash", "Disengage", "Dodge", "Help", "Hide", "Ready", "Search", "Use an Object"])
+    await expect(all.getByText(a, { exact: true })).toBeVisible();
+});
+
+test("tooltips are readable in dark mode", async ({ browser }) => {
+  const page = await (await browser.newContext({ colorScheme: "dark", viewport: { width: 1280, height: 800 } })).newPage();
+  const id = await startHero(page, "Champion Fighter");
+  await go(page, `#/sheet/${id}`);
+  await page.locator(".act-action h4 .term-btn").hover();
+  const [bg, fg] = await page.locator(".act-action h4 .tip").evaluate((t) => {
+    const cs = getComputedStyle(t);
+    return [cs.backgroundColor, getComputedStyle(t.querySelector(".tip-what")).color];
+  });
+  // Luminance from an rgb() string.
+  const lum = (c) => {
+    const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
+});

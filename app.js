@@ -35862,8 +35862,9 @@ function im({ title: n, children: o, onClose: u }) {
 const Sw = [
   {
     id: "action",
-    label: "Action",
-    help: "Your main thing each turn: attack, cast a spell, Dash, Dodge, Help, Hide…",
+    label: "Actions",
+    help: "Attack, Cast a Spell, Dash, Dodge, Help, Hide…",
+    tip: "Your main thing each turn. You get one action on your turn; open “All actions” below for every option.",
   },
   {
     id: "bonus",
@@ -35875,6 +35876,57 @@ const Sw = [
     label: "Reaction",
     help: "An instant response, even on someone else’s turn. One per round.",
   },
+];
+// Every action anyone can take in combat (Player's Handbook, chapter 9).
+const cfActions = [
+  [
+    "Attack",
+    "Make one melee or ranged attack (more if you have Extra Attack).",
+  ],
+  [
+    "Grapple",
+    "Replaces one attack. Your Athletics against their Athletics or Acrobatics; if you win, their speed is 0 until they break free.",
+  ],
+  [
+    "Shove",
+    "Replaces one attack. Same contest as a grapple; if you win, knock them prone or push them 5 feet away.",
+  ],
+  [
+    "Cast a Spell",
+    "Cast a spell that takes 1 action. Bonus-action and reaction spells use those instead.",
+  ],
+  [
+    "Dash",
+    "Move again: you gain extra movement equal to your speed this turn.",
+  ],
+  [
+    "Disengage",
+    "Your movement doesn't provoke opportunity attacks for the rest of the turn.",
+  ],
+  [
+    "Dodge",
+    "Until your next turn, attacks against you have disadvantage (if you can see the attacker) and you make Dexterity saves with advantage.",
+  ],
+  [
+    "Help",
+    "Give an ally advantage on their next ability check, or on their next attack against a creature within 5 feet of you.",
+  ],
+  [
+    "Hide",
+    "Make a Dexterity (Stealth) check to hide. You need somewhere to hide, out of sight.",
+  ],
+  [
+    "Ready",
+    "Pick a trigger and an action. When the trigger happens before your next turn, you take that action with your reaction.",
+  ],
+  [
+    "Search",
+    "Look for something: a Wisdom (Perception) or Intelligence (Investigation) check.",
+  ],
+  [
+    "Use an Object",
+    "Use something that takes an action, such as drinking a potion, or handle a second object this turn.",
+  ],
 ];
 function Ly(n) {
   return /^bonus action\b|as a bonus action/i.test(n)
@@ -36080,11 +36132,11 @@ function Nw({ d: n, casters: o }) {
                   l.jsxs("h4", {
                     children: [
                       l.jsx($, {
-                        entry: { title: c.label, text: c.help },
+                        entry: { title: c.label, text: c.tip ?? c.help },
                         mark: !1,
                         children: c.label,
                       }),
-                      " ",
+                      " – ",
                       l.jsx("span", {
                         className: "muted small",
                         children: c.help,
@@ -36136,13 +36188,35 @@ function Nw({ d: n, casters: o }) {
                       c.id === "action" &&
                         l.jsx("li", {
                           className: "act-card basic",
-                          children: l.jsxs("div", {
-                            className: "small",
+                          children: l.jsxs("details", {
+                            className: "small cf-all-acts",
                             children: [
-                              l.jsx("strong", {
-                                children: "Always available:",
+                              l.jsxs("summary", {
+                                children: [
+                                  l.jsx("strong", {
+                                    children: "Always available:",
+                                  }),
+                                  " Dash, Dodge, Disengage, Help, Hide, Ready, Search, Use an Object. ",
+                                  l.jsx("span", {
+                                    className: "cf-all-acts-tog",
+                                    children: "All actions",
+                                  }),
+                                ],
                               }),
-                              " Dash (move again), Dodge (attacks against you have disadvantage), Disengage (move away safely), Help, Hide, Ready, Use an Object.",
+                              l.jsx("dl", {
+                                children: cfActions.map(([t, x]) =>
+                                  l.jsxs(
+                                    "div",
+                                    {
+                                      children: [
+                                        l.jsx("dt", { children: t }),
+                                        l.jsx("dd", { children: x }),
+                                      ],
+                                    },
+                                    t,
+                                  ),
+                                ),
+                              }),
                             ],
                           }),
                         }),
@@ -36172,7 +36246,7 @@ function Nw({ d: n, casters: o }) {
           children: [
             l.jsxs("h4", {
               children: [
-                "Reaction ",
+                "Reaction – ",
                 l.jsx("span", {
                   className: "muted small",
                   children: "An instant response, even on someone else’s turn.",

@@ -13,6 +13,8 @@
 - On phones, Home shows "Character Forge" in the header.
 
 ### Play sheet
+- Tooltips are readable in dark mode. Before, they showed white text on a light panel.
+- The combat section's first heading reads "Actions – Attack, Cast a Spell, Dash, Dodge, Help, Hide…". "All actions" under it expands every action you can take (Attack, Grapple, Shove, Cast a Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object), with a line on what each does.
 - Short rest and Long rest are now one "Rest" menu in the top bar.
 - On phones, tapping a rules term (like Charisma) shows its explanation in a panel above the bottom bars. Before, it could run off the right side of the screen.
 
