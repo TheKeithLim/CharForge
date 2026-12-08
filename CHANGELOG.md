@@ -4,6 +4,7 @@
 
 ### Builder
 - The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
+- Bigger text on builder option cards: the gold summary line, the description (with more line spacing) and the difficulty badges. Compact grids keep their smaller text.
 
 ## Unreleased
 
