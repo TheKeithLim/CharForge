@@ -4,6 +4,7 @@
 
 ### Play sheet (phone)
 - Once you scroll, the pinned AC/HP strip folds into one slim row with a ± button. Tap it to damage or heal, and tap × to fold it again. The pinned controls now take about 27% of the screen instead of a third. At the top of the sheet the full controls show as before.
+- The dice bar at the bottom stays on one row. Before, a note like "Took 3 damage." pushed the Normal / Adv / Dis switch onto two lines. On phones such notes now stay beside the control that made them (and in the roll log). The bar shows only roll results, and on very narrow screens just the total.
 
 ### Builder
 - The live summary now lists "Give your character a name" for an unnamed starter, matching the "1" on the step list, instead of saying "Work through the steps".

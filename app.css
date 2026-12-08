@@ -6720,3 +6720,41 @@ html[data-theme="light"] body:has(.sheet) {
     margin-bottom: 0.35rem;
   }
 }
+/* The closed dice bar stays on one row: the Normal/Adv/Dis switch and Show
+   keep their size, and the last-roll pill shrinks and truncates instead. */
+.roll-tray .cf-advseg,
+.roll-head > .link,
+.roll-title {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.roll-tray .cf-advseg button {
+  white-space: nowrap;
+}
+.roll-head > .cf-peek {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.roll-head > .cf-peek strong {
+  flex-shrink: 0;
+}
+/* On phones, a plain note (such as "Took 3 damage.") already shows beside the
+   control that made it, so the dice bar keeps its room for roll results. The
+   note stays in the page for screen readers and in the roll log. */
+@media (max-width: 720px) {
+  .roll-head > .cf-peek.cf-note {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+}
+@media (max-width: 359px) {
+  .roll-head > .cf-peek .cf-peek-lbl {
+    display: none;
+  }
+}

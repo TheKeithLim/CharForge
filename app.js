@@ -34262,7 +34262,7 @@ function ow({ children: n }) {
                   "button",
                   {
                     type: "button",
-                    className: "cf-peek",
+                    className: x.result ? "cf-peek" : "cf-peek cf-note",
                     onClick: () => p(!0),
                     title: x.text,
                     "aria-live": "polite",

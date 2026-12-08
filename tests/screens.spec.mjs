@@ -73,3 +73,21 @@ test("phone: the pinned vitals strip opens for damage and healing, then folds aw
   await vitals.getByRole("button", { name: "Hide damage and healing" }).click();
   await expect(vitals.getByRole("button", { name: "Damage", exact: true })).toBeHidden();
 });
+
+test("phone: the closed dice bar stays on one row after taking damage", async ({ browser }) => {
+  for (const width of [320, 390]) {
+    const page = await (await browser.newContext({ ...PHONE, viewport: { width, height: 664 } })).newPage();
+    const id = await startHero(page);
+    await go(page, `#/sheet/${id}`);
+    const vitals = page.locator(".cf-vitals");
+    await vitals.getByPlaceholder("Amount").fill("3");
+    await vitals.getByRole("button", { name: "Damage", exact: true }).click();
+    // On one row, every item overlaps every other vertically.
+    const oneRow = await page.locator(".roll-head > *").evaluateAll((els) => {
+      const r = els.map((e) => e.getBoundingClientRect()).filter((b) => b.width > 1);
+      return Math.max(...r.map((b) => b.top)) < Math.min(...r.map((b) => b.bottom));
+    });
+    expect(oneRow, `dice bar on one row at ${width}px after damage`).toBe(true);
+    expect(await page.locator(".cf-advseg").evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(45);
+  }
+});
