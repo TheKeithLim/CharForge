@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- Saved characters or homebrew that can't be read are no longer erased. The original data is kept under a `.recovered-…` key in browser storage and a message explains what happened. If there's no room to keep a copy, saving pauses instead of overwriting.
+- A custom item saved to Homebrew from the play sheet was lost the next time you edited Homebrew in the same session.
+
 ## v1.0 — 2026-12-07
 
 ### Gear and feats
