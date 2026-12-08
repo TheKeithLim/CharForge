@@ -6092,7 +6092,7 @@ html[data-theme="light"] body:has(.sheet) {
   .col-features[data-tab="gear"] > #sec-gear {
     display: block;
   }
-  .col-features[data-tab="story"] > #sec-story {
+  .col-features[data-tab="story"] > .sheet-story {
     display: grid;
   }
   .col-features .sheet-story {
@@ -7056,4 +7056,23 @@ html[data-theme="light"] body:has(.sheet) {
   background: var(--gold);
   border-color: var(--gold);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+/* Spell rows: the Cast button stays on the spell's line, right-aligned; only
+   the slot picker (after tapping Cast) drops to its own line. */
+.spell-row {
+  flex-wrap: nowrap;
+}
+.spell-row > .spell-line {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.spell-row > .spell-actions {
+  flex: none;
+  margin-left: auto;
+}
+.spell-row:has(.cast-choose) {
+  flex-wrap: wrap;
+}
+.spell-row:has(.cast-choose) > .spell-actions {
+  flex: 1 1 100%;
 }

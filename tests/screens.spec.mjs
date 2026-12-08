@@ -191,3 +191,47 @@ test("the sheet lists all 18 skills with no filter, and the legend shows only ex
   expect(visible).toBe(18);
   expect((await page.locator("#sec-skills p.legend").innerText()).trim()).toBe("expertise");
 });
+
+test("spell slots toggle by tapping, with no Use 1 / Undo buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const row = page.locator(".slot-level").first();
+  await expect(row.getByRole("button", { name: /Use 1|Undo/ })).toHaveCount(0);
+  await expect(row).toContainText("2 left");
+  const box = row.locator(".slot-tile").first();
+  await box.click();
+  await expect(row).toContainText("1 left");
+  await row.locator(".slot-tile").first().click();
+  await expect(row).toContainText("2 left");
+});
+
+test("every spell has the same Cast button, on the spell's own line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const rows = page.locator("#sec-spells .spell-row");
+  const n = await rows.count();
+  expect(n).toBeGreaterThan(5);
+  const info = await rows.evaluateAll((els) =>
+    els.map((r) => {
+      const b = r.querySelector(".spell-actions button");
+      const line = r.querySelector(".spell-line").getBoundingClientRect();
+      const br = b?.getBoundingClientRect();
+      return { name: r.querySelector(".spell-line").innerText.split("\n")[0], text: b?.innerText.trim(), icon: !!b?.querySelector("svg"), sameLine: !!br && br.top < line.bottom && br.bottom > line.top };
+    }),
+  );
+  for (const r of info) {
+    expect(r.text, `${r.name} Cast button`).toBe("Cast");
+    expect(r.icon, `${r.name} Cast has no icon`).toBe(false);
+    expect(r.sameLine, `${r.name} Cast on its line`).toBe(true);
+  }
+});
+
+test("Notes comes before Personality traits", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const heads = await page.locator(".sheet-story h3").allInnerTexts();
+  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
+});

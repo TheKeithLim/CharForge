@@ -13,6 +13,9 @@
 - On phones, Home shows "Character Forge" in the header.
 
 ### Play sheet
+- Notes now comes first in the Story section, above Personality traits. The section links read Notes, then Story, and the desktop tab is "Notes & story".
+- Spell slots have no "Use 1" / "Undo" buttons: tap a box to mark a slot used, and tap it again to clear it.
+- Every spell has the same plain "Cast" button, right-aligned on the spell's line. Cantrips without a roll (like Guidance) now have one too, and the cantrip button no longer shows a die.
 - Skills always lists all 18. The "Trained / All 18" filter is gone, and so are "untrained" and "trained" in the legend; only "expertise" remains. Expertise dots are now gold in light mode too, so they don't look like trained dots.
 - Tooltips are readable in dark mode. Before, they showed white text on a light panel.
 - The combat section's first heading reads "Actions – Attack, Cast a Spell, Dash, Dodge, Help, Hide…". "All actions" under it expands every action you can take (Attack, Grapple, Shove, Cast a Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object), with a line on what each does.

@@ -35038,27 +35038,6 @@ function Hy({ name: n, max: o, left: u, onChange: c, back: d }) {
                 ],
               }),
       }),
-      l.jsxs("span", {
-        className: "slot-btns",
-        children: [
-          l.jsx("button", {
-            type: "button",
-            className: "btn small",
-            disabled: u <= 0,
-            onClick: () => c(u - 1),
-            "aria-label": `Mark one ${n} slot used`,
-            children: "Use 1",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            disabled: h <= 0,
-            onClick: () => c(u + 1),
-            "aria-label": `Undo one used ${n} slot`,
-            children: "↺ Undo",
-          }),
-        ],
-      }),
     ],
   });
 }
@@ -35066,7 +35045,7 @@ const yw = ({ back: n }) =>
   l.jsxs("p", {
     className: "slot-legend small muted",
     children: [
-      "Each box below is one spell slot. Tap a box to mark it used (✕), like ticking one on paper; casting a spell marks one for you. Used slots come back after ",
+      "Each box below is one spell slot. Tap a box to mark it used (✕) and tap it again to clear it, like ticking one on paper; casting a spell marks one for you. Used slots come back after ",
       n,
       ".",
     ],
@@ -36461,14 +36440,12 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d }) {
                 s: q,
                 source: ee,
                 roll: Fo(q, { mod: n.mod, charLevel: o.level }),
-                children:
-                  q.roll &&
-                  l.jsxs("button", {
-                    type: "button",
-                    className: "btn small",
-                    onClick: () => D(q, null, ""),
-                    children: [l.jsx(Ot, { sides: gv(q.roll ?? "") }), " Cast"],
-                  }),
+                children: l.jsx("button", {
+                  type: "button",
+                  className: "btn small",
+                  onClick: () => k(q) && D(q, null, ""),
+                  children: "Cast",
+                }),
               },
               q.id,
             ),
@@ -38091,8 +38068,8 @@ function CfQuickNav({ spells: sp }) {
       ...(sp ? [["spells", "Spells"]] : []),
       ["features", "Features"],
       ["gear", "Gear"],
-      ["story", "Story"],
       ["notes", "Notes"],
+      ["story", "Story"],
     ],
     [act, setAct] = Z.useState("stats"),
     [up, setUp] = Z.useState(!1),
@@ -39281,7 +39258,7 @@ function CfRail({ sp }) {
     ...(sp ? [["spells", "Spells"]] : []),
     ["features", "Features"],
     ["gear", "Gear"],
-    ["story", "Story & notes"],
+    ["story", "Notes & story"],
   ];
   return l.jsx("nav", {
     ref: r,
@@ -40696,10 +40673,11 @@ function Ow({
               }),
               l.jsx(CfInventory, { c: n, d: m, update: o }),
               l.jsxs("div", {
-                id: "sec-story",
                 className: "sheet-story",
                 children: [
+                  l.jsx(CfNotes, { c: n, update: o }),
                   l.jsxs("div", {
+                    id: "sec-story",
                     className: "box",
                     children: [
                       l.jsx("h3", { children: "Personality traits" }),
@@ -40784,7 +40762,6 @@ function Ow({
                       }),
                     ],
                   }),
-                  l.jsx(CfNotes, { c: n, update: o }),
                 ],
               }),
             ],
