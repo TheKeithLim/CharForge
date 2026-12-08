@@ -9,6 +9,9 @@
 - A starter hero no longer opens with a red "Give your character a name" error. It appears once you leave the step without a name.
 - The play sheet no longer calls a missing name an "unfinished choice". It says the hero is ready to play and links straight to the name field, matching the Home card.
 - Deleting a character also clears its saved builder progress.
+- A failed import no longer adds the file's homebrew anyway. Files holding only homebrew still import.
+- The "Imported …" message now shows when the file also contained homebrew.
+- Back on the Rules and Homebrew pages no longer leaves the app when you opened them directly or arrived from another site.
 
 ### Look and feel
 - Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
