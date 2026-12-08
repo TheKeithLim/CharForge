@@ -4776,15 +4776,15 @@ textarea {
   }
 }
 :root {
-  --parchment: #f4f4f1;
-  --paper: #fcfcfa;
-  --ink: #1e2433;
-  --ink-soft: #4a5163;
-  --muted: #6b7180;
-  --line: #dcdcd5;
-  --line-strong: #b9b9b0;
-  --accent: #1e2433;
-  --accent-soft: #e7e9ef;
+  --parchment: #f5eee1;
+  --paper: #fdf9f1;
+  --ink: #2a2117;
+  --ink-soft: #57483a;
+  --muted: #6b5c4b;
+  --line: #e3d7c2;
+  --line-strong: #c2ae8d;
+  --accent: #2a2117;
+  --accent-soft: #efe5d4;
   --gold: #9a7426;
   --brass: #9a7426;
   --blood: #b3261e;
@@ -4797,15 +4797,15 @@ textarea {
   --serif: "Alegreya", "Palatino Linotype", Palatino, Georgia, serif;
   --sans:
     "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --shadow: 0 1px 2px rgba(30, 36, 51, 0.06), 0 2px 8px rgba(30, 36, 51, 0.04);
+  --shadow: 0 1px 2px rgba(42, 33, 23, 0.06), 0 2px 8px rgba(42, 33, 23, 0.04);
 }
 body {
   background-image: none;
   font-size: 17px;
 }
 .btn.primary:hover {
-  background: #343c52;
-  border-color: #343c52;
+  background: #43362a;
+  border-color: #43362a;
 }
 .btn.danger {
   background: var(--blood);
@@ -6015,11 +6015,6 @@ html[data-theme="light"] body:has(.sheet) {
 .cf-skhead h3 {
   margin: 0 !important;
 }
-#sec-skills[data-cf-filter="trained"]
-  .checklist
-  li:not(:has(.dot.prof)):not(:has(.dot.expert)) {
-  display: none;
-}
 .sheet .cf-seg,
 .roll-tray .cf-advseg {
   display: inline-flex;
@@ -6097,7 +6092,7 @@ html[data-theme="light"] body:has(.sheet) {
   .col-features[data-tab="gear"] > #sec-gear {
     display: block;
   }
-  .col-features[data-tab="story"] > #sec-story {
+  .col-features[data-tab="story"] > .sheet-story {
     display: grid;
   }
   .col-features .sheet-story {
@@ -6757,4 +6752,327 @@ html[data-theme="light"] body:has(.sheet) {
   .roll-head > .cf-peek .cf-peek-lbl {
     display: none;
   }
+}
+
+/* ---- Graphical pass (PR 5) ---- */
+
+/* d20 check buttons (abilities, saves, skills, initiative, spell attack) are
+   quiet until used, so the numbers lead. Attack and damage "Roll" buttons on
+   action cards keep their full style. */
+.roll-btn.cf-d20 {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none;
+  padding: 0.15rem 0.3rem !important;
+}
+.roll-btn.cf-d20 .die-icon {
+  filter: grayscale(1) !important;
+  opacity: 0.5 !important;
+  transition:
+    opacity 0.15s,
+    filter 0.15s;
+}
+.roll-btn.cf-d20:hover,
+.roll-btn.cf-d20:focus-visible,
+.roll-btn.cf-d20:active {
+  background: var(--accent-soft) !important;
+  border-color: var(--line-strong) !important;
+  color: inherit;
+  transform: none;
+}
+.roll-btn.cf-d20:hover .die-icon,
+.roll-btn.cf-d20:focus-visible .die-icon,
+.roll-btn.cf-d20:active .die-icon {
+  filter: none !important;
+  opacity: 1 !important;
+}
+@media screen {
+  html[data-theme="dark"] .roll-btn.cf-d20 {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+  html[data-theme="dark"] .roll-btn.cf-d20:hover,
+  html[data-theme="dark"] .roll-btn.cf-d20:focus-visible {
+    background: rgba(223, 172, 82, 0.16) !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .roll-btn.cf-d20 {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+  html:not([data-theme]) .roll-btn.cf-d20:hover,
+  html:not([data-theme]) .roll-btn.cf-d20:focus-visible {
+    background: rgba(223, 172, 82, 0.16) !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+}
+
+/* Hero cards: class icon when there's no portrait (its own ring, no gold border). */
+.char-main img.char-classic {
+  border: 0;
+}
+
+/* Hero card actions stay on one row: Play, Edit, ⋯, then the date. */
+.char-list {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+.home .char-actions {
+  flex-wrap: nowrap;
+}
+.home .char-actions .cf-drop {
+  order: 3;
+}
+.home .char-actions .cf-updated {
+  order: 4;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sheet header: background and alignment sit together beside the name. */
+.sheet-head {
+  grid-template-columns: auto auto 1fr;
+}
+.sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 2rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .sheet-head {
+    grid-template-columns: auto 1fr;
+  }
+  .sheet-meta {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Quick HP steps: small chips under Amount / Damage / Heal. */
+.cf-hp-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0.2rem;
+}
+.cf-hp-steps button {
+  min-height: 30px;
+  min-width: 2.8rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.cf-st-dmg,
+.cf-st-heal {
+  background: transparent;
+}
+@media (max-width: 720px) {
+  .cf-hp-steps button {
+    min-height: 40px;
+  }
+  /* Phone Home shows the name next to the ⚒. */
+  .topbar:not(.in-char) .cf-brand-txt {
+    display: inline;
+  }
+  .topbar:not(.in-char) .brand-mark {
+    font-size: 1.2rem;
+  }
+  /* Tooltips become a panel above the bottom bars, so they can't run off the
+     side of the screen. */
+  .tip {
+    position: fixed;
+    left: 8px !important;
+    right: 8px;
+    top: auto;
+    bottom: calc(118px + env(safe-area-inset-bottom));
+    min-width: 0;
+    max-width: none;
+    margin-left: 0 !important;
+    transform: none;
+    z-index: 95;
+  }
+  /* Only a tap (focus) opens it: a phone's hover comes first and would put the
+     panel under the finger. */
+  .val:hover:not(:focus-within) .tip {
+    display: none;
+  }
+}
+@media screen {
+  html[data-theme="dark"] .roll-btn.cf-d20 .die-icon {
+    opacity: 0.75 !important;
+  }
+  html[data-theme="dark"] .cf-st-dmg,
+  html[data-theme="dark"] .cf-st-heal {
+    background: transparent;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .roll-btn.cf-d20 .die-icon {
+    opacity: 0.75 !important;
+  }
+  html:not([data-theme]) .cf-st-dmg,
+  html:not([data-theme]) .cf-st-heal {
+    background: transparent;
+  }
+}
+.cf-hp-steps {
+  justify-content: center;
+}
+/* The show more/fewer toggle reads as a link, not as another condition. */
+.cf-cond.cf-cond-more {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.cf-cond.cf-cond-more:hover {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+/* Tooltips: dark panel with light text in every theme (in dark mode the text
+   colour is light, so it can't be the background). */
+.tip {
+  background: #2a2117;
+  color: #fdf7ea;
+}
+@media screen {
+  html[data-theme="dark"] .tip {
+    background: #362b21;
+    border: 1px solid rgba(223, 172, 82, 0.45);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .tip {
+    background: #362b21;
+    border: 1px solid rgba(223, 172, 82, 0.45);
+  }
+}
+/* "All actions" expands the list of standard actions. */
+.cf-all-acts summary {
+  cursor: pointer;
+  list-style: none;
+}
+.cf-all-acts summary::-webkit-details-marker {
+  display: none;
+}
+.cf-all-acts-tog {
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.cf-all-acts-tog::after {
+  content: " ▾";
+}
+.cf-all-acts[open] .cf-all-acts-tog::after {
+  content: " ▴";
+}
+.cf-all-acts summary:hover .cf-all-acts-tog {
+  color: var(--ink);
+}
+.cf-all-acts dl {
+  margin: 0.6rem 0 0.1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.cf-all-acts dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.75rem;
+}
+.cf-all-acts dt {
+  font-weight: 700;
+}
+.cf-all-acts dd {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .cf-all-acts dl > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+/* Attack rolls on action cards keep the full Roll style, like damage rolls. */
+.act-card .roll-btn.cf-d20 {
+  background: #f7ecda !important;
+  border-color: rgba(139, 74, 30, 0.42) !important;
+  box-shadow: 0 1px 0 var(--line-strong);
+  padding: 0.15rem 0.5rem !important;
+}
+.act-card .roll-btn.cf-d20 .die-icon {
+  filter: none !important;
+  opacity: 1 !important;
+}
+.act-card .roll-btn.cf-d20:hover,
+.act-card .roll-btn.cf-d20:focus-visible {
+  background: #2b2118 !important;
+  border-color: #2b2118 !important;
+  color: #fdf7ea;
+}
+@media screen {
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20 {
+    background: #2d241c !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20 .die-icon {
+    opacity: 1 !important;
+  }
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20:hover,
+  html[data-theme="dark"] .act-card .roll-btn.cf-d20:focus-visible {
+    background: #dfac52 !important;
+    border-color: #dfac52 !important;
+    color: #171310;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .act-card .roll-btn.cf-d20 {
+    background: #2d241c !important;
+    border-color: rgba(223, 172, 82, 0.42) !important;
+  }
+  html:not([data-theme]) .act-card .roll-btn.cf-d20 .die-icon {
+    opacity: 1 !important;
+  }
+  html:not([data-theme]) .act-card .roll-btn.cf-d20:hover,
+  html:not([data-theme]) .act-card .roll-btn.cf-d20:focus-visible {
+    background: #dfac52 !important;
+    border-color: #dfac52 !important;
+    color: #171310;
+  }
+}
+/* Expertise dots are gold, so they stand apart from trained (filled) dots now
+   that the legend lists only expertise. */
+.dot.expert {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+/* Spell rows: the Cast button stays on the spell's line, right-aligned; only
+   the slot picker (after tapping Cast) drops to its own line. */
+.spell-row {
+  flex-wrap: nowrap;
+}
+.spell-row > .spell-line {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.spell-row > .spell-actions {
+  flex: none;
+  margin-left: auto;
+}
+.spell-row:has(.cast-choose) {
+  flex-wrap: wrap;
+}
+.spell-row:has(.cast-choose) > .spell-actions {
+  flex: 1 1 100%;
 }

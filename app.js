@@ -34509,7 +34509,7 @@ function Bs({ label: n, bonus: o }) {
   return u
     ? l.jsx("button", {
         type: "button",
-        className: "roll-btn no-print",
+        className: "roll-btn cf-d20 no-print",
         onClick: () => u.d20(n, o),
         "aria-label": `Roll ${n} (d20 ${Pe(o)})`,
         title: `Roll d20 ${Pe(o)}`,
@@ -34797,28 +34797,6 @@ function pw({ d: n, play: o, setPlay: u }) {
           className: j <= 25 ? "low" : j <= 50 ? "mid" : "",
         }),
       }),
-      l.jsx("div", {
-        className: "cf-hp-steps no-print",
-        role: "group",
-        "aria-label": "Quick damage and healing",
-        children: [-5, -1, 1, 5].map((v) =>
-          l.jsx(
-            "button",
-            {
-              type: "button",
-              className: v < 0 ? "cf-st-dmg" : "cf-st-heal",
-              "aria-label": v < 0 ? `Take ${-v} damage` : `Heal ${v}`,
-              title: v < 0 ? `Take ${-v} damage` : `Heal ${v} hit points`,
-              onClick: () => {
-                const D = (v < 0 ? Ry : jv)(o, Math.abs(v), p);
-                (u(() => D.play), b(D.message), c?.note(D.message));
-              },
-              children: v > 0 ? "+" + v : "−" + -v,
-            },
-            v,
-          ),
-        ),
-      }),
       l.jsxs("div", {
         className: "hp-controls no-print",
         children: [
@@ -34851,6 +34829,28 @@ function pw({ d: n, play: o, setPlay: u }) {
             children: "Temp HP",
           }),
         ],
+      }),
+      l.jsx("div", {
+        className: "cf-hp-steps no-print",
+        role: "group",
+        "aria-label": "Quick damage and healing",
+        children: [-5, -1, 1, 5].map((v) =>
+          l.jsx(
+            "button",
+            {
+              type: "button",
+              className: v < 0 ? "cf-st-dmg" : "cf-st-heal",
+              "aria-label": v < 0 ? `Take ${-v} damage` : `Heal ${v}`,
+              title: v < 0 ? `Take ${-v} damage` : `Heal ${v} hit points`,
+              onClick: () => {
+                const D = (v < 0 ? Ry : jv)(o, Math.abs(v), p);
+                (u(() => D.play), b(D.message), c?.note(D.message));
+              },
+              children: v > 0 ? "+" + v : "−" + -v,
+            },
+            v,
+          ),
+        ),
       }),
       m && l.jsx("p", { className: "small hp-msg", children: m }),
       C &&
@@ -35038,27 +35038,6 @@ function Hy({ name: n, max: o, left: u, onChange: c, back: d }) {
                 ],
               }),
       }),
-      l.jsxs("span", {
-        className: "slot-btns",
-        children: [
-          l.jsx("button", {
-            type: "button",
-            className: "btn small",
-            disabled: u <= 0,
-            onClick: () => c(u - 1),
-            "aria-label": `Mark one ${n} slot used`,
-            children: "Use 1",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            disabled: h <= 0,
-            onClick: () => c(u + 1),
-            "aria-label": `Undo one used ${n} slot`,
-            children: "↺ Undo",
-          }),
-        ],
-      }),
     ],
   });
 }
@@ -35066,7 +35045,7 @@ const yw = ({ back: n }) =>
   l.jsxs("p", {
     className: "slot-legend small muted",
     children: [
-      "Each box below is one spell slot. Tap a box to mark it used (✕), like ticking one on paper; casting a spell marks one for you. Used slots come back after ",
+      "Each box below is one spell slot. Tap a box to mark it used (✕) and tap it again to clear it, like ticking one on paper; casting a spell marks one for you. Used slots come back after ",
       n,
       ".",
     ],
@@ -35862,8 +35841,9 @@ function im({ title: n, children: o, onClose: u }) {
 const Sw = [
   {
     id: "action",
-    label: "Action",
-    help: "Your main thing each turn: attack, cast a spell, Dash, Dodge, Help, Hide…",
+    label: "Actions",
+    help: "Attack, Cast a Spell, Dash, Dodge, Help, Hide…",
+    tip: "Your main thing each turn. You get one action on your turn; open “All actions” below for every option.",
   },
   {
     id: "bonus",
@@ -35875,6 +35855,57 @@ const Sw = [
     label: "Reaction",
     help: "An instant response, even on someone else’s turn. One per round.",
   },
+];
+// Every action anyone can take in combat (Player's Handbook, chapter 9).
+const cfActions = [
+  [
+    "Attack",
+    "Make one melee or ranged attack (more if you have Extra Attack).",
+  ],
+  [
+    "Grapple",
+    "Replaces one attack. Your Athletics against their Athletics or Acrobatics; if you win, their speed is 0 until they break free.",
+  ],
+  [
+    "Shove",
+    "Replaces one attack. Same contest as a grapple; if you win, knock them prone or push them 5 feet away.",
+  ],
+  [
+    "Cast a Spell",
+    "Cast a spell that takes 1 action. Bonus-action and reaction spells use those instead.",
+  ],
+  [
+    "Dash",
+    "Move again: you gain extra movement equal to your speed this turn.",
+  ],
+  [
+    "Disengage",
+    "Your movement doesn't provoke opportunity attacks for the rest of the turn.",
+  ],
+  [
+    "Dodge",
+    "Until your next turn, attacks against you have disadvantage (if you can see the attacker) and you make Dexterity saves with advantage.",
+  ],
+  [
+    "Help",
+    "Give an ally advantage on their next ability check, or on their next attack against a creature within 5 feet of you.",
+  ],
+  [
+    "Hide",
+    "Make a Dexterity (Stealth) check to hide. You need somewhere to hide, out of sight.",
+  ],
+  [
+    "Ready",
+    "Pick a trigger and an action. When the trigger happens before your next turn, you take that action with your reaction.",
+  ],
+  [
+    "Search",
+    "Look for something: a Wisdom (Perception) or Intelligence (Investigation) check.",
+  ],
+  [
+    "Use an Object",
+    "Use something that takes an action, such as drinking a potion, or handle a second object this turn.",
+  ],
 ];
 function Ly(n) {
   return /^bonus action\b|as a bonus action/i.test(n)
@@ -36080,11 +36111,11 @@ function Nw({ d: n, casters: o }) {
                   l.jsxs("h4", {
                     children: [
                       l.jsx($, {
-                        entry: { title: c.label, text: c.help },
+                        entry: { title: c.label, text: c.tip ?? c.help },
                         mark: !1,
                         children: c.label,
                       }),
-                      " ",
+                      " – ",
                       l.jsx("span", {
                         className: "muted small",
                         children: c.help,
@@ -36136,13 +36167,35 @@ function Nw({ d: n, casters: o }) {
                       c.id === "action" &&
                         l.jsx("li", {
                           className: "act-card basic",
-                          children: l.jsxs("div", {
-                            className: "small",
+                          children: l.jsxs("details", {
+                            className: "small cf-all-acts",
                             children: [
-                              l.jsx("strong", {
-                                children: "Always available:",
+                              l.jsxs("summary", {
+                                children: [
+                                  l.jsx("strong", {
+                                    children: "Always available:",
+                                  }),
+                                  " Dash, Dodge, Disengage, Help, Hide, Ready, Search, Use an Object. ",
+                                  l.jsx("span", {
+                                    className: "cf-all-acts-tog",
+                                    children: "All actions",
+                                  }),
+                                ],
                               }),
-                              " Dash (move again), Dodge (attacks against you have disadvantage), Disengage (move away safely), Help, Hide, Ready, Use an Object.",
+                              l.jsx("dl", {
+                                children: cfActions.map(([t, x]) =>
+                                  l.jsxs(
+                                    "div",
+                                    {
+                                      children: [
+                                        l.jsx("dt", { children: t }),
+                                        l.jsx("dd", { children: x }),
+                                      ],
+                                    },
+                                    t,
+                                  ),
+                                ),
+                              }),
                             ],
                           }),
                         }),
@@ -36172,7 +36225,7 @@ function Nw({ d: n, casters: o }) {
           children: [
             l.jsxs("h4", {
               children: [
-                "Reaction ",
+                "Reaction – ",
                 l.jsx("span", {
                   className: "muted small",
                   children: "An instant response, even on someone else’s turn.",
@@ -36387,14 +36440,12 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d }) {
                 s: q,
                 source: ee,
                 roll: Fo(q, { mod: n.mod, charLevel: o.level }),
-                children:
-                  q.roll &&
-                  l.jsxs("button", {
-                    type: "button",
-                    className: "btn small",
-                    onClick: () => D(q, null, ""),
-                    children: [l.jsx(Ot, { sides: gv(q.roll ?? "") }), " Cast"],
-                  }),
+                children: l.jsx("button", {
+                  type: "button",
+                  className: "btn small",
+                  onClick: () => k(q) && D(q, null, ""),
+                  children: "Cast",
+                }),
               },
               q.id,
             ),
@@ -38017,8 +38068,8 @@ function CfQuickNav({ spells: sp }) {
       ...(sp ? [["spells", "Spells"]] : []),
       ["features", "Features"],
       ["gear", "Gear"],
-      ["story", "Story"],
       ["notes", "Notes"],
+      ["story", "Story"],
     ],
     [act, setAct] = Z.useState("stats"),
     [up, setUp] = Z.useState(!1),
@@ -38032,7 +38083,12 @@ function CfQuickNav({ spells: sp }) {
             ? Math.round(tb.getBoundingClientRect().height)
             : 0;
       setTopPx(th);
-      const off = th + (bar.current?.offsetHeight ?? 0) + 12;
+      // The current section is the one crossing the top third of the screen
+      // (or just under the header, if that is lower).
+      const off = Math.max(
+        th + (bar.current?.offsetHeight ?? 0) + 12,
+        window.innerHeight / 3,
+      );
       let cur = items[0][0];
       for (const [id] of items) {
         const el = document.getElementById("sec-" + id);
@@ -38808,19 +38864,17 @@ function CfSheetBar({ c }) {
               onClick: () => cfAct("level"),
               children: "⬆ Level up",
             }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            onClick: () => cfAct("short"),
-            title: "About an hour: spend hit dice, recharge some features",
-            children: "☾ Short rest",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            onClick: () => cfAct("long"),
-            title: "A night's sleep: restore HP, slots and features",
-            children: "☀ Long rest",
+          l.jsx(CfDrop, {
+            label: "☾ Rest ▾",
+            title: "Take a short or long rest",
+            cls: "cf-rest",
+            btnCls: "btn small ghost",
+            align: "left",
+            children: (close) =>
+              cfItems(close, [
+                ["☾ Short rest: about an hour", () => cfAct("short")],
+                ["☀ Long rest: a night's sleep", () => cfAct("long")],
+              ]),
           }),
           l.jsx("button", {
             type: "button",
@@ -39072,11 +39126,19 @@ function bj({
                     children: [
                       C.details.portrait
                         ? l.jsx("img", { src: C.details.portrait, alt: "" })
-                        : l.jsx("span", {
-                            className: "char-initial",
-                            "aria-hidden": !0,
-                            children: (C.name || "?")[0].toUpperCase(),
-                          }),
+                        : cfAvList.find((x) => x[2] === C.classId)
+                          ? l.jsx("img", {
+                              className: "char-classic",
+                              src: ((x) => cfAvUrl(x[0], x[1]))(
+                                cfAvList.find((x) => x[2] === C.classId),
+                              ),
+                              alt: "",
+                            })
+                          : l.jsx("span", {
+                              className: "char-initial",
+                              "aria-hidden": !0,
+                              children: (C.name || "?")[0].toUpperCase(),
+                            }),
                       l.jsxs("span", {
                         children: [
                           l.jsx("strong", {
@@ -39201,7 +39263,7 @@ function CfRail({ sp }) {
     ...(sp ? [["spells", "Spells"]] : []),
     ["features", "Features"],
     ["gear", "Gear"],
-    ["story", "Story & notes"],
+    ["story", "Notes & story"],
   ];
   return l.jsx("nav", {
     ref: r,
@@ -39222,44 +39284,6 @@ function CfRail({ sp }) {
         v,
       ),
     ),
-  });
-}
-function CfSkillFilter() {
-  const r = Z.useRef(null),
-    [v, setV] = Z.useState(() => {
-      try {
-        return localStorage.getItem("cf.skillFilter") || "all";
-      } catch {
-        return "all";
-      }
-    }),
-    [n, setN] = Z.useState(0);
-  Z.useEffect(() => {
-    const b = r.current?.closest("#sec-skills");
-    if (!b) return;
-    b.dataset.cfFilter = v;
-    setN(
-      b.querySelectorAll(".checklist .dot.prof,.checklist .dot.expert").length,
-    );
-  });
-  const pick = (x) => {
-    setV(x);
-    try {
-      localStorage.setItem("cf.skillFilter", x);
-    } catch {}
-  };
-  return l.jsx("span", {
-    ref: r,
-    className: "cf-skfilter no-print",
-    children: l.jsx(CfSeg, {
-      value: v,
-      opts: [
-        ["trained", `Trained (${n})`],
-        ["all", "All 18"],
-      ],
-      onPick: pick,
-      label: "Which skills to show",
-    }),
   });
 }
 const cfConds = [
@@ -39459,7 +39483,7 @@ function CfConditions({ play: o, setPlay: u }) {
               className: "cf-cond cf-cond-more",
               onClick: () => setMore(!more),
               "aria-expanded": more,
-              children: more ? "Fewer" : `More (${off.length - 5})`,
+              children: more ? "Show fewer ▴" : `Show ${off.length - 5} more ▾`,
             }),
           l.jsxs("span", {
             className: "cf-exh-step",
@@ -39979,24 +40003,11 @@ function Ow({
                               children: "Skills",
                             }),
                           }),
-                          l.jsx(CfSkillFilter, {}),
                         ],
                       }),
                       l.jsxs("p", {
                         className: "legend small no-print",
                         children: [
-                          l.jsxs("span", {
-                            children: [
-                              l.jsx("span", { className: "dot" }),
-                              " untrained",
-                            ],
-                          }),
-                          l.jsxs("span", {
-                            children: [
-                              l.jsx("span", { className: "dot prof" }),
-                              " trained",
-                            ],
-                          }),
                           l.jsxs("span", {
                             children: [
                               l.jsx("span", { className: "dot expert" }),
@@ -40259,7 +40270,6 @@ function Ow({
             ],
           }),
           l.jsxs("div", {
-            id: "sec-features",
             className: "col col-features",
             children: [
               l.jsx(CfRail, {
@@ -40518,6 +40528,7 @@ function Ow({
                   ],
                 }),
               l.jsxs("div", {
+                id: "sec-features",
                 className: "box cf-t-features",
                 children: [
                   l.jsx("h3", {
@@ -40667,10 +40678,11 @@ function Ow({
               }),
               l.jsx(CfInventory, { c: n, d: m, update: o }),
               l.jsxs("div", {
-                id: "sec-story",
                 className: "sheet-story",
                 children: [
+                  l.jsx(CfNotes, { c: n, update: o }),
                   l.jsxs("div", {
+                    id: "sec-story",
                     className: "box",
                     children: [
                       l.jsx("h3", { children: "Personality traits" }),
@@ -40755,7 +40767,6 @@ function Ow({
                       }),
                     ],
                   }),
-                  l.jsx(CfNotes, { c: n, update: o }),
                 ],
               }),
             ],
