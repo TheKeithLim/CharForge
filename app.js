@@ -38083,7 +38083,12 @@ function CfQuickNav({ spells: sp }) {
             ? Math.round(tb.getBoundingClientRect().height)
             : 0;
       setTopPx(th);
-      const off = th + (bar.current?.offsetHeight ?? 0) + 12;
+      // The current section is the one crossing the top third of the screen
+      // (or just under the header, if that is lower).
+      const off = Math.max(
+        th + (bar.current?.offsetHeight ?? 0) + 12,
+        window.innerHeight / 3,
+      );
       let cur = items[0][0];
       for (const [id] of items) {
         const el = document.getElementById("sec-" + id);
@@ -40265,7 +40270,6 @@ function Ow({
             ],
           }),
           l.jsxs("div", {
-            id: "sec-features",
             className: "col col-features",
             children: [
               l.jsx(CfRail, {
@@ -40524,6 +40528,7 @@ function Ow({
                   ],
                 }),
               l.jsxs("div", {
+                id: "sec-features",
                 className: "box cf-t-features",
                 children: [
                   l.jsx("h3", {

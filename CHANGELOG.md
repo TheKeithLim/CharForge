@@ -13,6 +13,7 @@
 - On phones, Home shows "Character Forge" in the header.
 
 ### Play sheet
+- On phones, the bottom section bar highlights the section you're reading. It used to say "Features" while you were on Spells, and "Combat" while you read the spell list.
 - Notes now comes first in the Story section, above Personality traits. The section links read Notes, then Story, and the desktop tab is "Notes & story".
 - Spell slots have no "Use 1" / "Undo" buttons: tap a box to mark a slot used, and tap it again to clear it.
 - Every spell has the same plain "Cast" button, right-aligned on the spell's line. Cantrips without a roll (like Guidance) now have one too, and the cantrip button no longer shows a die.

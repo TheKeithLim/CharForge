@@ -235,3 +235,17 @@ test("Notes comes before Personality traits", async ({ page }) => {
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
   expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
 });
+
+test("phone: each section tab highlights its own section", async ({ browser }) => {
+  const page = await (await browser.newContext({ ...PHONE, viewport: { width: 390, height: 900 } })).newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const nav = page.locator(".cf-qnav");
+  for (const name of ["Skills", "Combat", "Spells", "Features", "Gear", "Notes", "Story", "Stats"]) {
+    await nav.getByRole("button", { name, exact: true }).click();
+    await expect(nav.locator("button.on"), `after tapping ${name}`).toHaveText(name);
+  }
+  // Reading the spell list (its heading below the header) still counts as Spells.
+  await page.locator("#sec-spells .slot-legend").evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await expect(nav.locator("button.on")).toHaveText("Spells");
+});
