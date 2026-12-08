@@ -6,6 +6,9 @@
 - The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
 - Bigger text on builder option cards: the gold summary line, the description (with more line spacing) and the difficulty badges. Compact grids keep their smaller text.
 
+### Look and feel
+- New body font: Source Sans 3 replaces Alegreya Sans. Its letters are a little larger, and its numbers are full height and equal width, so stats, bonuses and dice line up. Semibold text now uses a real semibold. Headings stay in Alegreya. The page is 23 KB smaller.
+
 ## Unreleased
 
 ### Fixes
