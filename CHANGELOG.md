@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### For maintainers
+- The app is now ordinary readable files: `index.html`, `app.js`, `app.css`, `boot.js` and `fonts/`. Before, it was one minified `index.html`. It still has no build step, and GitHub Pages publishes it as before. See the README.
+- The offline cache saves and updates all of the app's files together, so a half-finished update can never mix old and new files. Changing any file brings up the Reload prompt.
+- Automated tests (`npm test`) run on every pull request and every push to `main`. Each pull request gets a comment with a preview link.
+- Nothing changes for players: every screen looks the same as before.
+
+## Unreleased
+
 ### Builder
 - The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
 - Bigger text on builder option cards: the gold summary line, the description (with more line spacing) and the difficulty badges. Compact grids keep their smaller text.
