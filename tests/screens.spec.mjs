@@ -91,3 +91,47 @@ test("phone: the closed dice bar stays on one row after taking damage", async ({
     expect(await page.locator(".cf-advseg").evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(45);
   }
 });
+
+test("phone: tapping a term keeps its tooltip on screen", async ({ browser }) => {
+  const page = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  for (const name of ["Strength", "Constitution", "Charisma"]) {
+    await page.locator(".abilities").getByText(name, { exact: true }).first().tap();
+    // The open tooltip's left and right edges, once one is showing.
+    const edges = () =>
+      page.evaluate(() => {
+        const r = [...document.querySelectorAll(".tip")]
+          .map((t) => t.getBoundingClientRect())
+          .find((b) => b.width > 0);
+        return r ? [Math.round(r.left), Math.round(r.right)] : null;
+      });
+    await expect.poll(edges, { message: `${name} tooltip is shown` }).not.toBeNull();
+    const [left, right] = await edges();
+    expect(left, `${name} tooltip left edge`).toBeGreaterThanOrEqual(0);
+    expect(right, `${name} tooltip right edge`).toBeLessThanOrEqual(390);
+    await page.evaluate(() => document.activeElement.blur());
+  }
+});
+
+test("desktop: a hero card shows its class icon and keeps its buttons on one row", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await startHero(page);
+  await page.goto("./");
+  const card = page.locator(".char-card").first();
+  await expect(card.locator("img.char-classic")).toBeVisible();
+  const mids = await card
+    .locator(".char-actions > *")
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)));
+  expect(Math.max(...mids) - Math.min(...mids)).toBeLessThan(6);
+});
+
+test("the sheet's Rest menu offers a short and a long rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await page.getByRole("button", { name: "Take a short or long rest" }).click();
+  await expect(page.getByRole("menuitem", { name: /Short rest/ })).toBeVisible();
+  await page.getByRole("menuitem", { name: /Long rest/ }).click();
+  await expect(page.getByRole("menuitem", { name: /Long rest/ })).toHaveCount(0);
+});

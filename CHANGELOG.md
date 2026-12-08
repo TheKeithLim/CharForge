@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Look and feel
+- Home, the builder and Rules now use the same warm parchment colours and dark brown header as the play sheet in light mode, instead of grey and navy. The browser's theme colour and the home-screen app colour match. Dark mode is unchanged.
+- The d20 buttons beside abilities, saving throws, skills, initiative and spell attack are quiet grey dice until you point at or tap them, so the numbers stand out. Attack and damage "Roll" buttons keep their full style.
+- A hero without a portrait shows its class icon on Home (✨ for a cleric, ⚔️ for a fighter…) instead of a plain letter.
+- Hero cards keep Play, Edit and ⋯ on one row, with the date on the right.
+- The sheet header keeps Background and Alignment together next to the name, instead of spreading them across the page.
+- The −5 / −1 / +1 / +5 hit point buttons are now small chips under Amount, Damage and Heal.
+- On phones, Home shows "Character Forge" in the header.
+
+### Play sheet
+- Short rest and Long rest are now one "Rest" menu in the top bar.
+- On phones, tapping a rules term (like Charisma) shows its explanation in a panel above the bottom bars. Before, it could run off the right side of the screen.
+
+## Unreleased
+
 ### Play sheet (phone)
 - Once you scroll, the pinned AC/HP strip folds into one slim row with a ± button. Tap it to damage or heal, and tap × to fold it again. The pinned controls now take about 27% of the screen instead of a third. At the top of the sheet the full controls show as before.
 - The dice bar at the bottom stays on one row. Before, a note like "Took 3 damage." pushed the Normal / Adv / Dis switch onto two lines. On phones such notes now stay beside the control that made them (and in the roll log). The bar shows only roll results, and on very narrow screens just the total.

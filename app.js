@@ -34509,7 +34509,7 @@ function Bs({ label: n, bonus: o }) {
   return u
     ? l.jsx("button", {
         type: "button",
-        className: "roll-btn no-print",
+        className: "roll-btn cf-d20 no-print",
         onClick: () => u.d20(n, o),
         "aria-label": `Roll ${n} (d20 ${Pe(o)})`,
         title: `Roll d20 ${Pe(o)}`,
@@ -34797,28 +34797,6 @@ function pw({ d: n, play: o, setPlay: u }) {
           className: j <= 25 ? "low" : j <= 50 ? "mid" : "",
         }),
       }),
-      l.jsx("div", {
-        className: "cf-hp-steps no-print",
-        role: "group",
-        "aria-label": "Quick damage and healing",
-        children: [-5, -1, 1, 5].map((v) =>
-          l.jsx(
-            "button",
-            {
-              type: "button",
-              className: v < 0 ? "cf-st-dmg" : "cf-st-heal",
-              "aria-label": v < 0 ? `Take ${-v} damage` : `Heal ${v}`,
-              title: v < 0 ? `Take ${-v} damage` : `Heal ${v} hit points`,
-              onClick: () => {
-                const D = (v < 0 ? Ry : jv)(o, Math.abs(v), p);
-                (u(() => D.play), b(D.message), c?.note(D.message));
-              },
-              children: v > 0 ? "+" + v : "−" + -v,
-            },
-            v,
-          ),
-        ),
-      }),
       l.jsxs("div", {
         className: "hp-controls no-print",
         children: [
@@ -34851,6 +34829,28 @@ function pw({ d: n, play: o, setPlay: u }) {
             children: "Temp HP",
           }),
         ],
+      }),
+      l.jsx("div", {
+        className: "cf-hp-steps no-print",
+        role: "group",
+        "aria-label": "Quick damage and healing",
+        children: [-5, -1, 1, 5].map((v) =>
+          l.jsx(
+            "button",
+            {
+              type: "button",
+              className: v < 0 ? "cf-st-dmg" : "cf-st-heal",
+              "aria-label": v < 0 ? `Take ${-v} damage` : `Heal ${v}`,
+              title: v < 0 ? `Take ${-v} damage` : `Heal ${v} hit points`,
+              onClick: () => {
+                const D = (v < 0 ? Ry : jv)(o, Math.abs(v), p);
+                (u(() => D.play), b(D.message), c?.note(D.message));
+              },
+              children: v > 0 ? "+" + v : "−" + -v,
+            },
+            v,
+          ),
+        ),
       }),
       m && l.jsx("p", { className: "small hp-msg", children: m }),
       C &&
@@ -38808,19 +38808,17 @@ function CfSheetBar({ c }) {
               onClick: () => cfAct("level"),
               children: "⬆ Level up",
             }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            onClick: () => cfAct("short"),
-            title: "About an hour: spend hit dice, recharge some features",
-            children: "☾ Short rest",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ghost",
-            onClick: () => cfAct("long"),
-            title: "A night's sleep: restore HP, slots and features",
-            children: "☀ Long rest",
+          l.jsx(CfDrop, {
+            label: "☾ Rest ▾",
+            title: "Take a short or long rest",
+            cls: "cf-rest",
+            btnCls: "btn small ghost",
+            align: "left",
+            children: (close) =>
+              cfItems(close, [
+                ["☾ Short rest: about an hour", () => cfAct("short")],
+                ["☀ Long rest: a night's sleep", () => cfAct("long")],
+              ]),
           }),
           l.jsx("button", {
             type: "button",
@@ -39072,11 +39070,19 @@ function bj({
                     children: [
                       C.details.portrait
                         ? l.jsx("img", { src: C.details.portrait, alt: "" })
-                        : l.jsx("span", {
-                            className: "char-initial",
-                            "aria-hidden": !0,
-                            children: (C.name || "?")[0].toUpperCase(),
-                          }),
+                        : cfAvList.find((x) => x[2] === C.classId)
+                          ? l.jsx("img", {
+                              className: "char-classic",
+                              src: ((x) => cfAvUrl(x[0], x[1]))(
+                                cfAvList.find((x) => x[2] === C.classId),
+                              ),
+                              alt: "",
+                            })
+                          : l.jsx("span", {
+                              className: "char-initial",
+                              "aria-hidden": !0,
+                              children: (C.name || "?")[0].toUpperCase(),
+                            }),
                       l.jsxs("span", {
                         children: [
                           l.jsx("strong", {
