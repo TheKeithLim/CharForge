@@ -54,5 +54,22 @@ test("phone: pinned sheet controls leave most of the screen for content", async 
         .map((s) => document.querySelector(s).getBoundingClientRect().height)
         .reduce((a, b) => a + b, 0) / innerHeight,
   );
-  expect(share).toBeLessThan(0.36);
+  expect(share).toBeLessThan(0.3);
+});
+
+test("phone: the pinned vitals strip opens for damage and healing, then folds away", async ({ browser }) => {
+  const page = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const vitals = page.locator(".cf-vitals");
+  await expect(vitals.getByRole("button", { name: "Damage", exact: true })).toBeVisible();
+  await page.mouse.wheel(0, 900);
+  await expect(vitals).toHaveClass(/stuck/);
+  await expect(vitals.getByRole("button", { name: "Damage", exact: true })).toBeHidden();
+  await vitals.getByRole("button", { name: "Damage or heal" }).click();
+  await vitals.getByPlaceholder("Amount").fill("3");
+  await vitals.getByRole("button", { name: "Damage", exact: true }).click();
+  await expect(vitals).toContainText("Took 3 damage");
+  await vitals.getByRole("button", { name: "Hide damage and healing" }).click();
+  await expect(vitals.getByRole("button", { name: "Damage", exact: true })).toBeHidden();
 });

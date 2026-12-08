@@ -27,6 +27,12 @@ test("a starter opens without the name error, which appears after leaving the st
   await expect(page.locator(".step-issues")).toContainText("Give your character a name");
 });
 
+test("the builder summary lists the missing name as the thing left to do", async ({ page }) => {
+  await startHero(page);
+  await expect(page.locator(".live-summary")).toContainText("Give your character a name");
+  await expect(page.locator(".live-summary")).not.toContainText("Work through the steps");
+});
+
 test("the sheet treats a missing name as ready to play and links to the name field", async ({ page }) => {
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
@@ -58,4 +64,13 @@ test("Back on Homebrew returns to the previous app screen", async ({ page }) => 
   await go(page, "#/homebrew");
   await page.getByRole("button", { name: /Back/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`#/sheet/${id}$`));
+});
+
+test("class cards are at least 250px wide on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/build/${id}/class`);
+  const widths = await page.locator(".card-grid > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(0);
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(250);
 });

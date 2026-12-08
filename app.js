@@ -33696,23 +33696,21 @@ function tw({ c: n, d: o, issues: u, onGo: c, openSheet: d }) {
                 l.jsxs("ul", {
                   className: "todo-pills",
                   children: [
-                    h
-                      .slice(0, 10)
-                      .map((m, b) =>
-                        l.jsx(
-                          "li",
-                          {
-                            children: l.jsx("button", {
-                              type: "button",
-                              className: "todo-pill",
-                              onClick: () => c(m.step, m.target),
-                              title: m.message,
-                              children: lw(m.message),
-                            }),
-                          },
-                          b,
-                        ),
+                    h.slice(0, 10).map((m, b) =>
+                      l.jsx(
+                        "li",
+                        {
+                          children: l.jsx("button", {
+                            type: "button",
+                            className: "todo-pill",
+                            onClick: () => c(m.step, m.target),
+                            title: m.message,
+                            children: lw(m.message),
+                          }),
+                        },
+                        b,
                       ),
+                    ),
                     h.length > 10 &&
                       l.jsxs("li", {
                         className: "muted small",
@@ -33857,6 +33855,8 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
     [lfS, setLfS] = Z.useState(() => ({ id: n.id, s: ldL() })),
     lf = lfS.id === n.id ? lfS.s : ldL(),
     vis = (x) => !p || lf.has(x),
+    // The name is listed as a to-do everywhere except the Story step's own error box.
+    visI = (x) => vis(x.step) || x.message === "Give your character a name.",
     cfMark = (s) =>
       setLfS((z) => {
         const cur = z.id === n.id ? z.s : ldL();
@@ -33869,7 +33869,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
         return { id: n.id, s: q2 };
       });
   cfLeftNow = p ? lf : null;
-  cfHid = b.some((x) => x.severity === "error" && !vis(x.step));
+  cfHid = b.some((x) => x.severity === "error" && !visI(x));
   const k = { c: n, d: m, update: o, guided: p, issues: b, goto: D },
     g = {
       race: !m.L.race,
@@ -33888,7 +33888,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
         steps: U.steps.filter((ae) => C.some((I) => I.id === ae)),
       }))
       .filter((U) => U.steps.length),
-    W = b.filter((U) => U.severity === "error" && vis(U.step)).length;
+    W = b.filter((U) => U.severity === "error" && visI(U)).length;
   return l.jsxs("div", {
     className: `builder3 ${p ? "is-guided" : "is-quick"} cf-step-${A}`,
     children: [
@@ -34056,7 +34056,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
             children: l.jsx(tw, {
               c: n,
               d: m,
-              issues: b.filter((x) => vis(x.step)),
+              issues: b.filter(visI),
               onGo: D,
               openSheet: h,
             }),
@@ -34403,41 +34403,39 @@ function ow({ children: n }) {
                 h.length > 1 &&
                   l.jsx("ol", {
                     className: "roll-log-list",
-                    children: h
-                      .slice(1, 8)
-                      .map((j) =>
-                        l.jsxs(
-                          "li",
-                          {
-                            children: [
-                              l.jsx("span", {
-                                className: "muted",
-                                children: j.time,
-                              }),
-                              " ",
-                              j.result
-                                ? l.jsxs(l.Fragment, {
-                                    children: [
-                                      l.jsxs("strong", {
-                                        children: [
-                                          j.result.label,
-                                          ": ",
-                                          j.result.total,
-                                        ],
-                                      }),
-                                      " ",
-                                      l.jsx("span", {
-                                        className: "muted",
-                                        children: j.text,
-                                      }),
-                                    ],
-                                  })
-                                : j.text,
-                            ],
-                          },
-                          j.id,
-                        ),
+                    children: h.slice(1, 8).map((j) =>
+                      l.jsxs(
+                        "li",
+                        {
+                          children: [
+                            l.jsx("span", {
+                              className: "muted",
+                              children: j.time,
+                            }),
+                            " ",
+                            j.result
+                              ? l.jsxs(l.Fragment, {
+                                  children: [
+                                    l.jsxs("strong", {
+                                      children: [
+                                        j.result.label,
+                                        ": ",
+                                        j.result.total,
+                                      ],
+                                    }),
+                                    " ",
+                                    l.jsx("span", {
+                                      className: "muted",
+                                      children: j.text,
+                                    }),
+                                  ],
+                                })
+                              : j.text,
+                          ],
+                        },
+                        j.id,
                       ),
+                    ),
                   }),
               ],
             }),
@@ -38115,6 +38113,11 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
   const c = pr(),
     [v, setV] = Z.useState(""),
     [msg, setMsg] = Z.useState(""),
+    // Phone: once the strip is pinned to the top, it shrinks to one row and
+    // the Damage/Heal controls open with the ± button.
+    sentinel = Z.useRef(null),
+    [stuck, setStuck] = Z.useState(!1),
+    [open, setOpen] = Z.useState(!1),
     mx = n.maxHp.value,
     cur = Kn(o, mx),
     N = Number(v),
@@ -38128,94 +38131,126 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
     },
     pct = mx > 0 ? Math.round((cur / mx) * 100) : 0,
     sg = (x) => (x >= 0 ? `+${x}` : `${x}`);
-  return l.jsxs("div", {
-    className: `cf-vitals no-print ${cur === 0 ? "down" : ""}`,
-    "aria-label": "Quick combat numbers",
+  Z.useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver > "u") return;
+    const io = new IntersectionObserver(([e]) => {
+      const s = !e.isIntersecting && e.boundingClientRect.top < 0;
+      setStuck(s);
+      s || setOpen(!1);
+    });
+    return (io.observe(el), () => io.disconnect());
+  }, []);
+  return l.jsxs(l.Fragment, {
     children: [
+      l.jsx("div", {
+        ref: sentinel,
+        className: "cf-vsentinel",
+        "aria-hidden": !0,
+      }),
       l.jsxs("div", {
-        className: "cf-vt",
+        className: `cf-vitals no-print ${cur === 0 ? "down" : ""} ${stuck ? "stuck" : ""} ${open ? "open" : ""}`,
+        "aria-label": "Quick combat numbers",
         children: [
           l.jsxs("div", {
-            className: "cf-vtile",
+            className: "cf-vt",
             children: [
-              l.jsx("span", { children: "AC" }),
-              l.jsx("strong", { children: n.ac.value }),
-            ],
-          }),
-          l.jsxs("div", {
-            className: "cf-vtile cf-vhp",
-            children: [
-              l.jsx("span", { children: "HP" }),
-              l.jsxs("strong", {
-                "aria-live": "polite",
+              l.jsxs("div", {
+                className: "cf-vtile",
                 children: [
-                  cur,
-                  l.jsxs("small", { children: ["/", mx] }),
-                  o.temp > 0 &&
-                    l.jsxs("small", {
-                      className: "cf-vtemp",
-                      children: [" +", o.temp],
-                    }),
+                  l.jsx("span", { children: "AC" }),
+                  l.jsx("strong", { children: n.ac.value }),
                 ],
               }),
-            ],
-          }),
-          l.jsxs("div", {
-            className: "cf-vtile",
-            children: [
-              l.jsx("span", { children: "Init" }),
-              l.jsx("strong", { children: sg(n.initiative.value) }),
-            ],
-          }),
-          l.jsxs("div", {
-            className: "cf-vtile",
-            children: [
-              l.jsx("span", { children: "Speed" }),
-              l.jsxs("strong", {
-                children: [n.speed.value, l.jsx("small", { children: " ft" })],
+              l.jsxs("div", {
+                className: "cf-vtile cf-vhp",
+                children: [
+                  l.jsx("span", { children: "HP" }),
+                  l.jsxs("strong", {
+                    "aria-live": "polite",
+                    children: [
+                      cur,
+                      l.jsxs("small", { children: ["/", mx] }),
+                      o.temp > 0 &&
+                        l.jsxs("small", {
+                          className: "cf-vtemp",
+                          children: [" +", o.temp],
+                        }),
+                    ],
+                  }),
+                ],
+              }),
+              l.jsxs("div", {
+                className: "cf-vtile",
+                children: [
+                  l.jsx("span", { children: "Init" }),
+                  l.jsx("strong", { children: sg(n.initiative.value) }),
+                ],
+              }),
+              l.jsxs("div", {
+                className: "cf-vtile",
+                children: [
+                  l.jsx("span", { children: "Speed" }),
+                  l.jsxs("strong", {
+                    children: [
+                      n.speed.value,
+                      l.jsx("small", { children: " ft" }),
+                    ],
+                  }),
+                ],
+              }),
+              l.jsx("button", {
+                type: "button",
+                className: "cf-vtog",
+                "aria-expanded": open,
+                "aria-label": open
+                  ? "Hide damage and healing"
+                  : "Damage or heal",
+                onClick: () => setOpen(!open),
+                children: open ? "×" : "±",
               }),
             ],
           }),
+          l.jsx("div", {
+            className: "hp-bar",
+            "aria-hidden": !0,
+            children: l.jsx("span", {
+              style: { width: `${pct}%` },
+              className: pct <= 25 ? "low" : pct <= 50 ? "mid" : "",
+            }),
+          }),
+          l.jsxs("div", {
+            className: "cf-vctl",
+            children: [
+              l.jsx("input", {
+                type: "number",
+                min: 0,
+                inputMode: "numeric",
+                placeholder: "Amount",
+                "aria-label": "Amount of damage or healing",
+                value: v,
+                onChange: (e) => {
+                  (setV(e.target.value), setMsg(""));
+                },
+                onKeyDown: (e) => e.key === "Enter" && go((D) => Ry(D, N, mx)),
+              }),
+              l.jsx("button", {
+                type: "button",
+                className: "btn small danger",
+                onClick: () => go((D) => Ry(D, N, mx)),
+                children: "Damage",
+              }),
+              l.jsx("button", {
+                type: "button",
+                className: "btn small ok",
+                onClick: () => go((D) => jv(D, N, mx)),
+                children: "Heal",
+              }),
+            ],
+          }),
+          msg && l.jsx("p", { className: "small cf-vmsg", children: msg }),
         ],
       }),
-      l.jsx("div", {
-        className: "hp-bar",
-        "aria-hidden": !0,
-        children: l.jsx("span", {
-          style: { width: `${pct}%` },
-          className: pct <= 25 ? "low" : pct <= 50 ? "mid" : "",
-        }),
-      }),
-      l.jsxs("div", {
-        className: "cf-vctl",
-        children: [
-          l.jsx("input", {
-            type: "number",
-            min: 0,
-            inputMode: "numeric",
-            placeholder: "Amount",
-            "aria-label": "Amount of damage or healing",
-            value: v,
-            onChange: (e) => {
-              (setV(e.target.value), setMsg(""));
-            },
-            onKeyDown: (e) => e.key === "Enter" && go((D) => Ry(D, N, mx)),
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small danger",
-            onClick: () => go((D) => Ry(D, N, mx)),
-            children: "Damage",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn small ok",
-            onClick: () => go((D) => jv(D, N, mx)),
-            children: "Heal",
-          }),
-        ],
-      }),
-      msg && l.jsx("p", { className: "small cf-vmsg", children: msg }),
     ],
   });
 }
