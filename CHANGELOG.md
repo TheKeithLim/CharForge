@@ -13,6 +13,11 @@
 - The "Imported …" message now shows when the file also contained homebrew.
 - Back on the Rules and Homebrew pages no longer leaves the app when you opened them directly or arrived from another site.
 
+### Offline and install
+- When a newer version has been published, a "A new version of Character Forge is ready" message with a Reload button appears. Before, you saw the old version until a later visit, with no sign an update was waiting.
+- Loading a page that was never saved offline, while offline, now fails cleanly instead of throwing an error.
+- The browser and phone status bar colour now matches the header on each screen and in dark mode. Before, it showed an old red from an earlier design.
+
 ### Look and feel
 - Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
 - Light mode: grey helper text and the gold help icon are a little darker, to meet contrast guidelines.
