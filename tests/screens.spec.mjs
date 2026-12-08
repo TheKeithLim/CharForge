@@ -180,3 +180,14 @@ test("tooltips are readable in dark mode", async ({ browser }) => {
   const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
   expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
 });
+
+test("the sheet lists all 18 skills with no filter, and the legend shows only expertise", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await page.evaluate(() => localStorage.setItem("cf.skillFilter", "trained"));
+  await go(page, `#/sheet/${id}`);
+  await expect(page.getByRole("radiogroup", { name: "Which skills to show" })).toHaveCount(0);
+  const visible = await page.locator("#sec-skills .checklist li").evaluateAll((els) => els.filter((e) => e.offsetParent).length);
+  expect(visible).toBe(18);
+  expect((await page.locator("#sec-skills p.legend").innerText()).trim()).toBe("expertise");
+});

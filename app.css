@@ -6015,11 +6015,6 @@ html[data-theme="light"] body:has(.sheet) {
 .cf-skhead h3 {
   margin: 0 !important;
 }
-#sec-skills[data-cf-filter="trained"]
-  .checklist
-  li:not(:has(.dot.prof)):not(:has(.dot.expert)) {
-  display: none;
-}
 .sheet .cf-seg,
 .roll-tray .cf-advseg {
   display: inline-flex;
@@ -7054,4 +7049,11 @@ html[data-theme="light"] body:has(.sheet) {
     border-color: #dfac52 !important;
     color: #171310;
   }
+}
+/* Expertise dots are gold, so they stand apart from trained (filled) dots now
+   that the legend lists only expertise. */
+.dot.expert {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }

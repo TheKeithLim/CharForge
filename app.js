@@ -39304,44 +39304,6 @@ function CfRail({ sp }) {
     ),
   });
 }
-function CfSkillFilter() {
-  const r = Z.useRef(null),
-    [v, setV] = Z.useState(() => {
-      try {
-        return localStorage.getItem("cf.skillFilter") || "all";
-      } catch {
-        return "all";
-      }
-    }),
-    [n, setN] = Z.useState(0);
-  Z.useEffect(() => {
-    const b = r.current?.closest("#sec-skills");
-    if (!b) return;
-    b.dataset.cfFilter = v;
-    setN(
-      b.querySelectorAll(".checklist .dot.prof,.checklist .dot.expert").length,
-    );
-  });
-  const pick = (x) => {
-    setV(x);
-    try {
-      localStorage.setItem("cf.skillFilter", x);
-    } catch {}
-  };
-  return l.jsx("span", {
-    ref: r,
-    className: "cf-skfilter no-print",
-    children: l.jsx(CfSeg, {
-      value: v,
-      opts: [
-        ["trained", `Trained (${n})`],
-        ["all", "All 18"],
-      ],
-      onPick: pick,
-      label: "Which skills to show",
-    }),
-  });
-}
 const cfConds = [
     [
       "prone",
@@ -40059,24 +40021,11 @@ function Ow({
                               children: "Skills",
                             }),
                           }),
-                          l.jsx(CfSkillFilter, {}),
                         ],
                       }),
                       l.jsxs("p", {
                         className: "legend small no-print",
                         children: [
-                          l.jsxs("span", {
-                            children: [
-                              l.jsx("span", { className: "dot" }),
-                              " untrained",
-                            ],
-                          }),
-                          l.jsxs("span", {
-                            children: [
-                              l.jsx("span", { className: "dot prof" }),
-                              " trained",
-                            ],
-                          }),
                           l.jsxs("span", {
                             children: [
                               l.jsx("span", { className: "dot expert" }),

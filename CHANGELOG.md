@@ -13,6 +13,7 @@
 - On phones, Home shows "Character Forge" in the header.
 
 ### Play sheet
+- Skills always lists all 18. The "Trained / All 18" filter is gone, and so are "untrained" and "trained" in the legend; only "expertise" remains. Expertise dots are now gold in light mode too, so they don't look like trained dots.
 - Tooltips are readable in dark mode. Before, they showed white text on a light panel.
 - The combat section's first heading reads "Actions – Attack, Cast a Spell, Dash, Dodge, Help, Hide…". "All actions" under it expands every action you can take (Attack, Grapple, Shove, Cast a Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object), with a line on what each does.
 - Short rest and Long rest are now one "Rest" menu in the top bar.
