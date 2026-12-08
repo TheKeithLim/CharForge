@@ -39465,7 +39465,7 @@ function CfConditions({ play: o, setPlay: u }) {
               className: "cf-cond cf-cond-more",
               onClick: () => setMore(!more),
               "aria-expanded": more,
-              children: more ? "Fewer" : `More (${off.length - 5})`,
+              children: more ? "Show fewer ▴" : `Show ${off.length - 5} more ▾`,
             }),
           l.jsxs("span", {
             className: "cf-exh-step",

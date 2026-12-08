@@ -135,3 +135,15 @@ test("the sheet's Rest menu offers a short and a long rest", async ({ page }) =>
   await page.getByRole("menuitem", { name: /Long rest/ }).click();
   await expect(page.getByRole("menuitem", { name: /Long rest/ })).toHaveCount(0);
 });
+
+test("conditions list opens and closes with a clearly named toggle", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const more = page.getByRole("button", { name: /^Show \d+ more/ });
+  await more.click();
+  await expect(page.getByRole("button", { name: "+ Petrified" })).toBeVisible();
+  await page.getByRole("button", { name: /^Show fewer/ }).click();
+  await expect(page.getByRole("button", { name: "+ Petrified" })).toHaveCount(0);
+  await expect(more).toBeVisible();
+});

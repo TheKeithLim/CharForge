@@ -6928,3 +6928,19 @@ html[data-theme="light"] body:has(.sheet) {
     background: transparent;
   }
 }
+.cf-hp-steps {
+  justify-content: center;
+}
+/* The show more/fewer toggle reads as a link, not as another condition. */
+.cf-cond.cf-cond-more {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.cf-cond.cf-cond-more:hover {
+  color: var(--ink);
+  background: var(--accent-soft);
+}

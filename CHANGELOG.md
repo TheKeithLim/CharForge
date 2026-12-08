@@ -8,7 +8,8 @@
 - A hero without a portrait shows its class icon on Home (✨ for a cleric, ⚔️ for a fighter…) instead of a plain letter.
 - Hero cards keep Play, Edit and ⋯ on one row, with the date on the right.
 - The sheet header keeps Background and Alignment together next to the name, instead of spreading them across the page.
-- The −5 / −1 / +1 / +5 hit point buttons are now small chips under Amount, Damage and Heal.
+- The −5 / −1 / +1 / +5 hit point buttons are now small centred chips under Amount, Damage and Heal.
+- The conditions toggle reads "Show 9 more ▾" / "Show fewer ▴" and looks like a link, so it no longer passes for another condition.
 - On phones, Home shows "Character Forge" in the header.
 
 ### Play sheet
