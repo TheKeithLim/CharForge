@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Builder
+- The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
+
+## Unreleased
+
 ### Fixes
 - Saved characters or homebrew that can't be read are no longer erased. The original data is kept under a `.recovered-…` key in browser storage and a message explains what happened. If there's no room to keep a copy, saving pauses instead of overwriting.
 - A custom item saved to Homebrew from the play sheet was lost the next time you edited Homebrew in the same session.
