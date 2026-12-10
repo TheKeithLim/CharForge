@@ -20885,7 +20885,6 @@ Wish|9|conj|sw|A|Self|V|Instant||The most powerful spell. Safely duplicate any s
       .replace(/['’]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, ""),
-  s0 = (n) => `http://dnd5e.wikidot.com/spell:${n.id}`,
   n0 = ["str", "dex", "con", "int", "wis", "cha"],
   Wn = l0
     .trim()
@@ -26070,12 +26069,12 @@ function W0({ rules: n, setRules: o, onBack: u }) {
               }),
               l.jsxs("span", {
                 children: [
-                  l.jsx("strong", { children: "Show spell links" }),
+                  l.jsx("strong", { children: "Show full-text buttons" }),
                   " ",
                   l.jsx("span", {
                     className: "muted small",
                     children:
-                      "The ↗ next to each spell opens its full description on dnd5e.wikidot.com (a free fan wiki).",
+                      "The ¶ next to each spell opens its full rules text from the System Reference Document 5.1.",
                   }),
                 ],
               }),
@@ -27049,6 +27048,7 @@ function hl(n, o = ia()) {
       return {
         name: w.name,
         source: `${w.source} ${w.level}`,
+        srd: { f: w.name, id: w.id, scope: w.source, cls: w.classId },
         summary: w.summary,
         page: w.page,
         detail: w.scaling?.[w.classLevel - 1],
@@ -27063,6 +27063,7 @@ function hl(n, o = ia()) {
         wl.push({
           name: w.name,
           source: c.name,
+          srd: { r: `${c.name}|${w.name}` },
           summary: w.summary,
           page: w.page,
         });
@@ -27071,6 +27072,7 @@ function hl(n, o = ia()) {
       wl.push({
         name: w.name,
         source: d.name,
+        srd: { r: `${d.name}|${w.name}` },
         summary: w.summary,
         page: w.page,
       });
@@ -27080,6 +27082,7 @@ function hl(n, o = ia()) {
       wl.push({
         name: "Draconic Ancestry",
         source: c.name,
+        srd: { r: `${c.name}|Draconic Ancestry` },
         summary: `${w.name} dragon: ${w.damage} breath (${w.area}, ${w.save.toUpperCase()} save) and ${w.damage.toLowerCase()} resistance.`,
         page: 34,
       });
@@ -27088,6 +27091,7 @@ function hl(n, o = ia()) {
     wl.push({
       name: m.feature.name,
       source: `${m.name} background`,
+      srd: { b: m.feature.name },
       summary: m.feature.summary,
       page: m.feature.page,
     });
@@ -27118,6 +27122,7 @@ function hl(n, o = ia()) {
     return {
       name: `${w.feat.name} (feat)`,
       source: w.label,
+      srd: { ft: w.feat.name },
       summary: w.feat.summary,
       page: w.feat.page,
       level: X,
@@ -28716,7 +28721,7 @@ function Em() {
   return l.jsx("footer", {
     className: "pp-foot",
     children:
-      "Character Forge · rules summaries are paraphrased; see the Player’s Handbook (2014) for full text.",
+      "Character Forge · summaries are the app’s own; full rules text comes from the SRD 5.1 (CC-BY-4.0). Page numbers refer to the Player’s Handbook (2014).",
   });
 }
 function Dm(n, o, u = ia()) {
@@ -32345,7 +32350,7 @@ function tr({ s: n, source: o }) {
               !n.homebrew &&
               l.jsx("span", {
                 className: "muted",
-                children: "Full text: tap ↗ next to the name.",
+                children: "Full text: tap ¶ next to the name.",
               }),
           ],
         }),
@@ -32355,14 +32360,15 @@ function tr({ s: n, source: o }) {
         l.jsx("span", { className: "tag hb", children: "homebrew" }),
       ia().spellLinks &&
         !n.homebrew &&
-        l.jsx("a", {
+        l.jsx("button", {
+          type: "button",
           className: "spell-link",
-          href: s0(n),
-          target: "_blank",
-          rel: "noopener noreferrer",
-          title: `Full ${n.name} description on dnd5e.wikidot.com (opens a new tab)`,
-          "aria-label": `Open full description of ${n.name} on dnd5e.wikidot.com`,
-          children: "↗",
+          title: `Full rules text of ${n.name}`,
+          "aria-label": `Full rules text of ${n.name}`,
+          onClick: (e) => {
+            (e.preventDefault(), e.stopPropagation(), cfSrdOpen({ spell: n }));
+          },
+          children: "¶",
         }),
     ],
   });
@@ -32799,7 +32805,7 @@ function Kj({ info: n }) {
         className: "help-p",
         children: [
           l.jsx($, { id: "cantrip", children: "Cantrips" }),
-          " are free to cast as often as you like. Pick at least one that deals damage. Hover or tap a spell’s name for a summary, or ↗ to read the full description on dnd5e.wikidot.com. ",
+          " are free to cast as often as you like. Pick at least one that deals damage. Hover or tap a spell’s name for a summary, or ¶ to read its full rules text. ",
           l.jsx(va, { page: 201 }),
         ],
       }),
@@ -35786,6 +35792,9 @@ function ww({ c: n, update: o, onClose: u }) {
                   " ",
                   l.jsx(va, { page: _.page }),
                   l.jsx("div", { className: "small", children: _.summary }),
+                  l.jsx(CfSrdFeat, {
+                    k: { f: _.name, id: _.id, scope: _.source, cls: _.classId },
+                  }),
                 ],
               },
               _.id,
@@ -36612,6 +36621,7 @@ function _y({ title: n, note: o, children: u }) {
   });
 }
 function Vy({ s: n, source: o, roll: u, children: c }) {
+  const [open, setOpen] = Z.useState(!1);
   return l.jsxs("li", {
     className: "spell-row",
     children: [
@@ -36635,7 +36645,23 @@ function Vy({ s: n, source: o, roll: u, children: c }) {
           }),
         ],
       }),
-      l.jsx("span", { className: "spell-actions no-print", children: c }),
+      l.jsxs("span", {
+        className: "spell-actions no-print",
+        children: [
+          c,
+          !n.homebrew &&
+            l.jsx("button", {
+              type: "button",
+              className: `cf-srd-tog${open ? " on" : ""}`,
+              "aria-expanded": open,
+              "aria-label": `${open ? "Hide" : "Show"} full rules text of ${n.name}`,
+              title: "Full rules text",
+              onClick: () => setOpen(!open),
+              children: open ? "▴" : "▾",
+            }),
+        ],
+      }),
+      open && l.jsx(CfSrdSpell, { s: n }),
     ],
   });
 }
@@ -39444,6 +39470,7 @@ function CfConditions({ play: o, setPlay: u }) {
                 children: [
                   l.jsxs("strong", { children: [nm, ":"] }),
                   l.jsxs("span", { children: [" ", tx] }),
+                  l.jsx(CfSrdFeat, { k: { c: id } }),
                 ],
               },
               id,
@@ -39458,6 +39485,7 @@ function CfConditions({ play: o, setPlay: u }) {
             " ",
             cfExh.slice(1, ex + 1).join(" "),
             " A long rest with food and water removes one level.",
+            l.jsx(CfSrdFeat, { k: { c: "exhaustion" } }),
           ],
         }),
       l.jsxs("div", {
@@ -40564,6 +40592,8 @@ function Ow({
                                 className: "small sel",
                                 children: ["Chosen: ", g.selections.join(", ")],
                               }),
+                            g.srd &&
+                              l.jsx(CfSrdFeat, { k: g.srd, sel: g.selections }),
                             g.cfId &&
                               l.jsxs("div", {
                                 className: "cf-feat-btns no-print",
@@ -40776,7 +40806,7 @@ function Ow({
       l.jsxs("footer", {
         className: "sheet-foot muted small",
         children: [
-          "Rules summaries are paraphrased for a private home game; see the Player's Handbook (2014) at the listed pages for full text.",
+          l.jsx(CfSrdCredit, {}),
           Object.keys(n.overrides).length > 0 &&
             " ⚑ marks a manually overridden value.",
         ],
@@ -41001,6 +41031,7 @@ function Hw() {
             role: "alert",
             children: d.saveError,
           }),
+        l.jsx(CfSrdHost, {}),
         l.jsx(
           "main",
           { id: "main", children: D },
@@ -41011,6 +41042,307 @@ function Hw() {
       ],
     })
   );
+}
+// ---- Full rules text from the System Reference Document 5.1 (CC-BY-4.0) ----
+// srd.json is fetched on first use and cached by the service worker.
+let cfSrdData = null,
+  cfSrdP = null;
+function cfSrdLoad() {
+  if (cfSrdData) return Promise.resolve(cfSrdData);
+  return (cfSrdP ||= fetch("srd.json")
+    .then((r) => {
+      if (!r.ok) throw Error(`srd.json ${r.status}`);
+      return r.json();
+    })
+    .then((d) => (cfSrdData = d))
+    .catch((e) => {
+      cfSrdP = null;
+      throw e;
+    }));
+}
+// null while loading, false if it failed (offline before first load)
+function useSrd() {
+  const [d, setD] = Z.useState(cfSrdData),
+    [err, setErr] = Z.useState(!1);
+  Z.useEffect(() => {
+    if (d) return;
+    let live = !0;
+    cfSrdLoad().then(
+      (x) => live && setD(x),
+      () => live && setErr(!0),
+    );
+    return () => {
+      live = !1;
+    };
+  }, []);
+  return d || (err ? !1 : null);
+}
+const cfK = (s) => String(s).toLowerCase().replace(/’/g, "'"),
+  CF_SRD_ALIAS = {
+    "favored-enemy-6": "Favored Enemy",
+    "favored-enemy-14": "Favored Enemy",
+    "natural-explorer-6": "Natural Explorer",
+    "natural-explorer-10": "Natural Explorer",
+    "wild-shape-improvement": "Wild Shape",
+    "divine-intervention-improvement": "Divine Intervention",
+  },
+  CF_SRD_RACE = {
+    "dwarf|heavy-armor footing": "dwarf|speed",
+    "standard human|versatile": "human|ability score increase",
+  },
+  CF_SRD_LICENCE = "https://creativecommons.org/licenses/by/4.0/legalcode",
+  CF_SRD_HOME = "https://dnd.wizards.com/resources/systems-reference-document";
+function cfSrdFind(d, k) {
+  if (!d || !k) return null;
+  if (k.r) {
+    const r = cfK(k.r);
+    return d.r[CF_SRD_RACE[r] || r] || null;
+  }
+  if (k.b) return d.b[cfK(k.b)] || null;
+  if (k.ft) return d.ft[cfK(k.ft)] || null;
+  if (k.c) return d.c[cfK(k.c)] || null;
+  if (!k.f) return null;
+  // class features live under their class; subclass features only under their own subclass
+  const scope = cfK(k.scope) === cfK(k.cls) ? cfK(k.cls) : cfK(k.scope),
+    names = [
+      CF_SRD_ALIAS[k.id],
+      k.f,
+      k.f.replace(/^Channel Divinity: /, ""),
+      `Channel Divinity: ${k.f}`,
+    ];
+  for (const n of names) {
+    const x = n && d.f[`${cfK(n)}@${scope}`];
+    if (x) return x;
+  }
+  return null;
+}
+function CfSrdParas({ p }) {
+  return p.map((x, i) =>
+    typeof x === "string"
+      ? l.jsx("p", { children: x }, i)
+      : Array.isArray(x)
+        ? l.jsxs(
+            "p",
+            {
+              children: [
+                l.jsx("b", { children: l.jsx("i", { children: x[0] }) }),
+                x[1] ? ` ${x[1]}` : "",
+              ],
+            },
+            i,
+          )
+        : l.jsx(
+            "div",
+            {
+              className: "cf-srd-tblwrap",
+              children: l.jsxs("table", {
+                className: "cf-srd-tbl",
+                children: [
+                  x.cap && l.jsx("caption", { children: x.cap }),
+                  l.jsx("thead", {
+                    children: l.jsx("tr", {
+                      children: x.th.map((h, j) =>
+                        l.jsx("th", { scope: "col", children: h }, j),
+                      ),
+                    }),
+                  }),
+                  l.jsx("tbody", {
+                    children: x.tr.map((r, j) =>
+                      l.jsx(
+                        "tr",
+                        {
+                          children: r.map((c, m) =>
+                            l.jsx("td", { children: c }, m),
+                          ),
+                        },
+                        j,
+                      ),
+                    ),
+                  }),
+                ],
+              }),
+            },
+            i,
+          ),
+  );
+}
+const cfSrdCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function CfSrdSrc() {
+  return l.jsxs("p", {
+    className: "cf-srd-src",
+    children: [
+      "From the System Reference Document 5.1 · ",
+      l.jsx("a", {
+        href: CF_SRD_LICENCE,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        children: "CC-BY-4.0",
+      }),
+    ],
+  });
+}
+function CfSrdSpellBody({ x }) {
+  const m = (k, v) => [" · ", l.jsx("b", { children: k }), " ", v];
+  return l.jsxs("div", {
+    className: "cf-srd-body",
+    children: [
+      l.jsxs("p", {
+        className: "cf-srd-meta",
+        children: [
+          cfSrdCap(x.h),
+          ...m("Casting time", x.t),
+          ...m("Range", x.r),
+          ...m("Components", x.c),
+          ...m("Duration", x.d),
+        ],
+      }),
+      l.jsx(CfSrdParas, { p: x.p }),
+      l.jsx(CfSrdSrc, {}),
+    ],
+  });
+}
+function CfSrdSpellText({ s }) {
+  const d = useSrd();
+  if (d === null)
+    return l.jsx("p", { className: "muted small", children: "Loading…" });
+  if (d === !1)
+    return l.jsx("p", {
+      className: "cf-nosrd",
+      children:
+        "Full text hasn’t been downloaded yet. Open it once while online.",
+    });
+  const x = d.s[s.id];
+  return x
+    ? l.jsx(CfSrdSpellBody, { x })
+    : l.jsx("p", {
+        className: "cf-nosrd",
+        children: "Not in the SRD: summary only.",
+      });
+}
+function CfSrdSpell({ s }) {
+  return l.jsx("div", {
+    className: "cf-srd-row",
+    children: l.jsx(CfSrdSpellText, { s }),
+  });
+}
+// Features, traits, conditions: a "Full rules text" disclosure under the summary
+function CfSrdFeat({ k, sel }) {
+  const d = useSrd();
+  if (!d) return null;
+  const x = cfSrdFind(d, k),
+    extra = (sel || [])
+      .map((s) => [s, cfSrdFind(d, { ...k, f: s, id: null })])
+      .filter(([, v]) => v && v !== x);
+  if (!x && !extra.length)
+    return l.jsx("div", {
+      className: "cf-nosrd",
+      children: "Not in the SRD: summary only.",
+    });
+  return l.jsxs("details", {
+    className: "cf-srd",
+    children: [
+      l.jsx("summary", { children: "Full rules text" }),
+      l.jsxs("div", {
+        className: "cf-srd-body",
+        children: [
+          x && l.jsx(CfSrdParas, { p: x }),
+          extra.map(([s, v]) =>
+            l.jsxs(
+              "div",
+              {
+                className: "cf-srd-sel",
+                children: [
+                  !Array.isArray(v[0]) &&
+                    l.jsx("p", {
+                      children: l.jsx("b", { children: l.jsx("i", { children: `${s}.` }) }),
+                    }),
+                  l.jsx(CfSrdParas, { p: v }),
+                ],
+              },
+              s,
+            ),
+          ),
+          l.jsx(CfSrdSrc, {}),
+        ],
+      }),
+    ],
+  });
+}
+// The ¶ button next to spell names opens this dialog (builder lists, attacks, sheet)
+function cfSrdOpen(detail) {
+  window.dispatchEvent(new CustomEvent("cf-srd-open", { detail }));
+}
+function CfSrdHost() {
+  const [s, setS] = Z.useState(null),
+    ref = Z.useRef(null);
+  Z.useEffect(() => {
+    const on = (e) => setS(e.detail.spell);
+    window.addEventListener("cf-srd-open", on);
+    return () => window.removeEventListener("cf-srd-open", on);
+  }, []);
+  Z.useEffect(() => {
+    if (!s) return;
+    const back = document.activeElement,
+      key = (e) => e.key === "Escape" && setS(null);
+    ref.current?.focus({ preventScroll: !0 });
+    ref.current && (ref.current.scrollTop = 0);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      back?.focus?.();
+    };
+  }, [s]);
+  return s
+    ? l.jsx("div", {
+        className: "modal-back cf-srd-back",
+        role: "presentation",
+        onClick: (e) => e.target === e.currentTarget && setS(null),
+        children: l.jsxs("div", {
+          className: "modal cf-srd-modal",
+          role: "dialog",
+          tabIndex: -1,
+          ref,
+          "aria-modal": "true",
+          "aria-labelledby": "cf-srd-title",
+          children: [
+            l.jsx("h2", { id: "cf-srd-title", children: s.name }),
+            l.jsx("p", { className: "small", children: s.summary }),
+            l.jsx(CfSrdSpellText, { s }),
+            l.jsx("div", {
+              className: "actions",
+              children: l.jsx("button", {
+                type: "button",
+                className: "btn",
+                onClick: () => setS(null),
+                children: "Close",
+              }),
+            }),
+          ],
+        }),
+      })
+    : null;
+}
+function CfSrdCredit() {
+  return l.jsxs("span", {
+    className: "cf-srd-credit",
+    children: [
+      "Summaries are the app’s own. Full rules text: this work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at ",
+      l.jsx("a", {
+        href: CF_SRD_HOME,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        children: "dnd.wizards.com",
+      }),
+      ". The SRD 5.1 is licensed under the ",
+      l.jsx("a", {
+        href: CF_SRD_LICENCE,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        children: "Creative Commons Attribution 4.0 International License",
+      }),
+      ". Page numbers refer to the Player’s Handbook (2014).",
+    ],
+  });
 }
 j1.createRoot(document.getElementById("root")).render(
   l.jsx(Z.StrictMode, { children: l.jsx(Hw, {}) }),

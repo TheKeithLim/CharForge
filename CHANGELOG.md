@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Full rules text (SRD 5.1)
+- Spells, class and subclass features, racial traits, the Acolyte's background feature, the Grappler feat and conditions can now show their full rules text from the System Reference Document 5.1, licensed under CC-BY-4.0. The app's own one-line summaries stay as they were.
+- On the play sheet, each spell has a ▾ button after Cast. It opens the spell's level, school, casting time, range, components, duration and full description under the row. Features and traits have a "Full rules text ▾" link under their summary. A chosen option such as a fighting style or invocation is included with its feature, and active conditions show their full text too.
+- The ↗ links to dnd5e.wikidot.com are gone. The ¶ next to a spell's name in the builder opens its full text in the app, so it also works offline. The setting is now called "Show full-text buttons".
+- Anything the SRD doesn't include says "Not in the SRD: summary only." That covers 42 spells (such as Hex, Chromatic Orb and the smite spells), subclasses other than the one per class in the SRD, most subraces, every background except Acolyte, and every feat except Grappler.
+- Tables that the SRD prints inside rules (Wild Shape's beast shapes, Confusion, Teleport, Exhaustion, the Circle of the Land spells and others) display as tables.
+- The sheet footer carries the CC-BY attribution. "PHB" page references stay.
+
 ### Look and feel
 - Home, the builder and Rules now use the same warm parchment colours and dark brown header as the play sheet in light mode, instead of grey and navy. The browser's theme colour and the home-screen app colour match. Dark mode is unchanged.
 - The d20 buttons beside abilities, saving throws, skills, initiative and spell attack are quiet grey dice until you point at or tap them, so the numbers stand out. Attack and damage "Roll" buttons keep their full style.
