@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Selectable cards stand out
+- Option cards (class, race, background and the rest) now read as buttons: a firmer border and a raised shadow at rest, and they lift with a gold border on hover. The picked card gets a gold border and ring, a warm tint and a ✓ badge on its corner. Keyboard focus shows a gold outline. Text still meets WCAG AA in light and dark.
+
+### New picks lead you to them
+- After levelling up, if the new level brings spells, cantrips, skills or a feat to pick that the level-up box doesn't show itself, the box lists them. "Next: choose spells →" (or skills, or feat) takes you to that builder step. "Later" closes the box. If more than one step has new picks, the next step's banner picks up the rest.
+- That covers new known spells and cantrips, a wizard's 2 spellbook spells, prepared casters' extra prepared spells, and Pact of the Tome's 3 cantrips when you take it while levelling up.
+- In the builder, a choice that creates picks on a step you've already been through shows a "New picks waiting" banner with a button to that step. Examples are Pact of the Tome on the Class step (cantrips) and a feat with skill or spell picks.
+- Picks that already appear where you are (such as Skilled's three skills right under the feat) don't show a banner.
+
+### Full rules text (SRD 5.1)
+- Spells, class and subclass features, racial traits, the Acolyte's background feature, the Grappler feat and conditions can now show their full rules text from the System Reference Document 5.1, licensed under CC-BY-4.0. The app's own one-line summaries stay as they were.
+- On the play sheet, each spell has a ▾ button after Cast. It opens the spell's level, school, casting time, range, components, duration and full description under the row. Features and traits have a "Full rules text ▾" link under their summary. A chosen option such as a fighting style or invocation is included with its feature, and active conditions show their full text too.
+- The ↗ links to dnd5e.wikidot.com are gone. The ¶ next to a spell's name in the builder opens its full text in the app, so it also works offline. The setting is now called "Show full-text buttons".
+- Anything the SRD doesn't include says "Not in the SRD: summary only." That covers 42 spells (such as Hex, Chromatic Orb and the smite spells), subclasses other than the one per class in the SRD, most subraces, every background except Acolyte, and every feat except Grappler.
+- Tables that the SRD prints inside rules (Wild Shape's beast shapes, Confusion, Teleport, Exhaustion, the Circle of the Land spells and others) display as tables.
+- The sheet footer carries the CC-BY attribution. "PHB" page references stay.
+- Rules-term tooltips (Initiative, Advantage, Concentration, Death saving throws, Spell slots and about 40 more) keep their plain-language line and add the SRD rules text under it. Long text scrolls inside the tooltip.
+- Weapon property tooltips (finesse, versatile, heavy, light, loading, reach, thrown, two-handed, ammunition, range, special, simple, martial) add the SRD wording too.
+
 ### Look and feel
 - Home, the builder and Rules now use the same warm parchment colours and dark brown header as the play sheet in light mode, instead of grey and navy. The browser's theme colour and the home-screen app colour match. Dark mode is unchanged.
 - The d20 buttons beside abilities, saving throws, skills, initiative and spell attack are quiet grey dice until you point at or tap them, so the numbers stand out. Attack and damage "Roll" buttons keep their full style.

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "./serve.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SITE = ["index.html", "app.js", "app.css", "boot.js", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts"];
+const SITE = ["index.html", "app.js", "app.css", "boot.js", "srd.json", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts"];
 
 let dir, server, url;
 test.beforeEach(async () => {

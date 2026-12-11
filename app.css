@@ -7076,3 +7076,310 @@ html[data-theme="light"] body:has(.sheet) {
 .spell-row:has(.cast-choose) > .spell-actions {
   flex: 1 1 100%;
 }
+
+/* ---- Full rules text from the SRD 5.1 ---- */
+.spell-link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1;
+}
+.spell-row .spell-name .spell-link {
+  display: none; /* rows on the sheet use the ▾ toggle instead */
+}
+.cf-srd {
+  margin: 0.35rem 0 0.2rem;
+}
+.cf-srd > summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cf-srd > summary::-webkit-details-marker {
+  display: none;
+}
+.cf-srd > summary::after {
+  content: " ▾";
+}
+.cf-srd[open] > summary::after {
+  content: " ▴";
+}
+.cf-srd-body {
+  margin: 0.45rem 0 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--gold);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+  font-weight: 400;
+}
+.cf-srd-body p {
+  margin: 0 0 0.5rem;
+}
+.cf-srd-meta {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.45rem !important;
+}
+.cf-srd-meta b {
+  color: var(--ink);
+}
+.cf-srd-src {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0 !important;
+}
+.cf-srd-src a {
+  color: inherit;
+}
+.cf-nosrd {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
+}
+.cf-srd-tblwrap {
+  overflow-x: auto;
+  margin: 0 0 0.6rem;
+}
+.cf-srd-tbl {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  min-width: 60%;
+}
+.cf-srd-tbl caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 0.2rem;
+}
+.cf-srd-tbl th,
+.cf-srd-tbl td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.2rem 0.6rem 0.2rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.cf-srd-tbl th {
+  font-weight: 700;
+  border-bottom-color: var(--line-strong);
+}
+.spell-row:has(.cf-srd-row) {
+  flex-wrap: wrap;
+}
+.spell-row > .cf-srd-row {
+  flex: 1 1 100%;
+  margin-top: 0.1rem;
+}
+.cf-srd-tog {
+  width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.cf-srd-tog.on {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.cf-srd-modal {
+  max-width: 640px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.cf-srd-credit a {
+  color: inherit;
+}
+@media print {
+  .cf-srd,
+  .cf-nosrd,
+  .cf-srd-tog,
+  .cf-srd-row {
+    display: none !important;
+  }
+}
+.cf-srd-modal:focus {
+  outline: none;
+}
+.modal-back.cf-srd-back {
+  z-index: 120;
+}
+/* SRD text inside rules-term tooltips */
+.tip:has(.tip-srd) {
+  max-width: 380px;
+}
+.tip-srd {
+  display: block;
+  margin-top: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  max-height: min(28vh, 240px);
+  overflow-y: auto;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.tip-srd-h {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin-bottom: 0.25rem;
+}
+.tip-srd p {
+  margin: 0 0 0.35rem;
+}
+.tip-srd .cf-srd-tbl th,
+.tip-srd .cf-srd-tbl td {
+  border-bottom-color: rgba(255, 255, 255, 0.2);
+  padding: 0.1rem 0.5rem 0.1rem 0;
+}
+@media print {
+  .tip-srd {
+    display: none !important;
+  }
+}
+/* New picks created by another choice (level up, Pact of the Tome, feats) */
+.cf-newpicks {
+  margin: 0.6rem 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--gold);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.cf-newpicks ul {
+  margin: 0.3rem 0 0.5rem;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+.cf-newpicks-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.builder-main > .cf-newpicks {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 20;
+}
+
+/* Selectable cards: read as buttons at rest, lift on hover, unmistakable when picked */
+.card-grid {
+  --oc-bg: #fffdf8;
+  --oc-line: var(--line-strong);
+  --oc-shadow: 0 1px 0 rgba(42, 33, 23, 0.1), 0 2px 4px rgba(42, 33, 23, 0.08), 0 8px 16px -8px rgba(42, 33, 23, 0.22);
+  --oc-shadow-hi: 0 2px 0 rgba(42, 33, 23, 0.1), 0 6px 12px rgba(42, 33, 23, 0.12), 0 14px 26px -10px rgba(42, 33, 23, 0.3);
+  --oc-sel-bg: #f9f0dc;
+  --oc-ring: rgba(140, 106, 34, 0.35);
+  --oc-pick: var(--gold);
+  --oc-pick-ink: #fff;
+}
+html[data-theme="dark"] .card-grid {
+  --oc-bg: #29221c;
+  --oc-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.06), 0 1px 2px #0008, 0 6px 16px -6px #000a;
+  --oc-shadow-hi: inset 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 4px #0008, 0 14px 28px -10px #000c;
+  --oc-sel-bg: #3a2e22;
+  --oc-ring: rgba(223, 172, 82, 0.35);
+  --oc-pick-ink: #1c1712;
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .card-grid {
+    --oc-bg: #29221c;
+    --oc-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.06), 0 1px 2px #0008, 0 6px 16px -6px #000a;
+    --oc-shadow-hi: inset 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 4px #0008, 0 14px 28px -10px #000c;
+    --oc-sel-bg: #3a2e22;
+  --oc-ring: rgba(223, 172, 82, 0.35);
+    --oc-pick-ink: #1c1712;
+  }
+}
+html .card-grid .opt-card {
+  position: relative;
+  background: var(--oc-bg);
+  border: 1px solid var(--oc-line);
+  box-shadow: var(--oc-shadow);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s,
+    background-color 0.15s;
+}
+html .card-grid.compact .opt-card {
+  box-shadow: var(--oc-shadow);
+}
+html .card-grid .opt-card:hover {
+  border-color: var(--oc-pick);
+  box-shadow: var(--oc-shadow-hi);
+  transform: translateY(-2px);
+}
+html .card-grid .opt-card:active {
+  transform: translateY(0);
+  box-shadow: var(--oc-shadow);
+}
+html .card-grid .opt-card:focus-visible {
+  outline: 3px solid var(--oc-pick);
+  outline-offset: 2px;
+}
+html .card-grid .opt-card.selected {
+  background: var(--oc-sel-bg);
+  border: 2px solid var(--oc-pick);
+  box-shadow:
+    0 0 0 4px var(--oc-ring),
+    var(--oc-shadow-hi);
+}
+html .card-grid .opt-card.selected .opt-title:after {
+  content: none;
+}
+html .card-grid .opt-card.selected:after {
+  content: "✓";
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--oc-pick);
+  color: var(--oc-pick-ink);
+  font: 700 15px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+html .card-grid.compact .opt-card.selected:after {
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+html[data-theme="dark"] .card-grid .opt-card.selected .opt-body em,
+html[data-theme="dark"] .card-grid .opt-card.selected .muted,
+html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
+  color: var(--ink-soft);
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .card-grid .opt-card.selected .opt-body em,
+  html:not([data-theme]) .card-grid .opt-card.selected .muted,
+  html:not([data-theme]) .card-grid .opt-card.selected .pageref {
+    color: var(--ink-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .card-grid .opt-card,
+  html .card-grid .opt-card:hover {
+    transform: none;
+    transition: none;
+  }
+}
