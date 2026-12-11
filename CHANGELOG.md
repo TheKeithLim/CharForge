@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Selectable cards stand out
+- Option cards (class, race, background and the rest) now read as buttons: a firmer border and a raised shadow at rest, and they lift with a gold border on hover. The picked card gets a gold border and ring, a warm tint and a ✓ badge on its corner. Keyboard focus shows a gold outline. Text still meets WCAG AA in light and dark.
+
 ### New picks lead you to them
 - After levelling up, if the new level brings spells, cantrips, skills or a feat to pick that the level-up box doesn't show itself, the box lists them. "Next: choose spells →" (or skills, or feat) takes you to that builder step. "Later" closes the box. If more than one step has new picks, the next step's banner picks up the rest.
 - That covers new known spells and cantrips, a wizard's 2 spellbook spells, prepared casters' extra prepared spells, and Pact of the Tome's 3 cantrips when you take it while levelling up.

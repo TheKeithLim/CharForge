@@ -7274,3 +7274,112 @@ html[data-theme="light"] body:has(.sheet) {
   top: 0.5rem;
   z-index: 20;
 }
+
+/* Selectable cards: read as buttons at rest, lift on hover, unmistakable when picked */
+.card-grid {
+  --oc-bg: #fffdf8;
+  --oc-line: var(--line-strong);
+  --oc-shadow: 0 1px 0 rgba(42, 33, 23, 0.1), 0 2px 4px rgba(42, 33, 23, 0.08), 0 8px 16px -8px rgba(42, 33, 23, 0.22);
+  --oc-shadow-hi: 0 2px 0 rgba(42, 33, 23, 0.1), 0 6px 12px rgba(42, 33, 23, 0.12), 0 14px 26px -10px rgba(42, 33, 23, 0.3);
+  --oc-sel-bg: #f9f0dc;
+  --oc-ring: rgba(140, 106, 34, 0.35);
+  --oc-pick: var(--gold);
+  --oc-pick-ink: #fff;
+}
+html[data-theme="dark"] .card-grid {
+  --oc-bg: #29221c;
+  --oc-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.06), 0 1px 2px #0008, 0 6px 16px -6px #000a;
+  --oc-shadow-hi: inset 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 4px #0008, 0 14px 28px -10px #000c;
+  --oc-sel-bg: #3a2e22;
+  --oc-ring: rgba(223, 172, 82, 0.35);
+  --oc-pick-ink: #1c1712;
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .card-grid {
+    --oc-bg: #29221c;
+    --oc-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.06), 0 1px 2px #0008, 0 6px 16px -6px #000a;
+    --oc-shadow-hi: inset 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 4px #0008, 0 14px 28px -10px #000c;
+    --oc-sel-bg: #3a2e22;
+  --oc-ring: rgba(223, 172, 82, 0.35);
+    --oc-pick-ink: #1c1712;
+  }
+}
+html .card-grid .opt-card {
+  position: relative;
+  background: var(--oc-bg);
+  border: 1px solid var(--oc-line);
+  box-shadow: var(--oc-shadow);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s,
+    background-color 0.15s;
+}
+html .card-grid.compact .opt-card {
+  box-shadow: var(--oc-shadow);
+}
+html .card-grid .opt-card:hover {
+  border-color: var(--oc-pick);
+  box-shadow: var(--oc-shadow-hi);
+  transform: translateY(-2px);
+}
+html .card-grid .opt-card:active {
+  transform: translateY(0);
+  box-shadow: var(--oc-shadow);
+}
+html .card-grid .opt-card:focus-visible {
+  outline: 3px solid var(--oc-pick);
+  outline-offset: 2px;
+}
+html .card-grid .opt-card.selected {
+  background: var(--oc-sel-bg);
+  border: 2px solid var(--oc-pick);
+  box-shadow:
+    0 0 0 4px var(--oc-ring),
+    var(--oc-shadow-hi);
+}
+html .card-grid .opt-card.selected .opt-title:after {
+  content: none;
+}
+html .card-grid .opt-card.selected:after {
+  content: "✓";
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--oc-pick);
+  color: var(--oc-pick-ink);
+  font: 700 15px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+html .card-grid.compact .opt-card.selected:after {
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+html[data-theme="dark"] .card-grid .opt-card.selected .opt-body em,
+html[data-theme="dark"] .card-grid .opt-card.selected .muted,
+html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
+  color: var(--ink-soft);
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme]) .card-grid .opt-card.selected .opt-body em,
+  html:not([data-theme]) .card-grid .opt-card.selected .muted,
+  html:not([data-theme]) .card-grid .opt-card.selected .pageref {
+    color: var(--ink-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .card-grid .opt-card,
+  html .card-grid .opt-card:hover {
+    transform: none;
+    transition: none;
+  }
+}
