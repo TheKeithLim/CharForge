@@ -33822,6 +33822,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
     [N, x] = Z.useState(!1),
     j = Z.useRef(void 0),
     fsK = Z.useRef(null),
+    pkSnap = Z.useRef(null),
     C = xm.filter((U) => U.id !== "spells" || !!dv(n, m)),
     A = C.some((U) => U.id === c) ? c : C[0].id,
     B = C.findIndex((U) => U.id === A),
@@ -33880,6 +33881,27 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
       });
   cfLeftNow = p ? lf : null;
   cfHid = b.some((x) => x.severity === "error" && !visI(x));
+  // what was already on the to-do list when this step was opened
+  if (!pkSnap.current || pkSnap.current.key !== n.id + "|" + A) {
+    pkSnap.current = { key: n.id + "|" + A, issues: b };
+    const left = cfCarryPicks(n.id).filter((s) => s !== A);
+    left.length !== cfCarryPicks(n.id).length && cfSetCarry(n.id, left);
+  }
+  const carry = cfCarryPicks(n.id),
+    newPicks = [
+      ...cfNewPicks(pkSnap.current.issues, b),
+      ...b.filter(
+        (x) =>
+          carry.includes(x.step) &&
+          (x.severity === "error" || x.step === "spells"),
+      ),
+    ].filter(
+      (x, i, a) =>
+        x.step !== A &&
+        lf.has(x.step) &&
+        C.some((U) => U.id === x.step) &&
+        a.findIndex((y) => cfPickKey(y) === cfPickKey(x)) === i,
+    );
   const k = { c: n, d: m, update: o, guided: p, issues: b, goto: D },
     g = {
       race: !m.L.race,
@@ -33975,6 +33997,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
               className: "step",
               children: [
                 l.jsx("h1", { ref: y, tabIndex: -1, children: C[B].title }),
+                l.jsx(CfNewPicks, { picks: newPicks, goto: D }),
                 l.jsx(My, { id: A, props: k, openSheet: h }),
                 l.jsxs("div", {
                   className: "step-nav",
@@ -34003,7 +34026,9 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                 }),
               ],
             })
-          : C.map((U) =>
+          : [
+            l.jsx(CfNewPicks, { picks: newPicks, goto: D }, "cf-newpicks"),
+            ...C.map((U) =>
               l.jsxs(
                 "section",
                 {
@@ -34030,6 +34055,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                 U.id,
               ),
             ),
+          ],
       }),
       l.jsxs("aside", {
         className: `rail-right ${N ? "open" : ""}`,
@@ -35462,7 +35488,24 @@ function ww({ c: n, update: o, onClose: u }) {
       pe = Dm(n, _).filter((Be) => Be.severity === "error"),
       Ee = (Be, E) => o((K) => ({ choices: { ...K.choices, [Be]: E } })),
       La = _.L.classes.find((Be) => Be.cls.id === b)?.subclass,
-      za = fl(_.L).find((Be) => Be.slot === W?.slot);
+      za = fl(_.L).find((Be) => Be.slot === W?.slot),
+      // picks the level made available that this dialog doesn't show itself
+      np = cfNewPicks(
+        Dm(c, hl(c)),
+        Dm(n, _),
+        new Set(F.map((Be) => `choice-${Be.spec.id}`)),
+      ).filter(
+        (Be) =>
+          !/^Ability Score Improvement/.test(Be.message) &&
+          // the feat picker above shows this level's feat choices itself
+          !(za && Be.target?.startsWith(`choice-feat-${za.slot}-`)),
+      ),
+      npSteps = CF_PICK_STEPS.filter((Be) => np.some((E) => E.step === Be)),
+      goPicks = () => {
+        (cfSetCarry(n.id, npSteps.slice(1)),
+          u(),
+          (location.hash = `#/build/${n.id}/${npSteps[0]}`));
+      };
     return l.jsxs(im, {
       onClose: u,
       title: `🎉 You are now level ${n.level}! (${Us(_.L)})`,
@@ -35505,10 +35548,12 @@ function ww({ c: n, update: o, onClose: u }) {
         !U &&
           !za &&
           F.length === 0 &&
+          np.length === 0 &&
           l.jsx("p", {
             children: "No new choices this level. Enjoy your new features!",
           }),
         pe.length > 0 &&
+          np.length === 0 &&
           l.jsxs("p", {
             className: "muted small",
             children: [
@@ -35519,13 +35564,16 @@ function ww({ c: n, update: o, onClose: u }) {
               ". You can also finish later in the builder.",
             ],
           }),
-        _.spellcastings.length > 0 &&
-          l.jsxs("p", {
-            className: "small",
+        np.length > 0 &&
+          l.jsxs("div", {
+            className: "cf-newpicks",
             children: [
-              "New spells? Pick them with ",
-              l.jsx("strong", { children: "Choose spells" }),
-              " under Spellcasting on the sheet.",
+              l.jsx("strong", { children: "New picks this level" }),
+              l.jsx("ul", {
+                children: np.map((Be, E) =>
+                  l.jsx("li", { children: Be.message }, E),
+                ),
+              }),
             ],
           }),
         l.jsxs("div", {
@@ -35537,12 +35585,26 @@ function ww({ c: n, update: o, onClose: u }) {
               onClick: oe,
               children: "Undo level up",
             }),
-            l.jsx("button", {
-              type: "button",
-              className: "btn primary",
-              onClick: u,
-              children: "Done",
-            }),
+            np.length > 0 &&
+              l.jsx("button", {
+                type: "button",
+                className: "btn",
+                onClick: u,
+                children: "Later",
+              }),
+            np.length > 0
+              ? l.jsxs("button", {
+                  type: "button",
+                  className: "btn primary",
+                  onClick: goPicks,
+                  children: ["Next: choose ", CF_PICK_NAMES[npSteps[0]], " →"],
+                })
+              : l.jsx("button", {
+                  type: "button",
+                  className: "btn primary",
+                  onClick: u,
+                  children: "Done",
+                }),
           ],
         }),
       ],
@@ -41362,6 +41424,87 @@ function CfSrdCredit() {
       ". Page numbers refer to the Player’s Handbook (2014).",
     ],
   });
+}
+// ---- New picks created by another choice (level up, Pact of the Tome, feats) ----
+// Skills, spells and feats that a change elsewhere has just made pickable. The builder
+// and the level-up dialog use this to send the player straight to the right step.
+const CF_PICK_STEPS = ["skills", "spells", "feats"],
+  CF_PICK_NAMES = { skills: "skills", spells: "spells", feats: "feat" },
+  cfPickKey = (x) => `${x.step}|${x.message}`;
+function cfNewPicks(before, after, skip = new Set()) {
+  const had = new Set(before.map(cfPickKey));
+  return after.filter(
+    (x) =>
+      CF_PICK_STEPS.includes(x.step) &&
+      (x.severity === "error" || x.step === "spells") &&
+      !had.has(cfPickKey(x)) &&
+      !(x.target && skip.has(x.target)),
+  );
+}
+const cfPickStore = (id) => `cf.picks.${id}`;
+function cfCarryPicks(id) {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(cfPickStore(id)) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function cfSetCarry(id, steps) {
+  try {
+    steps.length
+      ? sessionStorage.setItem(cfPickStore(id), JSON.stringify(steps))
+      : sessionStorage.removeItem(cfPickStore(id));
+  } catch {}
+}
+function CfNewPicks({ picks: all, goto: o }) {
+  // leave out picks whose chooser is already on this page (a feat's own skill picks)
+  const [here, setHere] = Z.useState("");
+  Z.useEffect(() => {
+    const h = all
+      .filter(
+        (x) =>
+          x.target &&
+          document.querySelector(
+            `.builder3.is-guided .builder-main .step #${CSS.escape(x.target)}`,
+          ),
+      )
+      .map(cfPickKey)
+      .join("\n");
+    h !== here && setHere(h);
+  });
+  const hs = new Set(here ? here.split("\n") : []),
+    n = all.filter((x) => !hs.has(cfPickKey(x))),
+    steps = CF_PICK_STEPS.filter((s) => n.some((x) => x.step === s));
+  return steps.length
+    ? l.jsxs("div", {
+        className: "cf-newpicks",
+        role: "status",
+        children: [
+          l.jsx("strong", { children: "New picks waiting" }),
+          l.jsx("ul", {
+            children: n.map((x, i) =>
+              l.jsx("li", { children: x.message }, i),
+            ),
+          }),
+          l.jsx("div", {
+            className: "cf-newpicks-btns",
+            children: steps.map((s) =>
+              l.jsxs(
+                "button",
+                {
+                  type: "button",
+                  className: "btn primary small",
+                  onClick: () => o(s),
+                  children: ["Choose ", CF_PICK_NAMES[s], " →"],
+                },
+                s,
+              ),
+            ),
+          }),
+        ],
+      })
+    : null;
 }
 j1.createRoot(document.getElementById("root")).render(
   l.jsx(Z.StrictMode, { children: l.jsx(Hw, {}) }),

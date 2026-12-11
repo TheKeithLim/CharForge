@@ -7250,3 +7250,27 @@ html[data-theme="light"] body:has(.sheet) {
     display: none !important;
   }
 }
+/* New picks created by another choice (level up, Pact of the Tome, feats) */
+.cf-newpicks {
+  margin: 0.6rem 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--gold);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.cf-newpicks ul {
+  margin: 0.3rem 0 0.5rem;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+.cf-newpicks-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.builder-main > .cf-newpicks {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 20;
+}

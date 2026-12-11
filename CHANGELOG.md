@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New picks lead you to them
+- After levelling up, if the new level brings spells, cantrips, skills or a feat to pick that the level-up box doesn't show itself, the box lists them. "Next: choose spells →" (or skills, or feat) takes you to that builder step. "Later" closes the box. If more than one step has new picks, the next step's banner picks up the rest.
+- That covers new known spells and cantrips, a wizard's 2 spellbook spells, prepared casters' extra prepared spells, and Pact of the Tome's 3 cantrips when you take it while levelling up.
+- In the builder, a choice that creates picks on a step you've already been through shows a "New picks waiting" banner with a button to that step. Examples are Pact of the Tome on the Class step (cantrips) and a feat with skill or spell picks.
+- Picks that already appear where you are (such as Skilled's three skills right under the feat) don't show a banner.
+
 ### Full rules text (SRD 5.1)
 - Spells, class and subclass features, racial traits, the Acolyte's background feature, the Grappler feat and conditions can now show their full rules text from the System Reference Document 5.1, licensed under CC-BY-4.0. The app's own one-line summaries stay as they were.
 - On the play sheet, each spell has a ▾ button after Cast. It opens the spell's level, school, casting time, range, components, duration and full description under the row. Features and traits have a "Full rules text ▾" link under their summary. A chosen option such as a fighting style or invocation is included with its feature, and active conditions show their full text too.
