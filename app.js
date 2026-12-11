@@ -38768,7 +38768,20 @@ function CfDrop({
         document.removeEventListener("keydown", k));
     };
   }, [op]);
-  const close = () => setOp(!1);
+  const close = () => setOp(!1),
+    mr = Z.useRef(null);
+  Z.useLayoutEffect(() => {
+    const m = mr.current;
+    if (!op || !m) return;
+    m.style.transform = "";
+    const rc = m.getBoundingClientRect(),
+      vw = document.documentElement.clientWidth,
+      pad = 8;
+    let dx = 0;
+    rc.right > vw - pad && (dx = vw - pad - rc.right);
+    rc.left + dx < pad && (dx = pad - rc.left);
+    dx && (m.style.transform = `translateX(${Math.round(dx)}px)`);
+  }, [op]);
   return l.jsxs("span", {
     className: `cf-drop ${cls}`,
     ref: r,
@@ -38787,6 +38800,7 @@ function CfDrop({
         l.jsx("span", {
           className: `cf-drop-menu cf-drop-${align}`,
           role: "menu",
+          ref: mr,
           children: typeof children == "function" ? children(close) : children,
         }),
     ],
@@ -39299,6 +39313,7 @@ function bj({
                         label: "⋯",
                         title: `More for ${C.name || "this hero"}`,
                         btnCls: "btn small ghost",
+                        align: "left",
                         children: (close) =>
                           cfItems(close, [
                             ["Duplicate", () => d(C.id)],
@@ -39326,7 +39341,7 @@ function bj({
       n.length > 0 && l.jsx(CfStarters, { onPick: st }),
       l.jsx("p", {
         className: "cf-ver muted tiny",
-        children: "Character Forge v1.0",
+        children: "Character Forge v1.1",
       }),
     ],
   });

@@ -7383,3 +7383,18 @@ html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
     transition: none;
   }
 }
+
+/* Hero card: let the ⋯ menu spill out of the card instead of being clipped */
+.char-card {
+  overflow: visible;
+  position: relative;
+}
+.char-card:focus-within {
+  z-index: 5;
+}
+.char-card > .char-main {
+  border-radius: 13px 13px 0 0;
+}
+.char-card > .char-actions {
+  border-radius: 0 0 13px 13px;
+}

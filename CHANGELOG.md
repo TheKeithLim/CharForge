@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1 — 2026-12-11
 
 ### Selectable cards stand out
 - Option cards (class, race, background and the rest) now read as buttons: a firmer border and a raised shadow at rest, and they lift with a gold border on hover. The picked card gets a gold border and ring, a warm tint and a ✓ badge on its corner. Keyboard focus shows a gold outline. Text still meets WCAG AA in light and dark.
@@ -30,6 +30,11 @@
 - The −5 / −1 / +1 / +5 hit point buttons are now small centred chips under Amount, Damage and Heal.
 - The conditions toggle reads "Show 9 more ▾" / "Show fewer ▴" and looks like a link, so it no longer passes for another condition.
 - On phones, Home shows "Character Forge" in the header.
+- New body font: Source Sans 3 replaces Alegreya Sans. Its letters are a little larger, and its numbers are full height and equal width, so stats, bonuses and dice line up. Semibold text now uses a real semibold. Headings stay in Alegreya. The page is 23 KB smaller.
+- Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
+- Light mode: grey helper text and the gold help icon are a little darker, to meet contrast guidelines.
+- Desktop header: a long character name is shortened with "…" instead of pushing the buttons onto a second row. Around tablet width (1010px and below), the sheet actions fold into the ⋯ menu sooner.
+- Phone play sheet: the pinned vitals strip is shorter, the dice bar sits flush on the tab bar, and the tab bar shows an edge shadow when more tabs are off-screen.
 
 ### Play sheet
 - On phones, the bottom section bar highlights the section you're reading. It used to say "Features" while you were on Spells, and "Combat" while you read the spell list.
@@ -42,8 +47,6 @@
 - Short rest and Long rest are now one "Rest" menu in the top bar.
 - On phones, tapping a rules term (like Charisma) shows its explanation in a panel above the bottom bars. Before, it could run off the right side of the screen.
 
-## Unreleased
-
 ### Play sheet (phone)
 - Once you scroll, the pinned AC/HP strip folds into one slim row with a ± button. Tap it to damage or heal, and tap × to fold it again. The pinned controls now take about 27% of the screen instead of a third. At the top of the sheet the full controls show as before.
 - The dice bar at the bottom stays on one row. Before, a note like "Took 3 damage." pushed the Normal / Adv / Dis switch onto two lines. On phones such notes now stay beside the control that made them (and in the roll log). The bar shows only roll results, and on very narrow screens just the total.
@@ -51,8 +54,8 @@
 ### Builder
 - The live summary now lists "Give your character a name" for an unnamed starter, matching the "1" on the step list, instead of saying "Work through the steps".
 - Builder option cards (class, race, background, Quick start) are wider on desktop: two columns instead of three at common widths, so their text no longer wraps after a few words.
-
-## Unreleased
+- The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
+- Bigger text on builder option cards: the gold summary line, the description (with more line spacing) and the difficulty badges. Compact grids keep their smaller text.
 
 ### For maintainers
 - The app is now ordinary readable files: `index.html`, `app.js`, `app.css`, `boot.js` and `fonts/`. Before, it was one minified `index.html`. It still has no build step, and GitHub Pages publishes it as before. See the README.
@@ -60,18 +63,13 @@
 - Automated tests (`npm test`) run on every pull request and every push to `main`. Each pull request gets a comment with a preview link.
 - Nothing changes for players: every screen looks the same as before.
 
-## Unreleased
-
-### Builder
-- The Quick start heroes in Concept & Rules now show the same icons and difficulty badges (Easiest, Easy, Medium, Tricky) as the starter cards on Home.
-- Bigger text on builder option cards: the gold summary line, the description (with more line spacing) and the difficulty badges. Compact grids keep their smaller text.
-
-### Look and feel
-- New body font: Source Sans 3 replaces Alegreya Sans. Its letters are a little larger, and its numbers are full height and equal width, so stats, bonuses and dice line up. Semibold text now uses a real semibold. Headings stay in Alegreya. The page is 23 KB smaller.
-
-## Unreleased
+### Offline and install
+- When a newer version has been published, a "A new version of Character Forge is ready" message with a Reload button appears. Before, you saw the old version until a later visit, with no sign an update was waiting.
+- Loading a page that was never saved offline, while offline, now fails cleanly instead of throwing an error.
+- The browser and phone status bar colour now matches the header on each screen and in dark mode. Before, it showed an old red from an earlier design.
 
 ### Fixes
+- The ⋯ menu on a hero card on the home page was cut off by the card. It now opens over the page, and on narrow phones it shifts to stay on screen. This applies to every ⋯ menu.
 - Saved characters or homebrew that can't be read are no longer erased. The original data is kept under a `.recovered-…` key in browser storage and a message explains what happened. If there's no room to keep a copy, saving pauses instead of overwriting.
 - A custom item saved to Homebrew from the play sheet was lost the next time you edited Homebrew in the same session.
 - Clicking a starter hero again reopens the one you haven't touched yet, instead of adding another "Unnamed hero" each time.
@@ -82,17 +80,6 @@
 - The "Imported …" message now shows when the file also contained homebrew.
 - Back on the Rules and Homebrew pages no longer leaves the app when you opened them directly or arrived from another site.
 - Uploaded portraits with a transparent background no longer turn black. Ordinary photos are still saved as small JPEGs.
-
-### Offline and install
-- When a newer version has been published, a "A new version of Character Forge is ready" message with a Reload button appears. Before, you saw the old version until a later visit, with no sign an update was waiting.
-- Loading a page that was never saved offline, while offline, now fails cleanly instead of throwing an error.
-- The browser and phone status bar colour now matches the header on each screen and in dark mode. Before, it showed an old red from an earlier design.
-
-### Look and feel
-- Dark mode: Damage, Heal, the active phone tab, step checkmarks, help icons and other filled buttons now use dark text, so they're readable. The "Skip to content" link and the spell-slot "left" count are readable too.
-- Light mode: grey helper text and the gold help icon are a little darker, to meet contrast guidelines.
-- Desktop header: a long character name is shortened with "…" instead of pushing the buttons onto a second row. Around tablet width (1010px and below), the sheet actions fold into the ⋯ menu sooner.
-- Phone play sheet: the pinned vitals strip is shorter, the dice bar sits flush on the tab bar, and the tab bar shows an edge shadow when more tabs are off-screen.
 
 ## v1.0 — 2026-12-07
 
