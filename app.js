@@ -25335,12 +25335,15 @@ function Jn(n) {
 }
 function $({ id: n, entry: o, children: u, extra: c, mark: d = !0 }) {
   const h = Z.useId(),
-    m = o ?? (n ? sv[n] : void 0);
+    m = o ?? (n ? sv[n] : void 0),
+    sk = m?.srd ?? (o ? void 0 : n),
+    [srdOn, setSrdOn] = Z.useState(!1),
+    show = (e) => (Jn(e), sk && !srdOn && setSrdOn(!0));
   return m
     ? l.jsxs("span", {
         className: "val term",
-        onMouseEnter: Jn,
-        onFocus: Jn,
+        onMouseEnter: show,
+        onFocus: show,
         children: [
           l.jsxs("button", {
             type: "button",
@@ -25370,6 +25373,7 @@ function $({ id: n, entry: o, children: u, extra: c, mark: d = !0 }) {
                   children: ["e.g. ", m.example],
                 }),
               c && l.jsx("span", { className: "tip-extra", children: c }),
+              srdOn && l.jsx(CfTipSrd, { k: sk }),
               m.page &&
                 l.jsxs("span", {
                   className: "tip-page",
@@ -36756,8 +36760,8 @@ const CF_PROP = {
     "versatile",
   ],
   cfCap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s),
-  cfT = (label, title, text) =>
-    l.jsx($, { entry: { title, text }, children: label });
+  cfT = (label, title, text, srd) =>
+    l.jsx($, { entry: { title, text, srd }, children: label });
 function cfDefItem() {
   return {
     id: "",
@@ -36895,6 +36899,7 @@ function cfGearInfo(id, m) {
                 cfCap(w.category),
                 `${cfCap(w.category)} weapon`,
                 CF_PROP[w.category] ?? CF_PROP.martial,
+                `prop:${w.category === "simple" ? "simple" : "martial"}`,
               ),
               ` ${w.kind}`,
             ],
@@ -36903,8 +36908,8 @@ function cfGearInfo(id, m) {
       ),
       w.magicBonus && out.push(ch(`+${w.magicBonus} magic`, "cf-chip-arc")));
     for (const p of w.props.filter((p) => CF_PROP[p]))
-      out.push(ch(cfT(p, cfCap(p), CF_PROP[p])));
-    (w.range && out.push(ch(cfT(`${w.range} ft.`, "Range", CF_PROP.range))),
+      out.push(ch(cfT(p, cfCap(p), CF_PROP[p], `prop:${p}`)));
+    (w.range && out.push(ch(cfT(`${w.range} ft.`, "Range", CF_PROP.range, "prop:range"))),
       P.weapons.has(w.category) || P.weapons.has(w.id) || out.push(warn()));
   } else if (g && (g.acBonus || g.saveBonus))
     out.push(
@@ -37130,7 +37135,7 @@ function CfItemForm({ init: i0, adding: ad, onSave: sv, onCancel: cn }) {
                                 : f.weapon.props.filter((x) => x !== p),
                             }),
                         }),
-                        cfT(p, cfCap(p), CF_PROP[p]),
+                        cfT(p, cfCap(p), CF_PROP[p], `prop:${p}`),
                       ],
                     },
                     p,
@@ -41319,6 +41324,20 @@ function CfSrdHost() {
             }),
           ],
         }),
+      })
+    : null;
+}
+// Rules-term tooltips: the SRD 5.1 text under the app's plain-language line
+function CfTipSrd({ k }) {
+  const d = useSrd(),
+    x = d && d.g && d.g[k];
+  return x
+    ? l.jsxs("span", {
+        className: "tip-srd",
+        children: [
+          l.jsx("span", { className: "tip-srd-h", children: "Rules text · SRD 5.1 (CC-BY-4.0)" }),
+          l.jsx(CfSrdParas, { p: x }),
+        ],
       })
     : null;
 }

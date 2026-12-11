@@ -99,3 +99,32 @@ test("the old wikidot links are gone", async ({ page }) => {
   await expect(page.locator('a[href*="wikidot"]')).toHaveCount(0);
   expect(readFileSync(new URL("../app.js", import.meta.url), "utf8")).not.toContain("wikidot");
 });
+
+test("rules-term tooltips add the SRD text under the app's own line", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Champion Fighter");
+  await go(page, `#/sheet/${id}`);
+  await page.locator(".term-btn:visible", { hasText: /^Initiative/ }).first().focus();
+  const tip = page.locator(".val:focus-within > .tip").first();
+  await expect(tip.locator(".tip-what")).toContainText("Highest goes first");
+  await expect(tip.locator(".tip-srd")).toContainText("Initiative determines the order of turns");
+  await expect(tip.locator(".tip-srd-h")).toContainText("SRD 5.1");
+  // the SRD part scrolls instead of running off the screen
+  const h = await tip.locator(".tip-srd").evaluate((e) => e.getBoundingClientRect().height);
+  expect(h).toBeLessThanOrEqual(241);
+  expect(errors).toEqual([]);
+});
+
+test("weapon property tooltips quote the SRD", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Champion Fighter");
+  await go(page, `#/sheet/${id}`);
+  await page.getByRole("tab", { name: "Gear" }).click();
+  await page.locator(".term-btn:visible", { hasText: /^versatile/ }).first().focus();
+  const tip = page.locator(".val:focus-within > .tip").first();
+  await expect(tip.locator(".tip-srd")).toContainText("This weapon can be used with one or two hands");
+  expect(Object.keys(srd.g).filter((k) => k.startsWith("prop:")).sort()).toEqual(
+    ["ammunition", "finesse", "heavy", "improvised", "light", "loading", "martial", "range", "reach", "simple", "special", "thrown", "two-handed", "versatile"].map((p) => `prop:${p}`),
+  );
+});

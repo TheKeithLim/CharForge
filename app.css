@@ -7215,3 +7215,38 @@ html[data-theme="light"] body:has(.sheet) {
 .modal-back.cf-srd-back {
   z-index: 120;
 }
+/* SRD text inside rules-term tooltips */
+.tip:has(.tip-srd) {
+  max-width: 380px;
+}
+.tip-srd {
+  display: block;
+  margin-top: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  max-height: min(28vh, 240px);
+  overflow-y: auto;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.tip-srd-h {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin-bottom: 0.25rem;
+}
+.tip-srd p {
+  margin: 0 0 0.35rem;
+}
+.tip-srd .cf-srd-tbl th,
+.tip-srd .cf-srd-tbl td {
+  border-bottom-color: rgba(255, 255, 255, 0.2);
+  padding: 0.1rem 0.5rem 0.1rem 0;
+}
+@media print {
+  .tip-srd {
+    display: none !important;
+  }
+}

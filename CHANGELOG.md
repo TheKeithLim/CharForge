@@ -9,6 +9,8 @@
 - Anything the SRD doesn't include says "Not in the SRD: summary only." That covers 42 spells (such as Hex, Chromatic Orb and the smite spells), subclasses other than the one per class in the SRD, most subraces, every background except Acolyte, and every feat except Grappler.
 - Tables that the SRD prints inside rules (Wild Shape's beast shapes, Confusion, Teleport, Exhaustion, the Circle of the Land spells and others) display as tables.
 - The sheet footer carries the CC-BY attribution. "PHB" page references stay.
+- Rules-term tooltips (Initiative, Advantage, Concentration, Death saving throws, Spell slots and about 40 more) keep their plain-language line and add the SRD rules text under it. Long text scrolls inside the tooltip.
+- Weapon property tooltips (finesse, versatile, heavy, light, loading, reach, thrown, two-handed, ammunition, range, special, simple, martial) add the SRD wording too.
 
 ### Look and feel
 - Home, the builder and Rules now use the same warm parchment colours and dark brown header as the play sheet in light mode, instead of grey and navy. The browser's theme colour and the home-screen app colour match. Dark mode is unchanged.
