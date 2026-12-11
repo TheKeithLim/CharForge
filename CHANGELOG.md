@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- The ⋯ menu on a hero card on the home page was cut off by the card. It now opens over the page, and on narrow phones it shifts to stay on screen. This applies to every ⋯ menu.
+
 ### Selectable cards stand out
 - Option cards (class, race, background and the rest) now read as buttons: a firmer border and a raised shadow at rest, and they lift with a gold border on hover. The picked card gets a gold border and ring, a warm tint and a ✓ badge on its corner. Keyboard focus shows a gold outline. Text still meets WCAG AA in light and dark.
 
