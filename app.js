@@ -27770,8 +27770,10 @@ function Yn({ n, round: o }) {
 }
 function pj({ c: n, d: o }) {
   return l.jsxs("header", {
-    className: "pp-head",
+    className: n.details.portrait ? "pp-head has-portrait" : "pp-head",
     children: [
+      n.details.portrait &&
+        l.jsx("img", { className: "pp-portrait", src: n.details.portrait, alt: "" }),
       l.jsxs("div", {
         className: "pp-name",
         children: [
@@ -28529,12 +28531,6 @@ function yj({ c: n, d: o, tips: u }) {
           l.jsxs("div", {
             className: "pp-col",
             children: [
-              n.details.portrait &&
-                l.jsx("img", {
-                  className: "pp-portrait",
-                  src: n.details.portrait,
-                  alt: "",
-                }),
               d.map(([m, b]) =>
                 l.jsxs(
                   "div",
@@ -33462,7 +33458,7 @@ function Jj(n) {
 }
 // The review step's one summary of the character: who they are, the numbers
 // used most at the table, and what they're trained in.
-function CfReviewCard({ c: o, d: u, bg: x }) {
+function CfReviewCard({ c: o, d: u, bg: x, go }) {
   const sub = [
       u.L.classes.length > 1 ? `Level ${u.level} · ${Us(u.L, !0)}` : u.L.classes.length ? Us(u.L, !0) : "",
       fr(u.L),
@@ -33589,6 +33585,189 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
             : l.jsx("p", { className: "muted small", children: "None yet." }),
         ],
       }),
+      l.jsx(CfReviewChoices, { c: o, d: u, go }),
+    ],
+  });
+}
+// Review: what the player picked (spells, feats, class options, languages and tools).
+// Automatic traits and features are only counted; the sheet has them in full.
+const CF_RV_CAP = 8;
+function cfRvRows(o, u) {
+  const rows = [],
+    shown = new Set(),
+    nm = (c, v) =>
+      (c.options || []).find((x) => x.id === v)?.name ??
+      (c.spec.options || []).find((x) => x.id === v)?.name ??
+      v,
+    src = (t) => String(t || "").replace(/ background$/, "").replace(/ · .*$/, "");
+  // Spells, merged across classes, cantrips first then by level.
+  const casters = ai(o, u),
+    lv = new Map(),
+    add = (s, tag, prepared = !0) => {
+      if (!s || shown.has(s.name)) return;
+      shown.add(s.name);
+      const k = s.level || 0;
+      lv.has(k) || lv.set(k, { on: [], book: [] });
+      lv.get(k)[prepared ? "on" : "book"].push({ name: s.name, tag });
+    };
+  u.cantrips.forEach((s) => add(s, s.source));
+  for (const c of casters) {
+    c.bonusCantrips.forEach((j) => add(j.spell, j.source));
+    c.cantrips.forEach((s) => add(s));
+  }
+  for (const c of casters) {
+    c.always.forEach((j) => add(j.spell, src(j.source)));
+    if (c.mode === "book") {
+      c.castable.forEach((s) => add(s));
+      c.known.forEach((s) => add(s, null, !1));
+    } else (c.mode === "prepared" ? c.castable : c.known).forEach((s) => add(s));
+  }
+  const prep = casters.filter((c) => c.mode !== "known"),
+    limit = prep.reduce((a, c) => a + (c.preparedLimit || 0), 0);
+  [...lv.keys()]
+    .sort((a, b) => a - b)
+    .forEach((k, i, all) => {
+      const g = lv.get(k),
+        slots = k ? (u.slots[k - 1] || 0) + (u.pact && u.pact.level === k ? u.pact.slots : 0) : 0,
+        sub = k
+          ? [slots ? `${slots} slot${slots > 1 ? "s" : ""}` : "no slots yet", prep.length && k === all.find((x) => x > 0) ? `${limit} prepared a day` : ""]
+          : [`${g.on.length} known`];
+      rows.push({
+        key: "sp" + k,
+        k: k ? `${sm[k]} level` : "Cantrips",
+        sub: sub.filter(Boolean).join(" · "),
+        chips: g.on,
+        book: g.book.map((x) => x.name),
+        step: "spells",
+        what: k ? `${sm[k]}-level spells` : "cantrips",
+      });
+    });
+  // Feats, with what was picked inside them.
+  for (const f of hc(o, u.L)) {
+    const sel = u.choices
+      .filter((c) => c.spec.id.startsWith(`feat-${f.slot}-`) && c.selected?.length)
+      .map((c) => `${c.spec.label}: ${c.selected.map((v) => nm(c, v)).join(", ")}`);
+    rows.push({
+      key: "ft" + f.slot,
+      k: "Feats",
+      chips: [{ name: f.feat.name, tag: f.slot === "race" ? f.label : f.label.replace(/^.* (\d+)$/, "level $1") }],
+      lines: sel,
+      step: f.slot === "race" ? "race" : "feats",
+      what: `feat ${f.feat.name}`,
+    });
+  }
+  // Other choices. Skills and expertise are already in Trained skills, cantrips in the spells above.
+  const rest = u.choices.filter(
+    (c) =>
+      !c.spec.id.startsWith("feat-") &&
+      c.selected?.length &&
+      !["skill", "expertise", "cantrip"].includes(c.spec.effect) &&
+      !c.selected.every((v) => shown.has(nm(c, v))),
+  );
+  const line = (c, tag) => {
+    const lbl = c.spec.effect === "language" ? (c.selected.length > 1 ? "Languages" : "Language") : c.spec.label.replace(/ \(\d+\)$/, "");
+    return { lbl, val: c.selected.map((v) => nm(c, v)).join(", "), tag };
+  };
+  rest
+    .filter((c) => c.step === "class")
+    .forEach((c) => rows.push({ key: "co" + c.spec.id, k: "Class options", line: line(c), step: "class", what: c.spec.label }));
+  rest
+    .filter((c) => c.step !== "class")
+    .forEach((c) =>
+      rows.push({ key: "op" + c.spec.id, k: "Other picks", line: line(c, /^Duplicate/.test(c.source || "") ? null : src(c.source)), step: c.step, what: c.spec.label }),
+    );
+  return rows;
+}
+function CfReviewChoices({ c: o, d: u, go }) {
+  const rows = cfRvRows(o, u),
+    race = u.traits.filter((t) => !/ background$/.test(t.source || "") && !/\(feat\)$/.test(t.name)).length,
+    bgf = u.traits.some((t) => / background$/.test(t.source || "")),
+    cls = u.features.filter((t) => !/\(feat\)$/.test(t.name) && t.source !== "custom feat").length,
+    plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`,
+    also = [race && plural(race, "racial trait"), cls && plural(cls, "class feature"), bgf && "a background feature"].filter(Boolean);
+  if (!rows.length && !also.length) return null;
+  const chip = (x, i) =>
+    l.jsxs(
+      "li",
+      {
+        className: x.tag ? "src" : "",
+        children: [x.name, x.tag && l.jsx("small", { children: x.tag })],
+      },
+      x.name + i,
+    );
+  return l.jsxs("section", {
+    className: "rv-block",
+    "aria-label": "Your choices",
+    children: [
+      rows.length > 0 && l.jsx("h3", { className: "rv-h", children: "Your choices" }),
+      rows.length > 0 &&
+        l.jsx("div", {
+          className: "rv-ch",
+          children: rows.map((r, i) => {
+            const first = i === 0 || rows[i - 1].k !== r.k,
+              more = r.chips ? r.chips.length - CF_RV_CAP : 0;
+            return l.jsxs(
+              "div",
+              {
+                className: "rv-ch-row" + (first ? " first" : ""),
+                children: [
+                  l.jsx("div", {
+                    className: "k",
+                    "aria-hidden": !first,
+                    children: first ? [r.k, r.sub && l.jsx("small", { children: r.sub }, "s")] : r.sub && l.jsx("small", { children: r.sub }),
+                  }),
+                  l.jsxs("div", {
+                    className: "v",
+                    children: [
+                      r.chips &&
+                        (r.chips.length
+                          ? l.jsx("ul", {
+                              className: "rv-chips",
+                              "aria-label": r.k,
+                              children: [
+                                ...r.chips.slice(0, CF_RV_CAP).map(chip),
+                                more > 0 && l.jsx("li", { className: "more", children: `+${more} more` }, "more"),
+                              ],
+                            })
+                          : l.jsx("p", { className: "rv-more", children: "None prepared yet." })),
+                      r.book?.length > 0 &&
+                        l.jsxs("p", { className: "rv-more", children: ["Also in your spellbook: ", r.book.join(", ")] }),
+                      r.lines?.map((t) => l.jsx("p", { className: "rv-more", children: t }, t)),
+                      r.line &&
+                        l.jsxs("p", {
+                          className: "rv-opt",
+                          children: [
+                            l.jsxs("b", { children: [r.line.lbl, ":"] }),
+                            " ",
+                            r.line.val,
+                            r.line.tag && l.jsxs("span", { children: [" (", r.line.tag, ")"] }),
+                          ],
+                        }),
+                    ],
+                  }),
+                  go &&
+                    l.jsx("button", {
+                      type: "button",
+                      className: "rv-chg",
+                      onClick: () => go(r.step),
+                      "aria-label": `Change ${r.what}`,
+                      children: "Change",
+                    }),
+                ],
+              },
+              r.key,
+            );
+          }),
+        }),
+      also.length > 0 &&
+        l.jsxs("p", {
+          className: "rv-also",
+          children: [
+            "Also: ",
+            also.length > 1 ? `${also.slice(0, -1).join(", ")} and ${also[also.length - 1]}` : also[0],
+            " come with your choices. They’re all on the sheet.",
+          ],
+        }),
     ],
   });
 }
@@ -33650,7 +33829,7 @@ function ew(n) {
           }),
       l.jsx(pm, { issues: p, onGo: (D) => m(D) }),
       l.jsx(pm, { issues: y, onGo: (D) => m(D) }),
-      l.jsx(CfReviewCard, { c: o, d: u, bg: x }),
+      l.jsx(CfReviewCard, { c: o, d: u, bg: x, go: m }),
       C &&
         l.jsxs("fieldset", {
           className: "choice overrides",
