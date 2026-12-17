@@ -8,9 +8,10 @@
 - The right column keeps personality, appearance and backstory, so backstory has more room.
 
 ### Review page redesigned
-- The review step shows the character once, in one card: name, class, race, background and alignment; AC, HP, Speed, Initiative and Proficiency in one row; the six abilities (modifier large, score below; 3 × 2 on phones); then saving throws, trained skills and Passive Perception. Abilities with saving-throw proficiency have a gold border.
+- The review step shows the character once, in one card: portrait, name, and class · race · background · alignment; then Combat (Armor Class, Hit Points, Speed, Initiative, Proficiency, Passive Perception) and Abilities side by side on wide screens, stacked on narrow ones.
+- Each ability shows its modifier large, its score in a pill, and its saving throw; a gold dot marks saving-throw proficiency. Trained skills are chips, with expertise marked ★.
 - The summary panel on the right is hidden on this step, since the card replaces it.
-- One way forward: the last button is "Play! →". The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
+- One way forward: the last button is "▶ Play", shaped like the header's Play (dark in light mode, gold in dark mode). The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
 
 ### Online profiles
 - The ☁ header button opens a menu: every profile, the one in use ticked, each with its hero count. Pick one to switch this device to it, or "Manage profiles…" for the Profiles page. A browser with heroes but no profile asks before adding them to the profile you pick.

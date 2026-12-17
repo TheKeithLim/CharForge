@@ -104,7 +104,7 @@ test("the review step shows the character once, in one card, and Play! opens the
     for (const n of await rows(".rv-tile")) expect(n, `${width}px combat`).toBeGreaterThan(2);
   }
   await expect(page.getByRole("button", { name: /Open character sheet|Print a paper sheet|Open play sheet/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Play! →" }).click();
+  await page.locator(".step-nav").getByRole("button", { name: "▶ Play" }).click();
   await page.waitForURL(/#\/sheet\//);
 });
 

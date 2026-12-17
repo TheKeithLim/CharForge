@@ -34044,9 +34044,9 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                         })
                       : l.jsx("button", {
                           type: "button",
-                          className: "btn primary",
+                          className: "btn primary cf-play-btn",
                           onClick: h,
-                          children: "Play! →",
+                          children: "▶ Play",
                         }),
                   ],
                 }),
