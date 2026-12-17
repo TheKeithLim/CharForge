@@ -3,4 +3,7 @@
 // URL and the "anon" / "publishable" key. That key is meant to be public; the
 // database rules in supabase/schema.sql are what protect the data. Never put the
 // service_role / secret key here.
-window.CF_CLOUD = { url: "", key: "" };
+window.CF_CLOUD = {
+  url: "https://henzfbnydoaqddtvoyug.supabase.co",
+  key: "sb_publishable_TkZPIU3metN7ljHR54xIQw_EkTY0hYP",
+};
