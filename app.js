@@ -28383,6 +28383,18 @@ function gj({ c: n, d: o, tips: u }) {
     ],
   });
 }
+// Page 2 of the paper sheet: features grouped by where they come from.
+function ppFeatGroups(o) {
+  const all = [...o.features, ...o.traits],
+    isFeat = (m) => / \(feat\)$/.test(m.name) || m.source === "custom feat",
+    isBg = (m) => / background$/.test(m.source || "");
+  return [
+    ["Class features", o.features.filter((m) => !isFeat(m))],
+    ["Racial traits", o.traits.filter((m) => !isFeat(m) && !isBg(m))],
+    ["Background feature", o.traits.filter(isBg)],
+    ["Feats", all.filter(isFeat)],
+  ].filter(([, list]) => list.length);
+}
 function yj({ c: n, d: o, tips: u }) {
   const c = ia().notes,
     d = [
@@ -28418,43 +28430,73 @@ function yj({ c: n, d: o, tips: u }) {
         className: "pp-grid2",
         children: [
           l.jsxs("div", {
-            className: "pp-panel pp-features",
+            className: "pp-col",
             children: [
-              l.jsx("h3", { children: "Features, traits & feats" }),
-              l.jsx(Pl, {
-                show: u,
-                children:
-                  "What makes your character special. Read these once before your first game.",
-              }),
-              l.jsx("ul", {
-                className: "pp-feat-list",
-                children: [...o.features, ...o.traits].map((m, b) =>
-                  l.jsxs(
-                    "li",
-                    {
-                      children: [
-                        l.jsx("b", { children: m.name }),
-                        m.detail ? ` (${m.detail})` : "",
-                        " ",
-                        l.jsxs("i", {
-                          children: [
-                            "— ",
-                            m.source,
-                            m.page ? `, PHB ${m.page}` : "",
-                          ],
-                        }),
-                        l.jsx("div", { children: m.summary }),
-                        m.selections &&
-                          m.selections.length > 0 &&
-                          l.jsxs("div", {
-                            className: "pp-sel",
-                            children: ["Chosen: ", m.selections.join(", ")],
+              l.jsxs("div", {
+                className:
+                  "pp-panel pp-features" +
+                  (ppFeatGroups(o).reduce((t, [, x]) => t + x.length, 0) > 16 ? " two-col" : ""),
+                children: [
+                  l.jsx("h3", { children: "Features and traits" }),
+                  l.jsx(Pl, {
+                    show: u,
+                    children:
+                      "What makes your character special. Read these once before your first game.",
+                  }),
+                  l.jsx("div", {
+                    className: "pp-feat-groups",
+                    children: ppFeatGroups(o).map(([title, list]) =>
+                    l.jsxs(
+                      "section",
+                      {
+                        className: "pp-feat-group",
+                        children: [
+                          l.jsx("h4", { children: title }),
+                          l.jsx("ul", {
+                            className: "pp-feat-list",
+                            children: list.map((m, b) =>
+                              l.jsxs(
+                                "li",
+                                {
+                                  children: [
+                                    l.jsx("b", { children: m.name.replace(/ \(feat\)$/, "") }),
+                                    m.detail ? ` (${m.detail})` : "",
+                                    " ",
+                                    l.jsxs("i", {
+                                      children: ["— ", m.source, m.page ? `, PHB ${m.page}` : ""],
+                                    }),
+                                    l.jsx("div", { children: m.summary }),
+                                    m.selections &&
+                                      m.selections.length > 0 &&
+                                      l.jsxs("div", {
+                                        className: "pp-sel",
+                                        children: ["Chosen: ", m.selections.join(", ")],
+                                      }),
+                                  ],
+                                },
+                                b,
+                              ),
+                            ),
                           }),
-                      ],
-                    },
-                    b,
+                        ],
+                      },
+                      title,
+                    ),
                   ),
-                ),
+                  }),
+                ],
+              }),
+              l.jsxs("div", {
+                className: "pp-panel pp-notes pp-grow",
+                children: [
+                  l.jsx("h3", { children: "Notes" }),
+                  l.jsx("div", {
+                    className: "pp-lines",
+                    children: Array.from({ length: 60 }, (m, b) =>
+                      l.jsx("div", { className: "pp-line", children: " " }, b),
+                    ),
+                  }),
+                ],
               }),
             ],
           }),
@@ -28509,15 +28551,6 @@ function yj({ c: n, d: o, tips: u }) {
                     l.jsx("p", { className: "prewrap pp-small", children: c }),
                   ],
                 }),
-              l.jsxs("div", {
-                className: "pp-panel pp-notes",
-                children: [
-                  l.jsx("h3", { children: "Notes" }),
-                  Array.from({ length: 6 }, (m, b) =>
-                    l.jsx("div", { className: "pp-line", children: " " }, b),
-                  ),
-                ],
-              }),
             ],
           }),
         ],
@@ -33289,6 +33322,107 @@ function Jj(n) {
     ],
   });
 }
+// The review step's one summary of the character: who they are, the numbers
+// used most at the table, and what they're trained in.
+function CfReviewCard({ c: o, d: u, bg: x }) {
+  const sub = [
+      u.L.classes.length > 1 ? `Level ${u.level} · ${Us(u.L, !0)}` : u.L.classes.length ? Us(u.L, !0) : "",
+      fr(u.L),
+      x?.name,
+      o.details.alignment,
+    ].filter(Boolean),
+    saves = Je.filter((D) => u.saves[D].proficient),
+    skills = Ft.filter((k) => u.skills[k].level === "prof" || u.skills[k].level === "expert"),
+    tile = (id, lbl, calc, extra) =>
+      l.jsxs("div", {
+        className: "rv-tile",
+        children: [
+          l.jsx("span", { className: "rv-lbl", children: l.jsx($, { id, mark: !1, children: lbl }) }),
+          l.jsx("strong", { children: l.jsx(ea, { calc, ...extra }) }),
+        ],
+      });
+  return l.jsxs("section", {
+    className: "rv-card",
+    "aria-label": "Character summary",
+    children: [
+      l.jsxs("header", {
+        className: "rv-id",
+        children: [
+          o.details.portrait &&
+            l.jsx("img", { className: "rv-portrait", src: o.details.portrait, alt: "" }),
+          l.jsxs("div", {
+            children: [
+              l.jsx("h2", { className: "rv-name", children: o.name || "Unnamed hero" }),
+              l.jsx("p", { className: "rv-sub", children: sub.join(" · ") || "Not started" }),
+            ],
+          }),
+        ],
+      }),
+      l.jsxs("div", {
+        className: "rv-combat",
+        children: [
+          tile("ac", "AC", u.ac, { what: "ac", label: "Armor Class" }),
+          tile("hp", "HP", u.maxHp, { what: "hp", label: "Max HP" }),
+          tile("speed", "Speed", u.speed, { what: "speed", label: "Speed", suffix: " ft" }),
+          tile("initiative", "Init", u.initiative, { what: "initiative", signed: !0, label: "Initiative" }),
+          l.jsxs("div", {
+            className: "rv-tile",
+            children: [
+              l.jsx("span", {
+                className: "rv-lbl",
+                children: l.jsx($, { id: "proficiencyBonus", mark: !1, children: "Prof" }),
+              }),
+              l.jsx("strong", { children: Pe(u.prof) }),
+            ],
+          }),
+        ],
+      }),
+      l.jsx("div", {
+        className: "rv-abil",
+        children: Je.map((D) =>
+          l.jsxs(
+            "div",
+            {
+              className: "rv-ab" + (u.saves[D].proficient ? " save" : ""),
+              title: aw(u, D),
+              children: [
+                l.jsx("span", { className: "rv-lbl", children: D.toUpperCase() }),
+                l.jsx("strong", { children: Pe(u.mods[D]) }),
+                l.jsx("span", { className: "rv-score", children: u.scores[D].value }),
+                l.jsx("span", { className: "sr-only", children: `${je[D]} score ${u.scores[D].value}, modifier ${Pe(u.mods[D])}` }),
+              ],
+            },
+            D,
+          ),
+        ),
+      }),
+      l.jsxs("dl", {
+        className: "rv-profs",
+        children: [
+          l.jsxs("dt", {
+            children: [
+              l.jsx("span", { className: "rv-key", "aria-hidden": !0 }),
+              "Saving throws",
+            ],
+          }),
+          l.jsx("dd", {
+            children: saves.length ? saves.map((D) => `${je[D]} ${Pe(u.saves[D].value)}`).join(" · ") : "None",
+          }),
+          l.jsx("dt", { children: "Skills" }),
+          l.jsx("dd", {
+            children: skills.length
+              ? skills
+                  .map((k) => `${Ie[k].name} ${Pe(u.skills[k].value)}${u.skills[k].level === "expert" ? " (expertise)" : ""}`)
+                  .join(" · ")
+              : "None",
+          }),
+          l.jsx("dt", { children: "Passive Perception" }),
+          l.jsx("dd", { children: u.passives.perception.value }),
+        ],
+      }),
+    ],
+  });
+}
 function ew(n) {
   const {
       c: o,
@@ -33347,119 +33481,7 @@ function ew(n) {
           }),
       l.jsx(pm, { issues: p, onGo: (D) => m(D) }),
       l.jsx(pm, { issues: y, onGo: (D) => m(D) }),
-      l.jsxs("div", {
-        className: "review-grid",
-        children: [
-          l.jsxs("dl", {
-            className: "kv",
-            children: [
-              l.jsx("dt", { children: "Name" }),
-              l.jsx("dd", { children: o.name || "—" }),
-              l.jsx("dt", { children: "Race" }),
-              l.jsx("dd", { children: fr(u.L) || "—" }),
-              l.jsx("dt", { children: "Class" }),
-              l.jsx("dd", { children: N ? Us(u.L, !0) : "—" }),
-              l.jsx("dt", { children: "Background" }),
-              l.jsx("dd", { children: x?.name ?? "—" }),
-              l.jsx("dt", { children: "Alignment" }),
-              l.jsx("dd", { children: o.details.alignment || "—" }),
-            ],
-          }),
-          l.jsx("div", {
-            className: "mini-stats",
-            children: Je.map((D) =>
-              l.jsxs(
-                "div",
-                {
-                  className: "mini-ab",
-                  children: [
-                    l.jsx("span", { children: D.toUpperCase() }),
-                    l.jsx("strong", { children: u.scores[D].value }),
-                    l.jsx("span", { children: Pe(u.mods[D]) }),
-                    l.jsx("span", { className: "sr-only", children: je[D] }),
-                  ],
-                },
-                D,
-              ),
-            ),
-          }),
-          l.jsxs("div", {
-            className: "mini-stats",
-            children: [
-              l.jsxs("div", {
-                className: "mini-ab",
-                children: [
-                  l.jsx("span", {
-                    children: l.jsx($, { id: "ac", mark: !1, children: "AC" }),
-                  }),
-                  l.jsx("strong", {
-                    children: l.jsx(ea, {
-                      calc: u.ac,
-                      what: "ac",
-                      label: "Armor Class",
-                    }),
-                  }),
-                ],
-              }),
-              l.jsxs("div", {
-                className: "mini-ab",
-                children: [
-                  l.jsx("span", {
-                    children: l.jsx($, { id: "hp", mark: !1, children: "HP" }),
-                  }),
-                  l.jsx("strong", {
-                    children: l.jsx(ea, {
-                      calc: u.maxHp,
-                      what: "hp",
-                      label: "Max HP",
-                    }),
-                  }),
-                ],
-              }),
-              l.jsxs("div", {
-                className: "mini-ab",
-                children: [
-                  l.jsx("span", {
-                    children: l.jsx($, {
-                      id: "initiative",
-                      mark: !1,
-                      children: "Init",
-                    }),
-                  }),
-                  l.jsx("strong", {
-                    children: l.jsx(ea, {
-                      calc: u.initiative,
-                      what: "initiative",
-                      signed: !0,
-                      label: "Initiative",
-                    }),
-                  }),
-                ],
-              }),
-              l.jsxs("div", {
-                className: "mini-ab",
-                children: [
-                  l.jsx("span", {
-                    children: l.jsx($, {
-                      id: "speed",
-                      mark: !1,
-                      children: "Speed",
-                    }),
-                  }),
-                  l.jsx("strong", {
-                    children: l.jsx(ea, {
-                      calc: u.speed,
-                      what: "speed",
-                      label: "Speed",
-                      suffix: " ft",
-                    }),
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
+      l.jsx(CfReviewCard, { c: o, d: u, bg: x }),
       C &&
         l.jsxs("fieldset", {
           className: "choice overrides",
@@ -33508,31 +33530,6 @@ function ew(n) {
               ),
             }),
           ],
-        }),
-      l.jsxs("div", {
-        className: "actions",
-        children: [
-          l.jsx("button", {
-            type: "button",
-            className: "btn primary",
-            onClick: b,
-            children: "Open character sheet →",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn ghost",
-            onClick: () => {
-              window.location.hash = `#/print/${o.id}`;
-            },
-            children: "🖨 Print a paper sheet",
-          }),
-        ],
-      }),
-      d &&
-        l.jsx("p", {
-          className: "muted small",
-          children:
-            "Playing with pencil and paper? Print it, or choose “Save as PDF” in the print window to keep a copy.",
         }),
     ],
   });
@@ -33744,12 +33741,6 @@ function tw({ c: n, d: o, issues: u, onGo: c, openSheet: d }) {
                 className: "summary-ok",
                 children: "✓ Ready to play",
               }),
-      }),
-      l.jsx("button", {
-        type: "button",
-        className: "btn small",
-        onClick: d,
-        children: "Open play sheet",
       }),
     ],
   });
@@ -34024,7 +34015,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                           type: "button",
                           className: "btn primary",
                           onClick: h,
-                          children: "Open play sheet →",
+                          children: "Play! →",
                         }),
                   ],
                 }),

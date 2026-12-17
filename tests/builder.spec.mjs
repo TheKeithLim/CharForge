@@ -74,3 +74,64 @@ test("class cards are at least 250px wide on desktop", async ({ page }) => {
   expect(widths.length).toBeGreaterThan(0);
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(250);
 });
+
+test("the review step shows the character once, in one card, and Play! opens the sheet", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Life Cleric" }).click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`./#/build/${id}/review`);
+    const card = page.locator(".rv-card");
+    await expect(card).toBeVisible();
+    // The side summary isn't repeated next to it, and there are no other stat boxes.
+    await expect(page.locator(".rail-right")).toBeHidden();
+    await expect(page.locator(".mini-ab")).toHaveCount(0);
+    await expect(card.locator(".rv-ab")).toHaveCount(6);
+    await expect(card.locator(".rv-tile")).toHaveCount(5);
+    // Rows are even: no box left alone on a row.
+    const rows = async (sel) =>
+      card.locator(sel).evaluateAll((els) => {
+        const tops = new Map();
+        for (const e of els) tops.set(Math.round(e.getBoundingClientRect().top), (tops.get(Math.round(e.getBoundingClientRect().top)) || 0) + 1);
+        return [...tops.values()];
+      });
+    for (const n of await rows(".rv-ab")) expect(n, `${width}px abilities`).toBeGreaterThan(2);
+    expect(await rows(".rv-tile"), `${width}px combat`).toEqual([5]);
+  }
+  await expect(page.getByRole("button", { name: /Open character sheet|Print a paper sheet|Open play sheet/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Play! →" }).click();
+  await page.waitForURL(/#\/sheet\//);
+});
+
+test("paper sheet page 2: features grouped in one column, Notes under them, and it fits one page", async ({ page }) => {
+  for (const [who, level, cols] of [["Wizard", 1, "none"], ["Rogue", 20, "2"]]) {
+    await page.goto("./");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator(".cf-starter", { hasText: who }).first().click();
+    await page.waitForURL(/#\/build\//);
+    const id = (await storage(page, CHARS))[0].id;
+    await page.evaluate(([k, level]) => {
+      const cs = JSON.parse(localStorage.getItem(k));
+      cs[0].level = level;
+      localStorage.setItem(k, JSON.stringify(cs));
+    }, [CHARS, level]);
+    await page.goto(`./#/print/${id}`);
+    await page.reload();
+    const p2 = page.locator('section.pp[aria-label="Page 2"]');
+    const feats = p2.locator(".pp-features");
+    await expect(feats.locator("h3")).toHaveText("Features and traits");
+    await expect(feats.locator(".pp-feat-group h4")).toContainText(["Class features", "Racial traits", "Background feature"]);
+    expect(await feats.locator(".pp-feat-groups").evaluate((e) => getComputedStyle(e).columnCount)).toBe(cols === "none" ? "auto" : cols);
+    // Notes sits right under the features, in the same column.
+    const [f, n] = await Promise.all([feats.boundingBox(), p2.locator(".pp-notes").boundingBox()]);
+    expect(Math.abs(f.x - n.x)).toBeLessThan(1);
+    expect(n.y).toBeGreaterThan(f.y + f.height - 1);
+    expect(n.height).toBeGreaterThan(80);
+    // Page 2 stays the height of the other pages.
+    const h = await page.locator("section.pp").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(new Set(h).size, `${who} ${level}: ${h}`).toBe(1);
+  }
+});

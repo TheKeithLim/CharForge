@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Paper sheet: features and notes
+- Page 2's "Features, traits & feats" is now "Features and traits", grouped under Class features, Racial traits, Background feature and Feats (only the groups a character has).
+- The features read in one column, with Notes right under them in the same column, filling the rest of the page with writing lines. Characters with more than 16 features and traits (high levels) switch to two columns so page 2 still fits on one sheet.
+- The right column keeps personality, appearance and backstory, so backstory has more room.
+
+### Review page redesigned
+- The review step shows the character once, in one card: name, class, race, background and alignment; AC, HP, Speed, Initiative and Proficiency in one row; the six abilities (modifier large, score below; 3 × 2 on phones); then saving throws, trained skills and Passive Perception. Abilities with saving-throw proficiency have a gold border.
+- The summary panel on the right is hidden on this step, since the card replaces it.
+- One way forward: the last button is "Play! →". The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
+
 ### Online profiles
 - The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
 - Optional: once the site has a Supabase project set up (see the README), the ☁ Profiles button in the header lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
