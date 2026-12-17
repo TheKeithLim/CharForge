@@ -1223,9 +1223,36 @@ textarea {
 }
 .review-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 0.6rem 1.25rem;
   margin: 1rem 0;
+}
+.review-grid > .kv {
+  grid-row: span 2;
+}
+.mini-stats.abil {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.mini-stats.combat {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mini-stats.abil .mini-ab > span:nth-of-type(2) {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+@media (max-width: 760px) {
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review-grid > .kv {
+    grid-row: auto;
+  }
+}
+@media (max-width: 380px) {
+  .mini-stats.abil {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .kv {
   display: grid;

@@ -33366,7 +33366,7 @@ function ew(n) {
             ],
           }),
           l.jsx("div", {
-            className: "mini-stats",
+            className: "mini-stats abil",
             children: Je.map((D) =>
               l.jsxs(
                 "div",
@@ -33384,7 +33384,7 @@ function ew(n) {
             ),
           }),
           l.jsxs("div", {
-            className: "mini-stats",
+            className: "mini-stats combat",
             children: [
               l.jsxs("div", {
                 className: "mini-ab",
