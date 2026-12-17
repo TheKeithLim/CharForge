@@ -4,8 +4,8 @@ Build and play D&D 5e (2014) characters in the browser. Live at
 https://thekeithlim.github.io/CharForge/
 
 Characters are saved in the player's browser (localStorage). With [online
-sync](#online-sync-supabase) set up, a group can also share them across
-devices. The app works offline and can be installed to a phone's home screen.
+profiles](#online-profiles-supabase) set up, a player's heroes are also kept
+online in their profile and follow it to any device. The app works offline and can be installed to a phone's home screen.
 
 ## How it's published
 
@@ -22,8 +22,8 @@ Character Forge is ready" with a Reload button.
 | `app.js` | The app (React and all app code). |
 | `app.css` | All styles. Later rules override earlier ones, so fixes are appended near the end. |
 | `boot.js` | Runs before the app: parchment texture, theme colour, offline cache registration and the update prompt. |
-| `cloud-config.js` | Online sync settings: the Supabase project URL and public key. Empty means sync is off. |
-| `supabase/schema.sql` | The online sync database: run it in the Supabase SQL editor. |
+| `cloud-config.js` | Online profile settings: the Supabase project URL and public key. Empty means sync is off. |
+| `supabase/schema.sql` | The online profiles database: run it in the Supabase SQL editor. |
 | `sw.js` | Offline cache. Its `FILES` list must name every file the app needs. |
 | `fonts/` | Alegreya (headings) and Source Sans 3 (body text). |
 | `manifest.webmanifest`, `icon-*.png` | Home-screen install. |
@@ -65,8 +65,10 @@ The tests (in `tests/`) cover the things that have broken before:
 - WCAG AA contrast in light and dark
 - layout at desktop and phone widths
 - the offline cache and the update prompt
-- online sync (`tests/cloud.spec.mjs`): two devices, clashing edits, history
-  and restore, deletes, and what the public key can't do
+- online profiles (`tests/cloud.spec.mjs`): two devices on one profile,
+  switching profiles, viewing (not changing) another profile's heroes,
+  clashing edits, history and restore, deleting and restoring heroes and
+  profiles, and what the public key can't do
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
 project, and are skipped otherwise. CI starts them (the `cloud` job); to run
@@ -76,42 +78,49 @@ them yourself, see that job's steps and set `CF_DB_URL`, `CF_PGRST` and
 GitHub runs them on every pull request and on every push to `main`
 (`.github/workflows/test.yml`), and posts a preview link on each pull request.
 
-## Online sync (Supabase)
+## Online profiles (Supabase)
 
-Optional. A group (your table) shares one secret group code. Everyone with it
-can see and edit every hero in the group; each player picks their name, and
-their heroes are listed under it. There are no accounts or passwords. Each
-device still keeps its own copy, so the app works offline and syncs when it
-can.
+Optional. Each player makes a profile (just a name, no password) and picks it
+on each of their devices: ⚙ → ☁ Profiles. Their heroes are stored in that
+profile and appear on every device that uses it. Heroes made before picking a
+profile are added to it. Each device keeps its own copy, so the app works
+offline and syncs when it can. Without a profile, heroes stay in that browser
+only.
 
-Nothing is ever lost to an edit or a delete. Before a hero is overwritten the
-old copy goes into its history (at most one copy per 10 minutes of editing,
-and always before a delete or a restore), and anyone in the group can restore
-from it (hero ⋯ menu → History…, or Online sync → Recently deleted). Old copies
-are thinned out nightly: all of the last 30 days are kept, then one a day, then
-one a week after 6 months.
+Anyone can see the list of profiles and view (and print) any profile's heroes,
+but a hero can only be edited or deleted on a device using the profile it
+belongs to; the database refuses anything else. Because there are no
+passwords, anyone can pick any profile, or delete one: this is for a group
+that trusts each other, not for keeping heroes private.
+
+Nothing is lost to an edit or a delete. Before a hero is overwritten, the old
+copy goes into its history (at most one copy per 10 minutes of editing, and
+always before a delete or a restore). Restore from the hero's ⋯ menu →
+History…, or Profiles → Recently deleted heroes. A deleted profile, with its
+heroes, can be restored from Profiles → Recently deleted profiles for 30 days;
+after that it's gone for good. Old copies are thinned out nightly: all of the
+last 30 days are kept, then one a day, then one a week after 6 months.
 
 **Setting it up**
 
 1. Create a free project at https://supabase.com.
 2. In its **SQL Editor**, run all of `supabase/schema.sql`. Running it again
    later is safe. If it says pg_cron isn't available, turn on **pg_cron**
-   under Database → Extensions and run it again.
-3. Start a group: in the SQL Editor run `select cf_new_group();` and keep the
-   code it returns. Only you can start groups; the website can only join one.
-4. Put the project URL and the **anon** (or publishable) key, from Project
+   under Database → Extensions and run it again. (If the project has the older
+   group-code tables, the script deletes them and their data.)
+3. Put the project URL and the **anon** (or publishable) key, from Project
    Settings → API, into `cloud-config.js`, and publish.
-5. Open the site, ⚙ → ☁ Online sync, join with the code, and copy the invite
-   link for your group.
+4. Open the site, ⚙ → ☁ Profiles, and make a profile.
 
 **What protects the data.** The anon key is public: it's in the page. The
-database only lets it call the `cf_*` functions, never read the tables, and
-every function needs a valid group code (the database stores only its SHA-256).
-Never put the service_role / secret key in the site. Each group is capped at
-200 heroes, 64 KB a hero, 300 portraits, 1,000 history copies a day and 240
-saves a minute, so one member can't fill the free tier. Free Supabase projects
-pause after about a week unused; un-pause yours in the dashboard (heroes keep
-working on each device meanwhile).
+database only lets it call the `cf_*` functions, never read the tables or run
+maintenance. Never put the service_role / secret key in the site. Caps across
+the project: 100 profiles (deleted ones count until they're gone for good), 30
+heroes a profile, 64 KB a hero, 400 portraits, 1,500 history copies a day and
+600 saves a minute. Normal use stays far inside the free tier's 500 MB (a hero
+is a few KB), but nothing without passwords can stop someone determined from
+filling the caps; if that happens, delete the junk in the Table Editor. Free Supabase projects pause after about a week unused; un-pause yours
+in the dashboard (heroes keep working on each device meanwhile).
 
 ## Credits
 
