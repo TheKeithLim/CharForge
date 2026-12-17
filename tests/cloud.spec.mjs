@@ -180,7 +180,7 @@ test("a deleted profile can be restored, and its other devices are told", async 
   a.once("dialog", (d) => d.accept());
   await a.getByRole("button", { name: `Delete ${ana}…` }).click();
   await expect(a.locator(".cf-me")).toHaveCount(0);
-  await expect(a.locator(".cf-profiles")).not.toContainText(ana);
+  await expect(a.locator(".cf-profiles > li", { hasText: ana })).toHaveCount(0);
   expect(await storage(a, CHARS)).toEqual([]);
 
   // The other device notices, and keeps its copies.
