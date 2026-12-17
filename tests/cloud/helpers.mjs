@@ -1,7 +1,7 @@
 // Online sync tests run against a local Postgres + PostgREST set up like a
 // Supabase project (tests/cloud/roles.sql, then supabase/schema.sql). They are
-// skipped unless CF_PGRST (PostgREST address) and CF_DB_URL (a superuser
-// connection, used to start groups the way the owner would) are set.
+// skipped unless CF_PGRST (PostgREST address), CF_DB_URL (a superuser
+// connection, to check what was stored) and CF_JWT_SECRET are set.
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 
@@ -16,7 +16,6 @@ export const ANON = unsigned + "." +
   createHmac("sha256", process.env.CF_JWT_SECRET || "").update(unsigned).digest("base64url");
 
 export const sql = (q) => execFileSync("psql", [DB, "-tAqc", q], { encoding: "utf8" }).trim();
-export const newGroup = () => sql("select cf_new_group()");
 
 export async function rpc(fn, args) {
   const r = await fetch(`${PGRST}/rpc/${fn}`, {
@@ -51,20 +50,35 @@ export async function offline(page, on) {
   ((ctx.cfOffline = on), await ctx.setOffline(on));
 }
 
-/** Join a group from an invite link and pick (or add) a player name. */
-export async function joinAs(page, code, name) {
-  await page.goto(`./#/join/${code}`);
-  await page.getByRole("button", { name: "Join group" }).click();
-  await page.getByRole("heading", { name: "Who are you?" }).waitFor();
-  const mine = page.locator(".cf-sync-people button", { hasText: name });
-  await page.waitForTimeout(300);
-  if (await mine.count()) await mine.click();
-  else {
-    await page.getByLabel("New player").fill(name);
-    await page.getByRole("button", { name: "Add me" }).click();
-  }
-  await page.getByText("You're synced with your group as").waitFor();
+/** A profile name unique to this test run. */
+export function uniq(base) {
+  const name = `T-${base}-${Math.random().toString(36).slice(2, 7)}`;
+  made.push(name);
+  return name;
+}
+const made = [];
+/** Remove the profiles this test made (call after each test). */
+export function cleanup() {
+  made.length && sql(`delete from cf_profiles where name in (${made.splice(0).map((n) => `'${n}'`).join(",")})`);
 }
 
-export const heroesOnServer = (code) =>
-  JSON.parse(sql(`select coalesce(json_agg(json_build_object('id', id, 'rev', rev, 'name', data->>'name', 'deleted', deleted)), '[]') from cf_heroes where group_id = encode(sha256(convert_to('${code}', 'UTF8')), 'hex')`));
+/** On the Profiles page, use a profile (making it if it doesn't exist). */
+export async function useProfile(page, name) {
+  await page.goto("./#/profiles");
+  const row = page.locator(".cf-profiles > li", { hasText: name });
+  await page.getByRole("heading", { name: "All profiles" }).waitFor();
+  await page.waitForFunction(() => !document.querySelector(".cf-sync")?.textContent.includes("Loading…"));
+  const ok = (d) => d.accept();
+  page.on("dialog", ok);
+  if (await row.count()) await row.getByRole("button", { name: "Use this profile" }).click();
+  else {
+    await page.getByLabel("New profile").fill(name);
+    await page.getByRole("button", { name: "Make profile" }).click();
+  }
+  await page.locator(".cf-me", { hasText: name }).waitFor();
+  page.off("dialog", ok);
+}
+
+export const profileId = (name) => sql(`select id from cf_profiles where name = '${name}' and deleted_at is null`);
+export const heroesOf = (name) =>
+  JSON.parse(sql(`select coalesce(json_agg(json_build_object('id', h.id, 'rev', h.rev, 'name', h.data->>'name', 'deleted', h.deleted)), '[]') from cf_heroes h join cf_profiles p on p.id = h.profile_id where p.name = '${name}'`));

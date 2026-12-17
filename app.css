@@ -7416,15 +7416,42 @@ html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
 .cf-sync .cf-sync-join .field {
   flex: 1 1 16rem;
 }
-.cf-sync-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.cf-me {
   margin: 0.6rem 0 1rem;
 }
-.cf-code {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  user-select: all;
+.cf-profiles,
+.cf-prof-heroes {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 1.2rem;
+}
+.cf-profiles > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.cf-profiles > li.is-me b::after {
+  content: " ✓";
+}
+.cf-prof-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.cf-prof-btns {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.cf-prof-heroes {
+  margin: 0.4rem 0 0.2rem 1rem;
+}
+.cf-prof-heroes li {
+  padding: 0.2rem 0;
+}
+.cf-view-note {
+  margin: 0 0 1rem;
 }
 .cf-sync-dead,
 .cf-hist-list {
@@ -7441,14 +7468,6 @@ html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
   flex-wrap: wrap;
   padding: 0.45rem 0;
   border-bottom: 1px solid var(--line);
-}
-.char-list > .cf-owner-h {
-  grid-column: 1 / -1;
-  list-style: none;
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 1.1rem;
-  margin: 0.6rem 0 -0.2rem;
 }
 .cf-sync-notes {
   position: fixed;

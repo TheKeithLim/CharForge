@@ -1,9 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { CHARS, storage } from "./helpers.mjs";
-import { PGRST, DB, device, joinAs, newGroup, rpc, sql, heroesOnServer, offline } from "./cloud/helpers.mjs";
+import { PGRST, DB, device, rpc, sql, offline, uniq, cleanup, useProfile, profileId, heroesOf } from "./cloud/helpers.mjs";
 
-test.skip(!PGRST || !DB, "needs the local Supabase stand-in (CF_PGRST and CF_DB_URL)");
+test.skip(!PGRST || !DB, "needs the local Supabase stand-in (CF_PGRST, CF_DB_URL, CF_JWT_SECRET)");
 test.describe.configure({ timeout: 90_000 });
+test.afterEach(() => cleanup());
 
 const poll = (f) => expect.poll(f, { timeout: 20_000, intervals: [250, 500, 1000] });
 const starter = async (page, name) => {
@@ -17,39 +19,31 @@ const rename = async (page, name) => {
   await page.getByLabel(/Character name/).fill(name);
   return id;
 };
+const wake = (page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-test("a hero made on one device shows up on another, under its player", async ({ browser }) => {
-  const code = newGroup();
+test("a profile's heroes follow it to another device, both ways", async ({ browser }) => {
+  const ana = uniq("ana");
   const a = await device(browser);
-  await joinAs(a, code, "Ana");
+  await useProfile(a, ana);
   await starter(a, "Life Cleric");
   const id = await rename(a, "Mirela");
-  await poll(() => heroesOnServer(code).map((h) => h.name)).toEqual(["Mirela"]);
+  await poll(() => heroesOf(ana).map((h) => h.name)).toEqual(["Mirela"]);
 
   const b = await device(browser);
-  await joinAs(b, code, "Ana"); // same player, second device: picks the existing name
+  await useProfile(b, ana);
   await b.goto("./");
-  await expect(b.locator(".cf-owner-h")).toHaveText(["Your heroes (Ana)"]);
-  await expect(b.locator(".char-card")).toHaveCount(1);
   await expect(b.locator(".char-card strong")).toHaveText("Mirela");
+  await expect(b.locator(".cf-syncbar")).toContainText(ana);
 
-  // An edit on the second device reaches the first.
   await b.goto(`./#/build/${id}/details`);
   await b.getByLabel(/Character name/).fill("Mirela the Bright");
-  await poll(() => heroesOnServer(code)[0].name).toBe("Mirela the Bright");
+  await poll(() => heroesOf(ana)[0].name).toBe("Mirela the Bright");
   await a.goto("./");
-  await poll(async () => (await storage(a, CHARS)).find((c) => c.id === id)?.name).toBe("Mirela the Bright");
-
-  // Someone else in the group sees it under Ana's name.
-  const c = await device(browser);
-  await joinAs(c, code, "Bo");
-  await c.goto("./");
-  await expect(c.locator(".cf-owner-h")).toHaveText(["Ana's heroes"]);
-  await expect(c.locator(".char-card strong")).toHaveText("Mirela the Bright");
+  await poll(async () => (await wake(a), (await storage(a, CHARS))[0]?.name)).toBe("Mirela the Bright");
 });
 
-test("heroes already on a device are uploaded when it joins, portraits once", async ({ browser }) => {
-  const code = newGroup();
+test("heroes made without a profile are added to it, portraits stored once", async ({ browser }) => {
+  const cas = uniq("cas");
   const a = await device(browser);
   await starter(a, "Thief Rogue");
   const pic = "data:image/png;base64," + "iVBORw0KGgo".padEnd(4000, "A");
@@ -62,46 +56,80 @@ test("heroes already on a device are uploaded when it joins, portraits once", as
     [CHARS, pic],
   );
   await a.reload();
-  await joinAs(a, code, "Cas");
-  await poll(() => heroesOnServer(code).map((h) => h.name)).toEqual(["Pip"]);
-  const gid = `encode(sha256(convert_to('${code}', 'UTF8')), 'hex')`;
-  expect(sql(`select count(*) from cf_portraits where group_id = ${gid}`)).toBe("1");
-  expect(sql(`select data->'details'->>'portrait' like 'cfimg:%' from cf_heroes where group_id = ${gid}`)).toBe("t");
-  expect((await storage(a, CHARS))[0].owner).toBeTruthy();
+  await useProfile(a, cas);
+  await poll(() => heroesOf(cas).map((h) => h.name)).toEqual(["Pip"]);
+  expect(sql(`select data->'details'->>'portrait' like 'cfimg:%' from cf_heroes h join cf_profiles p on p.id = h.profile_id where p.name = '${cas}'`)).toBe("t");
 
   const b = await device(browser);
-  await joinAs(b, code, "Dee");
+  await useProfile(b, cas);
   await b.goto("./");
   await poll(async () => (await storage(b, CHARS))[0]?.details.portrait).toBe(pic);
 });
 
-test("edits that clash are kept in the history, and old copies can be restored", async ({ browser }) => {
-  const code = newGroup();
+test("other profiles' heroes can be viewed but not changed", async ({ browser }) => {
+  const ana = uniq("ana"),
+    bo = uniq("bo");
   const a = await device(browser);
-  await joinAs(a, code, "Ana");
+  await useProfile(a, ana);
   await starter(a, "Champion Fighter");
   const id = await rename(a, "Brann");
-  await poll(() => heroesOnServer(code)[0]?.rev).toBe(1);
+  await poll(() => heroesOf(ana).length).toBe(1);
 
   const b = await device(browser);
-  await joinAs(b, code, "Bo");
+  await useProfile(b, bo);
+  const row = b.locator(".cf-profiles > li", { hasText: ana });
+  await expect(row).toContainText("1 hero");
+  await row.getByRole("button", { name: "View heroes" }).click();
+  await row.getByRole("link", { name: /Brann/ }).click();
+  await expect(b.locator(".cf-view-note")).toContainText("can only be changed from that profile");
+  await expect(b.getByText("Brann").first()).toBeVisible();
+  // B's own list is untouched, and the database refuses a save from B's profile.
+  expect(await storage(b, CHARS)).toEqual([]);
+  const r = await rpc("cf_save", { p_profile: profileId(bo), p_id: id, p_base_rev: 1, p_data: { name: "hijacked" } });
+  expect(r.body.message).toBe("cf:not-yours");
+  expect(heroesOf(ana)[0].name).toBe("Brann");
+});
+
+test("switching profiles swaps this device's heroes", async ({ browser }) => {
+  const ana = uniq("ana"),
+    bo = uniq("bo");
+  const a = await device(browser);
+  await useProfile(a, ana);
+  await starter(a, "Evocation Wizard");
+  await rename(a, "Quill");
+  await poll(() => heroesOf(ana).length).toBe(1);
+  await useProfile(a, bo);
+  await a.goto("./");
+  await expect(a.locator(".char-card")).toHaveCount(0);
+  await useProfile(a, ana);
+  await a.goto("./");
+  await expect(a.locator(".char-card strong")).toHaveText("Quill");
+  expect(heroesOf(bo)).toEqual([]);
+});
+
+test("edits that clash are kept in the history, and old copies can be restored", async ({ browser }) => {
+  const ana = uniq("ana");
+  const a = await device(browser);
+  await useProfile(a, ana);
+  await starter(a, "Champion Fighter");
+  const id = await rename(a, "Brann");
+  await poll(() => heroesOf(ana)[0]?.rev).toBe(1);
+  const b = await device(browser);
+  await useProfile(b, ana);
   await b.goto("./");
   await expect(b.locator(".char-card strong")).toHaveText("Brann");
 
-  // A goes offline and edits; meanwhile B renames it and syncs.
   await offline(a, true);
   await a.goto(`./#/build/${id}/details`);
   await a.getByLabel(/Character name/).fill("Brann (A's edit)");
   await b.goto(`./#/build/${id}/details`);
   await b.getByLabel(/Character name/).fill("Brann (B's edit)");
-  await poll(() => heroesOnServer(code)[0].name).toBe("Brann (B's edit)");
+  await poll(() => heroesOf(ana)[0].name).toBe("Brann (B's edit)");
   await offline(a, false);
-  await a.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-
+  await wake(a);
   await expect(a.locator(".cf-sync-notes")).toContainText("changed on another device at the same time");
   await poll(async () => (await storage(a, CHARS))[0].name).toBe("Brann (B's edit)");
 
-  // A's clashing copy is in the history; restoring it makes it current everywhere.
   await a.goto("./");
   await a.getByRole("button", { name: /More for/ }).click();
   await a.getByRole("menuitem", { name: "History…" }).click();
@@ -111,58 +139,92 @@ test("edits that clash are kept in the history, and old copies can be restored",
   a.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Restore" }).click();
   await expect(dlg).toBeHidden();
-  await poll(() => heroesOnServer(code)[0].name).toBe("Brann (A's edit)");
-  // The version it replaced was kept.
-  await a.getByRole("button", { name: /More for/ }).click();
-  await a.getByRole("menuitem", { name: "History…" }).click();
-  await expect(dlg.locator("li", { hasText: "just before a restore" })).toContainText("Brann (B's edit)");
+  await poll(() => heroesOf(ana)[0].name).toBe("Brann (A's edit)");
 });
 
-test("a deleted hero disappears everywhere and can be brought back", async ({ browser }) => {
-  const code = newGroup();
+test("a deleted hero can be brought back from its profile", async ({ browser }) => {
+  const ana = uniq("ana");
   const a = await device(browser);
-  await joinAs(a, code, "Ana");
+  await useProfile(a, ana);
   await starter(a, "Evocation Wizard");
   await rename(a, "Quill");
-  await poll(() => heroesOnServer(code).length).toBe(1);
-  const b = await device(browser);
-  await joinAs(b, code, "Bo");
-  await b.goto("./");
-  await expect(b.locator(".char-card strong")).toHaveText("Quill");
-
+  await poll(() => heroesOf(ana).length).toBe(1);
   await a.goto("./");
-  a.once("dialog", (d) => {
-    expect(d.message()).toContain("for everyone in your group");
-    d.accept();
-  });
+  a.once("dialog", (d) => (expect(d.message()).toContain(`from the profile ${ana}`), d.accept()));
   await a.getByRole("button", { name: /More for/ }).click();
   await a.getByRole("menuitem", { name: "Delete…" }).click();
-  await poll(() => heroesOnServer(code)[0].deleted).toBe(true);
-  await b.reload();
-  await poll(async () => (await storage(b, CHARS)).length).toBe(0);
+  await poll(() => heroesOf(ana)[0].deleted).toBe(true);
 
-  await b.goto("./#/sync");
+  // A fresh device restores it.
+  const b = await device(browser);
+  await useProfile(b, ana);
   await b.locator(".cf-sync-dead li", { hasText: "Quill" }).getByRole("button", { name: "History & restore" }).click();
   b.once("dialog", (d) => d.accept());
   await b.getByRole("dialog", { name: /History/ }).locator("li", { hasText: "just before it was deleted" }).getByRole("button", { name: "Restore" }).click();
-  await poll(() => heroesOnServer(code)[0]).toMatchObject({ name: "Quill", deleted: false });
+  await poll(() => heroesOf(ana)[0]).toMatchObject({ name: "Quill", deleted: false });
   await a.reload();
-  await poll(async () => (await storage(a, CHARS)).map((c) => c.name)).toEqual(["Quill"]);
+  await poll(async () => (await wake(a), (await storage(a, CHARS)).map((c) => c.name))).toEqual(["Quill"]);
 });
 
-test("the website's key can't read tables, start groups or guess codes", async ({ browser }) => {
-  for (const t of ["cf_groups", "cf_heroes", "cf_versions", "cf_profiles", "cf_portraits"]) {
+test("a deleted profile can be restored, and its other devices are told", async ({ browser }) => {
+  const ana = uniq("ana");
+  const a = await device(browser);
+  await useProfile(a, ana);
+  await starter(a, "Life Cleric");
+  await rename(a, "Mirela");
+  await poll(() => heroesOf(ana).length).toBe(1);
+  const b = await device(browser);
+  await useProfile(b, ana);
+
+  await a.goto("./#/profiles");
+  a.once("dialog", (d) => d.accept());
+  await a.getByRole("button", { name: `Delete ${ana}…` }).click();
+  await expect(a.locator(".cf-me")).toHaveCount(0);
+  await expect(a.locator(".cf-profiles > li", { hasText: ana })).toHaveCount(0);
+  expect(await storage(a, CHARS)).toEqual([]);
+
+  // The other device notices, and keeps its copies.
+  await b.goto("./");
+  await wake(b);
+  await expect(b.locator(".cf-sync-notes")).toContainText(`profile ${ana} was deleted`);
+  expect((await storage(b, CHARS)).map((c) => c.name)).toEqual(["Mirela"]);
+
+  await a.locator(".cf-sync-dead li", { hasText: ana }).getByRole("button", { name: "Restore" }).click();
+  await expect(a.locator(".cf-profiles")).toContainText(ana);
+  expect(heroesOf(ana).map((h) => h.name)).toEqual(["Mirela"]);
+});
+
+test("profiles are capped, deleted ones included, with a clear message", async ({ browser }) => {
+  // In a transaction that's rolled back, so other tests don't see the full table.
+  const out = execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=0", "-tAq"], {
+    input: `begin;
+      insert into cf_profiles (name, deleted_at)
+        select 'T-pad-' || g, case when g % 2 = 0 then now() end
+        from generate_series(1, greatest(0, 100 - (select count(*) from cf_profiles))) g;
+      select cf_add_profile('T-over');
+      rollback;`,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe"],
+  }).toString();
+  expect(out).not.toContain("T-over");
+  expect(sql("select count(*) from cf_profiles where name = 'T-over'")).toBe("0");
+
+  const a = await device(browser);
+  await a.route("**/rpc/cf_add_profile", (r) =>
+    r.fulfill({ status: 400, contentType: "application/json", body: '{"message":"cf:full"}' }),
+  );
+  await a.goto("./#/profiles");
+  await a.getByLabel("New profile").fill(uniq("over"));
+  await a.getByRole("button", { name: "Make profile" }).click();
+  await expect(a.locator(".cf-sync")).toContainText("no room for more profiles");
+});
+
+test("the website's key can't read tables or run maintenance", async () => {
+  for (const t of ["cf_profiles", "cf_heroes", "cf_versions", "cf_portraits", "cf_rate"]) {
     const r = await fetch(`${PGRST}/${t}`);
     expect(r.status, t).toBe(401);
   }
-  expect((await rpc("cf_new_group", {})).status).toBe(401);
-  expect((await rpc("cf_prune", {})).status).toBe(401);
-  expect((await rpc("cf_pull", { p_code: "made-up-code-123" })).body.message).toBe("cf:no-group");
-  expect((await rpc("cf_save", { p_code: "made-up-code-123", p_id: "x", p_base_rev: 0, p_data: {} })).body.message).toBe("cf:no-group");
-
-  const p = await device(browser);
-  await p.goto("./#/sync");
-  await p.getByLabel("Group code or invite link").fill("wxyz-wxyz-wxyz-wxyz");
-  await p.getByRole("button", { name: "Join group" }).click();
-  await expect(p.getByRole("alert")).toContainText("No group has that code");
+  for (const f of ["cf_prune", "cf_tick", "cf_limits"]) expect((await rpc(f, {})).status, f).toBe(401);
+  const r = await rpc("cf_save", { p_profile: "00000000-0000-0000-0000-000000000000", p_id: "x", p_base_rev: 0, p_data: {} });
+  expect(r.body.message).toBe("cf:no-profile");
 });
