@@ -8041,3 +8041,47 @@ a.btn {
   border-top: 1.5px solid var(--pp-ink);
   border-bottom: 1px solid var(--pp-ink);
 }
+/* Print toolbar: Spells None / Short / Full text, styled like .seg */
+.pp-spellmode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 3px 3px 3px 0.8em;
+  margin: 0;
+  background: var(--paper);
+}
+.pp-spellmode legend {
+  float: left;
+  padding: 0 0.5em 0 0;
+  font-weight: 600;
+}
+.pp-spellmode label {
+  position: relative;
+  cursor: pointer;
+}
+.pp-spellmode input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.pp-spellmode span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 0.85em;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.pp-spellmode input:checked + span {
+  background: var(--accent);
+  color: #fff;
+}
+.pp-spellmode input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

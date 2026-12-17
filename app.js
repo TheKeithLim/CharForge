@@ -27670,28 +27670,39 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
             ],
           }),
           b &&
-            l.jsxs("label", {
-              className: "check-inline",
+            l.jsxs("fieldset", {
+              className: "pp-spellmode",
               children: [
-                l.jsx("input", {
-                  type: "checkbox",
-                  checked: u.spells,
-                  onChange: (p) => d("spells", p.target.checked),
-                }),
-                " Spell page",
-              ],
-            }),
-          b &&
-            u.spells &&
-            l.jsxs("label", {
-              className: "check-inline",
-              children: [
-                l.jsx("input", {
-                  type: "checkbox",
-                  checked: u.spellText,
-                  onChange: (p) => d("spellText", p.target.checked),
-                }),
-                " Full spell text",
+                l.jsx("legend", { children: "Spells" }),
+                [
+                  ["off", "None", "No spell page"],
+                  ["short", "Short", "One spell page with a one-line summary of each spell"],
+                  ["full", "Full text", "The spell page plus every spell's full rules text (adds pages)"],
+                ].map(([v, t, tip]) =>
+                  l.jsxs(
+                    "label",
+                    {
+                      title: tip,
+                      children: [
+                        l.jsx("input", {
+                          type: "radio",
+                          name: "pp-spellmode",
+                          value: v,
+                          checked: (u.spells ? (u.spellText ? "full" : "short") : "off") === v,
+                          onChange: () => {
+                            const N = { ...u, spells: v !== "off", spellText: v === "full" };
+                            c(N);
+                            try {
+                              localStorage.setItem(mv, JSON.stringify(N));
+                            } catch {}
+                          },
+                        }),
+                        l.jsx("span", { children: t }),
+                      ],
+                    },
+                    v,
+                  ),
+                ),
               ],
             }),
           l.jsxs("label", {

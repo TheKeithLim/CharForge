@@ -161,9 +161,17 @@ test("paper sheet prints the full text of every spell on the spell page, and it 
   // Each level starts with a heading bar that shows its slots; the page is plain paper.
   await expect(p4.locator(".pp-st-level")).toHaveText([/Cantrips\s*at will/, /1st level\s*2 slots/]);
   expect(await p4.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
-  await page.getByLabel("Full spell text").uncheck();
+  // Before printing, choose None / Short / Full text; the choice is remembered.
+  const mode = page.getByRole("group", { name: "Spells" });
+  await expect(mode.getByRole("radio", { name: "Full text" })).toBeChecked();
+  await mode.getByRole("radio", { name: "Short" }).check();
   await expect(p4).toHaveCount(0);
   await expect(page.locator('section.pp[aria-label="Page 3"]')).toBeVisible();
-  await page.getByLabel("Spell page").uncheck();
-  await expect(page.getByLabel("Full spell text")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Short" })).toBeChecked();
+  await expect(p4).toHaveCount(0);
+  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "None" }).check();
+  await expect(page.locator('section.pp[aria-label="Page 3"]')).toHaveCount(0);
+  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Full text" }).check();
+  await expect(p4).toBeVisible();
 });
