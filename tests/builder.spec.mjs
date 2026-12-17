@@ -74,3 +74,33 @@ test("class cards are at least 250px wide on desktop", async ({ page }) => {
   expect(widths.length).toBeGreaterThan(0);
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(250);
 });
+
+test("the review step shows the character once, in one card, and Play! opens the sheet", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Life Cleric" }).click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`./#/build/${id}/review`);
+    const card = page.locator(".rv-card");
+    await expect(card).toBeVisible();
+    // The side summary isn't repeated next to it, and there are no other stat boxes.
+    await expect(page.locator(".rail-right")).toBeHidden();
+    await expect(page.locator(".mini-ab")).toHaveCount(0);
+    await expect(card.locator(".rv-ab")).toHaveCount(6);
+    await expect(card.locator(".rv-tile")).toHaveCount(5);
+    // Rows are even: no box left alone on a row.
+    const rows = async (sel) =>
+      card.locator(sel).evaluateAll((els) => {
+        const tops = new Map();
+        for (const e of els) tops.set(Math.round(e.getBoundingClientRect().top), (tops.get(Math.round(e.getBoundingClientRect().top)) || 0) + 1);
+        return [...tops.values()];
+      });
+    for (const n of await rows(".rv-ab")) expect(n, `${width}px abilities`).toBeGreaterThan(2);
+    expect(await rows(".rv-tile"), `${width}px combat`).toEqual([5]);
+  }
+  await expect(page.getByRole("button", { name: /Open character sheet|Print a paper sheet|Open play sheet/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Play! →" }).click();
+  await page.waitForURL(/#\/sheet\//);
+});

@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-### Tidier review page
-- The six ability scores sit in one even row (3 × 2 on narrow phones), with AC, HP, Initiative and Speed in a matching row right under them, beside the name and class details instead of below.
-- One way forward: the review page's last button is now "Play! →". The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
+### Review page redesigned
+- The review step shows the character once, in one card: name, class, race, background and alignment; AC, HP, Speed, Initiative and Proficiency in one row; the six abilities (modifier large, score below; 3 × 2 on phones); then saving throws, trained skills and Passive Perception. Abilities with saving-throw proficiency have a gold border.
+- The summary panel on the right is hidden on this step, since the card replaces it.
+- One way forward: the last button is "Play! →". The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
 
 ### Online profiles
 - The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
