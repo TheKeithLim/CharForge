@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Online profiles
-- Optional: once the site has a Supabase project set up (see the README), ⚙ → ☁ Profiles lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
+- The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
+- Optional: once the site has a Supabase project set up (see the README), the ☁ Profiles button in the header lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
 - Anyone can see every profile and view or print its heroes, but heroes can only be edited or deleted from the profile they belong to.
 - Switching a device to another profile swaps the heroes shown. Unsynced changes must be saved first; the app says so.
 - History: before a hero is overwritten, the old copy is kept (at most one per 10 minutes of editing, and always before a delete or restore). Hero ⋯ menu → History… restores any copy. Deleted heroes come back from Profiles → Recently deleted heroes.

@@ -33,7 +33,12 @@ test("a profile's heroes follow it to another device, both ways", async ({ brows
   await useProfile(b, ana);
   await b.goto("./");
   await expect(b.locator(".char-card strong")).toHaveText("Mirela");
-  await expect(b.locator(".cf-syncbar")).toContainText(ana);
+  await expect(b.locator(".cf-prof-big")).toHaveText(ana);
+  // The profile in use is always in the header, on every page.
+  await b.goto(`./#/sheet/${id}`);
+  await expect(b.getByRole("banner").locator(".cf-prof-btn")).toContainText(ana);
+  await b.getByRole("banner").getByRole("link", { name: `Profile: ${ana}. Open Profiles` }).click();
+  await expect(b).toHaveURL(/#\/profiles/);
 
   await b.goto(`./#/build/${id}/details`);
   await b.getByLabel(/Character name/).fill("Mirela the Bright");
@@ -192,6 +197,29 @@ test("a deleted profile can be restored, and its other devices are told", async 
   await a.locator(".cf-sync-dead li", { hasText: ana }).getByRole("button", { name: "Restore" }).click();
   await expect(a.locator(".cf-profiles")).toContainText(ana);
   expect(heroesOf(ana).map((h) => h.name)).toEqual(["Mirela"]);
+});
+
+test("phones: the profile button fits the header without squashing Build / Play / Print", async ({ browser }) => {
+  for (const width of [320, 390]) {
+    const p = await device(browser, { viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
+    const name = uniq("phone-with-a-long-name");
+    await useProfile(p, name);
+    await starter(p, "Life Cleric");
+    const id = p.url().match(/build\/([^/]+)/)[1];
+    for (const r of ["", `build/${id}/details`, `sheet/${id}`, `print/${id}`]) {
+      await p.goto("./#/" + r);
+      await expect(p.locator(".cf-prof-btn")).toBeVisible();
+      const bad = await p.evaluate(() =>
+        [...document.querySelectorAll(".topbar button, .topbar a")]
+          .filter((b) => b.offsetParent && !b.classList.contains("cf-prof-btn"))
+          .filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth + 0.5)
+          .map((b) => b.textContent),
+      );
+      expect(bad, `${width}px #/${r}`).toEqual([]);
+    }
+    await p.goto("./");
+    await expect(p.locator(".cf-prof-big")).toHaveText(name);
+  }
 });
 
 test("profiles are capped, deleted ones included, with a clear message", async ({ browser }) => {

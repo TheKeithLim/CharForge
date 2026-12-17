@@ -38935,15 +38935,6 @@ function CfSettings({ go, rules, mode, setMode }) {
             },
             children: "✦ Homebrew",
           }),
-          cfCloud.configured() &&
-            l.jsx("button", {
-              type: "button",
-              role: "menuitem",
-              onClick: () => {
-                (close(), go("profiles"));
-              },
-              children: "☁ Profiles",
-            }),
           l.jsxs("span", {
             className: "cf-drop-row",
             children: [
@@ -39528,34 +39519,70 @@ const cfAgo = (t) => {
 };
 const cfHistOpen = (id, name) => window.dispatchEvent(new CustomEvent("cf-hist-open", { detail: { id, name } }));
 // Home page line: which profile this device uses, or an invitation to pick one.
+// Header button: the profile this device uses, always in view.
+function CfProfileBtn({ on }) {
+  const v = useCloud();
+  if (!cfCloud.configured()) return null;
+  const st = v.err ? "err" : v.busy ? "busy" : "ok";
+  return l.jsxs("a", {
+    href: "#/profiles",
+    className: "cf-prof-btn" + (v.profile ? " has" : "") + (on ? " on" : ""),
+    "aria-current": on ? "page" : void 0,
+    title: v.profile
+      ? `Profile in use: ${v.profile.name}. ${v.err ? v.err.message : v.busy ? "Syncing…" : "Synced " + cfAgo(v.at) + "."} Open Profiles.`
+      : "No profile in use: heroes are saved in this browser only. Open Profiles.",
+    "aria-label": v.profile ? `Profile: ${v.profile.name}. Open Profiles` : "Profiles: none in use",
+    children: [
+      l.jsx("span", { className: "cf-prof-ico", "aria-hidden": !0, children: "☁" }),
+      v.profile
+        ? l.jsx("span", { className: "cf-prof-name", children: v.profile.name })
+        : l.jsx("span", { className: "cf-prof-name", children: "Profiles" }),
+      v.profile && l.jsx("span", { className: "cf-prof-dot " + st, "aria-hidden": !0 }),
+    ],
+  });
+}
+// Home page: which profile this device uses, in large type.
 function CfSyncBar() {
   const v = useCloud();
   if (!cfCloud.configured()) return null;
-  return l.jsx("p", {
-    className: "cf-syncbar muted small",
-    children: v.profile
-      ? l.jsxs(l.Fragment, {
-          children: [
-            "☁ Profile ",
-            l.jsx("b", { children: v.profile.name }),
-            " · ",
-            v.busy
-              ? "syncing…"
-              : v.err
-                ? l.jsx("span", { className: "cf-sync-err", children: v.err.message })
-                : "last synced " + cfAgo(v.at),
-            " · ",
-            l.jsx("a", { href: "#/profiles", children: "Profiles" }),
-          ],
-        })
-      : l.jsxs(l.Fragment, {
-          children: [
-            "☁ Keep your heroes online in a profile, to use them on any device: ",
-            l.jsx("a", { href: "#/profiles", children: "pick or make a profile" }),
-            ".",
-          ],
-        }),
-  });
+  return v.profile
+    ? l.jsxs("section", {
+        className: "cf-syncbar cf-prof-card",
+        "aria-label": "Profile in use",
+        children: [
+          l.jsxs("div", {
+            children: [
+              l.jsx("span", { className: "cf-prof-kicker", children: "☁ Profile in use" }),
+              l.jsx("strong", { className: "cf-prof-big", children: v.profile.name }),
+              l.jsx("span", {
+                className: "cf-prof-status muted small",
+                children: v.busy
+                  ? "Syncing…"
+                  : v.err
+                    ? l.jsx("span", { className: "cf-sync-err", children: v.err.message })
+                    : "Heroes below are saved in this profile · last synced " + cfAgo(v.at),
+              }),
+            ],
+          }),
+          l.jsx("a", { className: "btn", href: "#/profiles", children: "Switch or manage profiles" }),
+        ],
+      })
+    : l.jsxs("section", {
+        className: "cf-syncbar cf-prof-card none",
+        "aria-label": "Profile in use",
+        children: [
+          l.jsxs("div", {
+            children: [
+              l.jsx("span", { className: "cf-prof-kicker", children: "☁ No profile in use" }),
+              l.jsx("span", {
+                className: "cf-prof-status",
+                children: "Your heroes are saved in this browser only. Keep your heroes online in a profile, to use them on any device.",
+              }),
+            ],
+          }),
+          l.jsx("a", { className: "btn primary", href: "#/profiles", children: "Pick or make a profile" }),
+        ],
+      });
 }
 function CfProfilesPage({ onBack }) {
   const v = useCloud(),
@@ -41978,6 +42005,7 @@ function Hw() {
                       }),
                     ],
                   }),
+                l.jsx(CfProfileBtn, { on: y === "profiles" }),
                 l.jsx(CfSettings, {
                   go: p,
                   rules: n,

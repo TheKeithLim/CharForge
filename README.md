@@ -81,7 +81,7 @@ GitHub runs them on every pull request and on every push to `main`
 ## Online profiles (Supabase)
 
 Optional. Each player makes a profile (just a name, no password) and picks it
-on each of their devices: ⚙ → ☁ Profiles. Their heroes are stored in that
+on each of their devices with the ☁ Profiles button in the header, which then shows the profile's name. Their heroes are stored in that
 profile and appear on every device that uses it. Heroes made before picking a
 profile are added to it. Each device keeps its own copy, so the app works
 offline and syncs when it can. Without a profile, heroes stay in that browser
@@ -110,7 +110,7 @@ last 30 days are kept, then one a day, then one a week after 6 months.
    group-code tables, the script deletes them and their data.)
 3. Put the project URL and the **anon** (or publishable) key, from Project
    Settings → API, into `cloud-config.js`, and publish.
-4. Open the site, ⚙ → ☁ Profiles, and make a profile.
+4. Open the site, tap ☁ Profiles in the header, and make a profile.
 
 **What protects the data.** The anon key is public: it's in the page. The
 database only lets it call the `cf_*` functions, never read the tables or run
