@@ -158,6 +158,9 @@ test("paper sheet prints the full text of every spell on the spell page, and it 
   await expect(mm).toContainText("You create three glowing darts of magical force");
   await expect(p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Fire Bolt" }) })).toContainText("You hurl a mote of fire");
   await expect(p4).toContainText("CC-BY-4.0");
+  // Each level starts with a heading bar that shows its slots; the page is plain paper.
+  await expect(p4.locator(".pp-st-level")).toHaveText([/Cantrips\s*at will/, /1st level\s*2 slots/]);
+  expect(await p4.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
   await page.getByLabel("Full spell text").uncheck();
   await expect(p4).toHaveCount(0);
   await expect(page.locator('section.pp[aria-label="Page 3"]')).toBeVisible();

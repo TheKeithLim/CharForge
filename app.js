@@ -27739,9 +27739,9 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
     ],
   });
 }
-function Tm({ children: n, n: o }) {
+function Tm({ children: n, n: o, cls: k }) {
   return l.jsx("section", {
-    className: "pp",
+    className: k ? `pp ${k}` : "pp",
     "aria-label": `Page ${o}`,
     children: n,
   });
@@ -28601,8 +28601,20 @@ function PpSpellText({ d, casters }) {
   const srd = useSrd(),
     list = ppSpellList(d, casters);
   if (!list.length) return null;
+  const groups = [];
+  for (const s of list) {
+    const g = groups[groups.length - 1];
+    g && g.level === (s.level || 0) ? g.spells.push(s) : groups.push({ level: s.level || 0, spells: [s] });
+  }
+  const slotNote = (lv) => {
+    const n = d.slots[lv - 1] || 0,
+      pact = d.pact && d.pact.level === lv ? d.pact.slots : 0,
+      t = [n && `${n} slot${n > 1 ? "s" : ""}`, pact && `${pact} pact slot${pact > 1 ? "s" : ""}`].filter(Boolean);
+    return t.length ? t.join(" + ") : "no slots yet";
+  };
   return l.jsxs(Tm, {
     n: 4,
+    cls: "pp-st",
     children: [
       l.jsx("div", {
         className: "pp-head slim",
@@ -28616,7 +28628,19 @@ function PpSpellText({ d, casters }) {
         }),
       l.jsx("div", {
         className: "pp-spelltext",
-        children: list.map((s) => {
+        children: groups.map((g) => [
+          l.jsxs(
+            "h3",
+            {
+              className: "pp-st-level",
+              children: [
+                g.level ? `${sm[g.level]} level` : "Cantrips",
+                l.jsx("span", { children: g.level ? slotNote(g.level) : "at will" }),
+              ],
+            },
+            "h" + g.level,
+          ),
+          ...g.spells.map((s) => {
           const x = srd && (srd.s[s.id] || srd.s[s.name.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")]);
           return l.jsxs(
             "article",
@@ -28652,6 +28676,7 @@ function PpSpellText({ d, casters }) {
             s.id,
           );
         }),
+        ]),
       }),
       srd &&
         l.jsx("p", {

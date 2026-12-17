@@ -8006,3 +8006,38 @@ a.btn {
 .pp-spell .cf-srd-tbl { font-size: 7.5pt; border-collapse: collapse; margin-top: 3px; }
 .pp-spell .cf-srd-tbl th, .pp-spell .cf-srd-tbl td { padding: 1px 4px; border: 1px solid #0003; }
 .pp-srd-src { margin-top: auto; }
+.pp-spelltext {
+  padding: 0 0.1in;
+}
+.pp .pp-st-level {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 2px 0 6px;
+  padding: 3px 6px;
+  background: var(--pp-ink);
+  color: #fff;
+  font-size: 8pt;
+  break-after: avoid;
+  break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.pp .pp-st-level span {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pp .pp-spelltext > .pp-st-level:not(:first-child) {
+  margin-top: 8px;
+}
+/* Reading pages: plain paper (the parchment would stop where the text stops, and it's a lot of ink) */
+.print-view:not(.ink-save) .pp.pp-st {
+  background: #fff;
+}
+.ink-save .pp .pp-st-level {
+  background: none;
+  color: var(--pp-ink);
+  border-top: 1.5px solid var(--pp-ink);
+  border-bottom: 1px solid var(--pp-ink);
+}
