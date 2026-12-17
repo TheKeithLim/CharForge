@@ -89,7 +89,10 @@ test("the review step shows the character once, in one card, and Play! opens the
     await expect(page.locator(".rail-right")).toBeHidden();
     await expect(page.locator(".mini-ab")).toHaveCount(0);
     await expect(card.locator(".rv-ab")).toHaveCount(6);
-    await expect(card.locator(".rv-tile")).toHaveCount(5);
+    await expect(card.locator(".rv-tile")).toHaveCount(6);
+    // Each ability shows its saving throw; proficient ones are marked.
+    await expect(card.locator(".rv-ab.save")).toHaveCount(2);
+    await expect(card.locator(".rv-ab").first()).toContainText("Save");
     // Rows are even: no box left alone on a row.
     const rows = async (sel) =>
       card.locator(sel).evaluateAll((els) => {
@@ -98,7 +101,7 @@ test("the review step shows the character once, in one card, and Play! opens the
         return [...tops.values()];
       });
     for (const n of await rows(".rv-ab")) expect(n, `${width}px abilities`).toBeGreaterThan(2);
-    expect(await rows(".rv-tile"), `${width}px combat`).toEqual([5]);
+    for (const n of await rows(".rv-tile")) expect(n, `${width}px combat`).toBeGreaterThan(2);
   }
   await expect(page.getByRole("button", { name: /Open character sheet|Print a paper sheet|Open play sheet/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Play! →" }).click();

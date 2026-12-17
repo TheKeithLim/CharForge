@@ -33331,14 +33331,13 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
       x?.name,
       o.details.alignment,
     ].filter(Boolean),
-    saves = Je.filter((D) => u.saves[D].proficient),
     skills = Ft.filter((k) => u.skills[k].level === "prof" || u.skills[k].level === "expert"),
-    tile = (id, lbl, calc, extra) =>
+    tile = (id, lbl, val, cls = "") =>
       l.jsxs("div", {
-        className: "rv-tile",
+        className: "rv-tile " + cls,
         children: [
           l.jsx("span", { className: "rv-lbl", children: l.jsx($, { id, mark: !1, children: lbl }) }),
-          l.jsx("strong", { children: l.jsx(ea, { calc, ...extra }) }),
+          l.jsx("strong", { children: val }),
         ],
       });
   return l.jsxs("section", {
@@ -33348,8 +33347,9 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
       l.jsxs("header", {
         className: "rv-id",
         children: [
-          o.details.portrait &&
-            l.jsx("img", { className: "rv-portrait", src: o.details.portrait, alt: "" }),
+          o.details.portrait
+            ? l.jsx("img", { className: "rv-portrait", src: o.details.portrait, alt: "" })
+            : l.jsx("span", { className: "rv-portrait rv-initial", "aria-hidden": !0, children: (o.name || "?").trim()[0] }),
           l.jsxs("div", {
             children: [
               l.jsx("h2", { className: "rv-name", children: o.name || "Unnamed hero" }),
@@ -33359,65 +33359,96 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
         ],
       }),
       l.jsxs("div", {
-        className: "rv-combat",
+        className: "rv-body",
         children: [
-          tile("ac", "AC", u.ac, { what: "ac", label: "Armor Class" }),
-          tile("hp", "HP", u.maxHp, { what: "hp", label: "Max HP" }),
-          tile("speed", "Speed", u.speed, { what: "speed", label: "Speed", suffix: " ft" }),
-          tile("initiative", "Init", u.initiative, { what: "initiative", signed: !0, label: "Initiative" }),
-          l.jsxs("div", {
-            className: "rv-tile",
+          l.jsxs("section", {
+            className: "rv-block",
+            "aria-label": "Combat",
             children: [
-              l.jsx("span", {
-                className: "rv-lbl",
-                children: l.jsx($, { id: "proficiencyBonus", mark: !1, children: "Prof" }),
+              l.jsx("h3", { className: "rv-h", children: "Combat" }),
+              l.jsxs("div", {
+                className: "rv-combat",
+                children: [
+                  tile("ac", "Armor Class", l.jsx(ea, { calc: u.ac, what: "ac", label: "Armor Class" }), "key"),
+                  tile("hp", "Hit Points", l.jsx(ea, { calc: u.maxHp, what: "hp", label: "Max HP" }), "key"),
+                  tile("speed", "Speed", l.jsx(ea, { calc: u.speed, what: "speed", label: "Speed", suffix: " ft" })),
+                  tile("initiative", "Initiative", l.jsx(ea, { calc: u.initiative, what: "initiative", signed: !0, label: "Initiative" })),
+                  tile("proficiencyBonus", "Proficiency", Pe(u.prof)),
+                  tile("passive", "Passive Perc.", u.passives.perception.value),
+                ],
               }),
-              l.jsx("strong", { children: Pe(u.prof) }),
+            ],
+          }),
+          l.jsxs("section", {
+            className: "rv-block",
+            "aria-label": "Abilities",
+            children: [
+              l.jsx("h3", { className: "rv-h", children: "Abilities" }),
+              l.jsx("div", {
+                className: "rv-abil",
+                children: Je.map((D) => {
+                  const sv = u.saves[D];
+                  return l.jsxs(
+                    "div",
+                    {
+                      className: "rv-ab" + (sv.proficient ? " save" : ""),
+                      title: aw(u, D),
+                      children: [
+                        l.jsxs("span", {
+                          className: "rv-ab-top",
+                          children: [
+                            l.jsx("span", { className: "rv-lbl", children: D.toUpperCase() }),
+                            l.jsx("span", { className: "rv-score", children: u.scores[D].value }),
+                          ],
+                        }),
+                        l.jsx("strong", { children: Pe(u.mods[D]) }),
+                        l.jsxs("span", {
+                          className: "rv-save",
+                          children: [
+                            l.jsx("span", { className: "rv-dot", "aria-hidden": !0 }),
+                            `Save ${Pe(sv.value)}`,
+                          ],
+                        }),
+                        l.jsx("span", {
+                          className: "sr-only",
+                          children: `${je[D]}: score ${u.scores[D].value}, modifier ${Pe(u.mods[D])}, saving throw ${Pe(sv.value)}${sv.proficient ? ", proficient" : ""}.`,
+                        }),
+                      ],
+                    },
+                    D,
+                  );
+                }),
+              }),
             ],
           }),
         ],
       }),
-      l.jsx("div", {
-        className: "rv-abil",
-        children: Je.map((D) =>
-          l.jsxs(
-            "div",
-            {
-              className: "rv-ab" + (u.saves[D].proficient ? " save" : ""),
-              title: aw(u, D),
-              children: [
-                l.jsx("span", { className: "rv-lbl", children: D.toUpperCase() }),
-                l.jsx("strong", { children: Pe(u.mods[D]) }),
-                l.jsx("span", { className: "rv-score", children: u.scores[D].value }),
-                l.jsx("span", { className: "sr-only", children: `${je[D]} score ${u.scores[D].value}, modifier ${Pe(u.mods[D])}` }),
-              ],
-            },
-            D,
-          ),
-        ),
-      }),
-      l.jsxs("dl", {
-        className: "rv-profs",
+      l.jsxs("section", {
+        className: "rv-block",
+        "aria-label": "Skills",
         children: [
-          l.jsxs("dt", {
-            children: [
-              l.jsx("span", { className: "rv-key", "aria-hidden": !0 }),
-              "Saving throws",
-            ],
-          }),
-          l.jsx("dd", {
-            children: saves.length ? saves.map((D) => `${je[D]} ${Pe(u.saves[D].value)}`).join(" · ") : "None",
-          }),
-          l.jsx("dt", { children: "Skills" }),
-          l.jsx("dd", {
-            children: skills.length
-              ? skills
-                  .map((k) => `${Ie[k].name} ${Pe(u.skills[k].value)}${u.skills[k].level === "expert" ? " (expertise)" : ""}`)
-                  .join(" · ")
-              : "None",
-          }),
-          l.jsx("dt", { children: "Passive Perception" }),
-          l.jsx("dd", { children: u.passives.perception.value }),
+          l.jsx("h3", { className: "rv-h", children: "Trained skills" }),
+          skills.length
+            ? l.jsx("ul", {
+                className: "rv-chips",
+                children: skills.map((k) =>
+                  l.jsxs(
+                    "li",
+                    {
+                      className: u.skills[k].level === "expert" ? "expert" : "",
+                      children: [
+                        Ie[k].name,
+                        " ",
+                        l.jsx("b", { children: Pe(u.skills[k].value) }),
+                        u.skills[k].level === "expert" &&
+                          l.jsx("span", { className: "rv-exp", title: "Expertise", children: " ★" }),
+                      ],
+                    },
+                    k,
+                  ),
+                ),
+              })
+            : l.jsx("p", { className: "muted small", children: "None yet." }),
         ],
       }),
     ],
