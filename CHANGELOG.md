@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Paper sheet: features and notes
+- Page 2's "Features, traits & feats" is now "Features and traits", grouped under Class features, Racial traits, Background feature and Feats (only the groups a character has).
+- The features read in one column, with Notes right under them in the same column, filling the rest of the page with writing lines. Characters with more than 16 features and traits (high levels) switch to two columns so page 2 still fits on one sheet.
+- The right column keeps personality, appearance and backstory, so backstory has more room.
+
 ### Review page redesigned
 - The review step shows the character once, in one card: name, class, race, background and alignment; AC, HP, Speed, Initiative and Proficiency in one row; the six abilities (modifier large, score below; 3 × 2 on phones); then saving throws, trained skills and Passive Perception. Abilities with saving-throw proficiency have a gold border.
 - The summary panel on the right is hidden on this step, since the card replaces it.

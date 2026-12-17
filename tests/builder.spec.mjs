@@ -104,3 +104,34 @@ test("the review step shows the character once, in one card, and Play! opens the
   await page.getByRole("button", { name: "Play! →" }).click();
   await page.waitForURL(/#\/sheet\//);
 });
+
+test("paper sheet page 2: features grouped in one column, Notes under them, and it fits one page", async ({ page }) => {
+  for (const [who, level, cols] of [["Wizard", 1, "none"], ["Rogue", 20, "2"]]) {
+    await page.goto("./");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator(".cf-starter", { hasText: who }).first().click();
+    await page.waitForURL(/#\/build\//);
+    const id = (await storage(page, CHARS))[0].id;
+    await page.evaluate(([k, level]) => {
+      const cs = JSON.parse(localStorage.getItem(k));
+      cs[0].level = level;
+      localStorage.setItem(k, JSON.stringify(cs));
+    }, [CHARS, level]);
+    await page.goto(`./#/print/${id}`);
+    await page.reload();
+    const p2 = page.locator('section.pp[aria-label="Page 2"]');
+    const feats = p2.locator(".pp-features");
+    await expect(feats.locator("h3")).toHaveText("Features and traits");
+    await expect(feats.locator(".pp-feat-group h4")).toContainText(["Class features", "Racial traits", "Background feature"]);
+    expect(await feats.locator(".pp-feat-groups").evaluate((e) => getComputedStyle(e).columnCount)).toBe(cols === "none" ? "auto" : cols);
+    // Notes sits right under the features, in the same column.
+    const [f, n] = await Promise.all([feats.boundingBox(), p2.locator(".pp-notes").boundingBox()]);
+    expect(Math.abs(f.x - n.x)).toBeLessThan(1);
+    expect(n.y).toBeGreaterThan(f.y + f.height - 1);
+    expect(n.height).toBeGreaterThan(80);
+    // Page 2 stays the height of the other pages.
+    const h = await page.locator("section.pp").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(new Set(h).size, `${who} ${level}: ${h}`).toBe(1);
+  }
+});

@@ -3132,8 +3132,19 @@ textarea {
   list-style: none;
   padding: 0;
   margin: 0;
+}
+.pp-features.two-col .pp-feat-groups {
   columns: 2;
   column-gap: 12px;
+}
+.pp-feat-group h4 {
+  break-after: avoid;
+  margin: 5px 0 2px;
+  font: 700 6.5pt/1.2 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a5c4f;
+  border-bottom: 1px solid #d6cab6;
 }
 .pp-feat-list li {
   break-inside: avoid;
@@ -3157,6 +3168,16 @@ textarea {
 }
 .pp-notes .pp-line {
   min-height: 15px;
+}
+.pp-notes.pp-grow {
+  display: flex;
+  flex-direction: column;
+  min-height: 90px;
+}
+.pp-lines {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .add-gear {
   margin-top: 10px;

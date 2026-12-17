@@ -28383,6 +28383,18 @@ function gj({ c: n, d: o, tips: u }) {
     ],
   });
 }
+// Page 2 of the paper sheet: features grouped by where they come from.
+function ppFeatGroups(o) {
+  const all = [...o.features, ...o.traits],
+    isFeat = (m) => / \(feat\)$/.test(m.name) || m.source === "custom feat",
+    isBg = (m) => / background$/.test(m.source || "");
+  return [
+    ["Class features", o.features.filter((m) => !isFeat(m))],
+    ["Racial traits", o.traits.filter((m) => !isFeat(m) && !isBg(m))],
+    ["Background feature", o.traits.filter(isBg)],
+    ["Feats", all.filter(isFeat)],
+  ].filter(([, list]) => list.length);
+}
 function yj({ c: n, d: o, tips: u }) {
   const c = ia().notes,
     d = [
@@ -28418,43 +28430,73 @@ function yj({ c: n, d: o, tips: u }) {
         className: "pp-grid2",
         children: [
           l.jsxs("div", {
-            className: "pp-panel pp-features",
+            className: "pp-col",
             children: [
-              l.jsx("h3", { children: "Features, traits & feats" }),
-              l.jsx(Pl, {
-                show: u,
-                children:
-                  "What makes your character special. Read these once before your first game.",
-              }),
-              l.jsx("ul", {
-                className: "pp-feat-list",
-                children: [...o.features, ...o.traits].map((m, b) =>
-                  l.jsxs(
-                    "li",
-                    {
-                      children: [
-                        l.jsx("b", { children: m.name }),
-                        m.detail ? ` (${m.detail})` : "",
-                        " ",
-                        l.jsxs("i", {
-                          children: [
-                            "— ",
-                            m.source,
-                            m.page ? `, PHB ${m.page}` : "",
-                          ],
-                        }),
-                        l.jsx("div", { children: m.summary }),
-                        m.selections &&
-                          m.selections.length > 0 &&
-                          l.jsxs("div", {
-                            className: "pp-sel",
-                            children: ["Chosen: ", m.selections.join(", ")],
+              l.jsxs("div", {
+                className:
+                  "pp-panel pp-features" +
+                  (ppFeatGroups(o).reduce((t, [, x]) => t + x.length, 0) > 16 ? " two-col" : ""),
+                children: [
+                  l.jsx("h3", { children: "Features and traits" }),
+                  l.jsx(Pl, {
+                    show: u,
+                    children:
+                      "What makes your character special. Read these once before your first game.",
+                  }),
+                  l.jsx("div", {
+                    className: "pp-feat-groups",
+                    children: ppFeatGroups(o).map(([title, list]) =>
+                    l.jsxs(
+                      "section",
+                      {
+                        className: "pp-feat-group",
+                        children: [
+                          l.jsx("h4", { children: title }),
+                          l.jsx("ul", {
+                            className: "pp-feat-list",
+                            children: list.map((m, b) =>
+                              l.jsxs(
+                                "li",
+                                {
+                                  children: [
+                                    l.jsx("b", { children: m.name.replace(/ \(feat\)$/, "") }),
+                                    m.detail ? ` (${m.detail})` : "",
+                                    " ",
+                                    l.jsxs("i", {
+                                      children: ["— ", m.source, m.page ? `, PHB ${m.page}` : ""],
+                                    }),
+                                    l.jsx("div", { children: m.summary }),
+                                    m.selections &&
+                                      m.selections.length > 0 &&
+                                      l.jsxs("div", {
+                                        className: "pp-sel",
+                                        children: ["Chosen: ", m.selections.join(", ")],
+                                      }),
+                                  ],
+                                },
+                                b,
+                              ),
+                            ),
                           }),
-                      ],
-                    },
-                    b,
+                        ],
+                      },
+                      title,
+                    ),
                   ),
-                ),
+                  }),
+                ],
+              }),
+              l.jsxs("div", {
+                className: "pp-panel pp-notes pp-grow",
+                children: [
+                  l.jsx("h3", { children: "Notes" }),
+                  l.jsx("div", {
+                    className: "pp-lines",
+                    children: Array.from({ length: 60 }, (m, b) =>
+                      l.jsx("div", { className: "pp-line", children: " " }, b),
+                    ),
+                  }),
+                ],
               }),
             ],
           }),
@@ -28509,15 +28551,6 @@ function yj({ c: n, d: o, tips: u }) {
                     l.jsx("p", { className: "prewrap pp-small", children: c }),
                   ],
                 }),
-              l.jsxs("div", {
-                className: "pp-panel pp-notes",
-                children: [
-                  l.jsx("h3", { children: "Notes" }),
-                  Array.from({ length: 6 }, (m, b) =>
-                    l.jsx("div", { className: "pp-line", children: " " }, b),
-                  ),
-                ],
-              }),
             ],
           }),
         ],
