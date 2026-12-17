@@ -33509,31 +33509,6 @@ function ew(n) {
             }),
           ],
         }),
-      l.jsxs("div", {
-        className: "actions",
-        children: [
-          l.jsx("button", {
-            type: "button",
-            className: "btn primary",
-            onClick: b,
-            children: "Open character sheet →",
-          }),
-          l.jsx("button", {
-            type: "button",
-            className: "btn ghost",
-            onClick: () => {
-              window.location.hash = `#/print/${o.id}`;
-            },
-            children: "🖨 Print a paper sheet",
-          }),
-        ],
-      }),
-      d &&
-        l.jsx("p", {
-          className: "muted small",
-          children:
-            "Playing with pencil and paper? Print it, or choose “Save as PDF” in the print window to keep a copy.",
-        }),
     ],
   });
 }
@@ -33744,12 +33719,6 @@ function tw({ c: n, d: o, issues: u, onGo: c, openSheet: d }) {
                 className: "summary-ok",
                 children: "✓ Ready to play",
               }),
-      }),
-      l.jsx("button", {
-        type: "button",
-        className: "btn small",
-        onClick: d,
-        children: "Open play sheet",
       }),
     ],
   });
@@ -34024,7 +33993,7 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                           type: "button",
                           className: "btn primary",
                           onClick: h,
-                          children: "Open play sheet →",
+                          children: "Play! →",
                         }),
                   ],
                 }),
