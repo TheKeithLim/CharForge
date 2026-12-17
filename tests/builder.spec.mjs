@@ -89,7 +89,10 @@ test("the review step shows the character once, in one card, and Play! opens the
     await expect(page.locator(".rail-right")).toBeHidden();
     await expect(page.locator(".mini-ab")).toHaveCount(0);
     await expect(card.locator(".rv-ab")).toHaveCount(6);
-    await expect(card.locator(".rv-tile")).toHaveCount(5);
+    await expect(card.locator(".rv-tile")).toHaveCount(6);
+    // Each ability shows its saving throw; proficient ones are marked.
+    await expect(card.locator(".rv-ab.save")).toHaveCount(2);
+    await expect(card.locator(".rv-ab").first()).toContainText("Save");
     // Rows are even: no box left alone on a row.
     const rows = async (sel) =>
       card.locator(sel).evaluateAll((els) => {
@@ -98,10 +101,10 @@ test("the review step shows the character once, in one card, and Play! opens the
         return [...tops.values()];
       });
     for (const n of await rows(".rv-ab")) expect(n, `${width}px abilities`).toBeGreaterThan(2);
-    expect(await rows(".rv-tile"), `${width}px combat`).toEqual([5]);
+    for (const n of await rows(".rv-tile")) expect(n, `${width}px combat`).toBeGreaterThan(2);
   }
   await expect(page.getByRole("button", { name: /Open character sheet|Print a paper sheet|Open play sheet/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Play! →" }).click();
+  await page.locator(".step-nav").getByRole("button", { name: "▶ Play" }).click();
   await page.waitForURL(/#\/sheet\//);
 });
 
@@ -131,7 +134,44 @@ test("paper sheet page 2: features grouped in one column, Notes under them, and 
     expect(n.y).toBeGreaterThan(f.y + f.height - 1);
     expect(n.height).toBeGreaterThan(80);
     // Page 2 stays the height of the other pages.
-    const h = await page.locator("section.pp").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const h = await page.locator('section.pp:not([aria-label="Page 4"])').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(h).size, `${who} ${level}: ${h}`).toBe(1);
   }
+});
+
+test("paper sheet prints the full text of every spell on the spell page, and it can be turned off", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Wizard" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.goto(`./#/print/${id}`);
+  const p4 = page.locator('section.pp[aria-label="Page 4"]');
+  await expect(p4.locator(".pp-name-text")).toHaveText("Spell descriptions");
+  // Cantrips first (alphabetical), then by level; Fire Bolt comes from High Elf.
+  const names = await p4.locator(".pp-spell h4").evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+  expect(names.slice(0, 4)).toEqual(["Fire Bolt", "Light", "Mage Hand", "Minor Illusion"]);
+  expect(names).toContain("Find Familiar");
+  expect(new Set(names).size).toBe(names.length);
+  const mm = p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Magic Missile" }) });
+  await expect(mm).toContainText("1st-level evocation");
+  await expect(mm).toContainText("Range 120 feet");
+  await expect(mm).toContainText("You create three glowing darts of magical force");
+  await expect(p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Fire Bolt" }) })).toContainText("You hurl a mote of fire");
+  await expect(p4).toContainText("CC-BY-4.0");
+  // Each level starts with a heading bar that shows its slots; the page is plain paper.
+  await expect(p4.locator(".pp-st-level")).toHaveText([/Cantrips\s*at will/, /1st level\s*2 slots/]);
+  expect(await p4.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
+  // Before printing, choose None / Short / Full text; the choice is remembered.
+  const mode = page.getByRole("group", { name: "Spells" });
+  await expect(mode.getByRole("radio", { name: "Full text" })).toBeChecked();
+  await mode.getByRole("radio", { name: "Short" }).check();
+  await expect(p4).toHaveCount(0);
+  await expect(page.locator('section.pp[aria-label="Page 3"]')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Short" })).toBeChecked();
+  await expect(p4).toHaveCount(0);
+  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "None" }).check();
+  await expect(page.locator('section.pp[aria-label="Page 3"]')).toHaveCount(0);
+  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Full text" }).check();
+  await expect(p4).toBeVisible();
 });

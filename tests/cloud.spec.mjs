@@ -37,7 +37,9 @@ test("a profile's heroes follow it to another device, both ways", async ({ brows
   // The profile in use is always in the header, on every page.
   await b.goto(`./#/sheet/${id}`);
   await expect(b.getByRole("banner").locator(".cf-prof-btn")).toContainText(ana);
-  await b.getByRole("banner").getByRole("link", { name: `Profile: ${ana}. Open Profiles` }).click();
+  await b.getByRole("banner").getByRole("button", { name: new RegExp(`^Profile: ${ana}\\.`) }).click();
+  await expect(b.getByRole("menuitemradio", { name: new RegExp(ana) })).toHaveAttribute("aria-checked", "true");
+  await b.getByRole("menuitem", { name: "⚙ Manage profiles…" }).click();
   await expect(b).toHaveURL(/#\/profiles/);
 
   await b.goto(`./#/build/${id}/details`);
@@ -197,6 +199,38 @@ test("a deleted profile can be restored, and its other devices are told", async 
   await a.locator(".cf-sync-dead li", { hasText: ana }).getByRole("button", { name: "Restore" }).click();
   await expect(a.locator(".cf-profiles")).toContainText(ana);
   expect(heroesOf(ana).map((h) => h.name)).toEqual(["Mirela"]);
+});
+
+test("the header profile menu switches profiles and asks before adding this browser's heroes", async ({ browser }) => {
+  const ana = uniq("ana"),
+    bo = uniq("bo");
+  const a = await device(browser);
+  await useProfile(a, ana);
+  await starter(a, "Evocation Wizard");
+  await rename(a, "Quill");
+  await poll(() => heroesOf(ana).length).toBe(1);
+  await useProfile(a, bo);
+  await a.goto("./");
+  const open = () => a.getByRole("banner").locator(".cf-prof-btn").click();
+
+  // Switch back to ana from the menu, on any page.
+  await open();
+  await expect(a.getByRole("menuitemradio", { name: new RegExp(bo) })).toHaveAttribute("aria-checked", "true");
+  a.once("dialog", (d) => (expect(d.message()).toContain(`Switch this device to ${ana}?`), d.accept()));
+  await a.getByRole("menuitemradio", { name: new RegExp(ana) }).click();
+  await expect(a.locator(".cf-prof-btn")).toContainText(ana);
+  await expect(a.locator(".char-card strong")).toHaveText("Quill");
+  await expect(a.getByRole("menu")).toHaveCount(0);
+
+  // A fresh browser with a hero of its own is asked before it goes into a profile.
+  const b = await device(browser);
+  await starter(b, "Life Cleric");
+  await b.goto("./");
+  await b.getByRole("banner").locator(".cf-prof-btn").click();
+  b.once("dialog", (d) => (expect(d.message()).toContain(`The 1 hero saved in this browser will be added to ${bo}'s profile`), d.dismiss()));
+  await b.getByRole("menuitemradio", { name: new RegExp(bo) }).click();
+  await expect(b.locator(".cf-prof-btn")).toContainText("Profiles");
+  expect(heroesOf(bo)).toEqual([]);
 });
 
 test("phones: the profile button fits the header without squashing Build / Play / Print", async ({ browser }) => {

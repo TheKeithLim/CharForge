@@ -27622,12 +27622,13 @@ const sm = [
       return {
         tips: !0,
         spells: !0,
+        spellText: !0,
         inkSave: !1,
         paper: "letter",
         ...JSON.parse(localStorage.getItem(mv) ?? "{}"),
       };
     } catch {
-      return { tips: !0, spells: !0, inkSave: !1, paper: "letter" };
+      return { tips: !0, spells: !0, spellText: !0, inkSave: !1, paper: "letter" };
     }
   };
 function fj({ c: n, onBack: o, backLabel: bl }) {
@@ -27669,15 +27670,39 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
             ],
           }),
           b &&
-            l.jsxs("label", {
-              className: "check-inline",
+            l.jsxs("fieldset", {
+              className: "pp-spellmode",
               children: [
-                l.jsx("input", {
-                  type: "checkbox",
-                  checked: u.spells,
-                  onChange: (p) => d("spells", p.target.checked),
-                }),
-                " Spell page",
+                l.jsx("legend", { children: "Spells" }),
+                [
+                  ["off", "None", "No spell page"],
+                  ["short", "Short", "One spell page with a one-line summary of each spell"],
+                  ["full", "Full text", "The spell page plus every spell's full rules text (adds pages)"],
+                ].map(([v, t, tip]) =>
+                  l.jsxs(
+                    "label",
+                    {
+                      title: tip,
+                      children: [
+                        l.jsx("input", {
+                          type: "radio",
+                          name: "pp-spellmode",
+                          value: v,
+                          checked: (u.spells ? (u.spellText ? "full" : "short") : "off") === v,
+                          onChange: () => {
+                            const N = { ...u, spells: v !== "off", spellText: v === "full" };
+                            c(N);
+                            try {
+                              localStorage.setItem(mv, JSON.stringify(N));
+                            } catch {}
+                          },
+                        }),
+                        l.jsx("span", { children: t }),
+                      ],
+                    },
+                    v,
+                  ),
+                ),
               ],
             }),
           l.jsxs("label", {
@@ -27721,12 +27746,13 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
       l.jsx(gj, { c: n, d: h, tips: u.tips }),
       l.jsx(yj, { c: n, d: h, tips: u.tips }),
       u.spells && b && l.jsx(vj, { d: h, casters: m, tips: u.tips }),
+      u.spells && b && u.spellText && l.jsx(PpSpellText, { d: h, casters: m }),
     ],
   });
 }
-function Tm({ children: n, n: o }) {
+function Tm({ children: n, n: o, cls: k }) {
   return l.jsx("section", {
-    className: "pp",
+    className: k ? `pp ${k}` : "pp",
     "aria-label": `Page ${o}`,
     children: n,
   });
@@ -28556,6 +28582,118 @@ function yj({ c: n, d: o, tips: u }) {
         ],
       }),
       l.jsx(Em, {}),
+    ],
+  });
+}
+// Paper sheet: full SRD text of every spell on the spell page, in level order
+function ppSpellList(d, casters) {
+  const out = [],
+    seen = new Set(),
+    put = (x) => x && !seen.has(x.name) && (seen.add(x.name), out.push(x));
+  d.cantrips.forEach(put);
+  for (const c of casters) {
+    c.bonusCantrips.forEach((j) => put(j.spell));
+    c.cantrips.forEach(put);
+  }
+  for (const c of casters) {
+    const al = new Set(c.always.map((j) => j.spell.id));
+    (c.mode === "book"
+      ? [...c.always.map((j) => j.spell), ...c.known.filter((j) => !al.has(j.id))]
+      : c.mode === "prepared"
+        ? c.castable
+        : c.known
+    ).forEach(put);
+  }
+  const cant = out.filter((x) => !x.level),
+    lev = out.filter((x) => x.level).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  return [...cant.sort((a, b) => a.name.localeCompare(b.name)), ...lev];
+}
+function PpSpellText({ d, casters }) {
+  const srd = useSrd(),
+    list = ppSpellList(d, casters);
+  if (!list.length) return null;
+  const groups = [];
+  for (const s of list) {
+    const g = groups[groups.length - 1];
+    g && g.level === (s.level || 0) ? g.spells.push(s) : groups.push({ level: s.level || 0, spells: [s] });
+  }
+  const slotNote = (lv) => {
+    const n = d.slots[lv - 1] || 0,
+      pact = d.pact && d.pact.level === lv ? d.pact.slots : 0,
+      t = [n && `${n} slot${n > 1 ? "s" : ""}`, pact && `${pact} pact slot${pact > 1 ? "s" : ""}`].filter(Boolean);
+    return t.length ? t.join(" + ") : "no slots yet";
+  };
+  return l.jsxs(Tm, {
+    n: 4,
+    cls: "pp-st",
+    children: [
+      l.jsx("div", {
+        className: "pp-head slim",
+        children: l.jsx("div", { className: "pp-name-text small", children: "Spell descriptions" }),
+      }),
+      srd === null && l.jsx("p", { className: "pp-small", children: "Loading spell text…" }),
+      srd === !1 &&
+        l.jsx("p", {
+          className: "pp-small",
+          children: "Full spell text hasn’t been downloaded yet: open it once while online. Summaries are shown instead.",
+        }),
+      l.jsx("div", {
+        className: "pp-spelltext",
+        children: groups.map((g) => [
+          l.jsxs(
+            "h3",
+            {
+              className: "pp-st-level",
+              children: [
+                g.level ? `${sm[g.level]} level` : "Cantrips",
+                l.jsx("span", { children: g.level ? slotNote(g.level) : "at will" }),
+              ],
+            },
+            "h" + g.level,
+          ),
+          ...g.spells.map((s) => {
+          const x = srd && (srd.s[s.id] || srd.s[s.name.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")]);
+          return l.jsxs(
+            "article",
+            {
+              className: "pp-spell",
+              children: [
+                l.jsxs("h4", {
+                  children: [
+                    s.name,
+                    l.jsx("span", {
+                      children: x ? cfSrdCap(x.h) : s.level ? `${sm[s.level]} level` : "Cantrip",
+                    }),
+                  ],
+                }),
+                x
+                  ? l.jsxs(l.Fragment, {
+                      children: [
+                        l.jsxs("p", {
+                          className: "pp-spell-meta",
+                          children: [
+                            l.jsx("b", { children: "Time" }), " ", x.t, " · ",
+                            l.jsx("b", { children: "Range" }), " ", x.r, " · ",
+                            l.jsx("b", { children: "Comp." }), " ", x.c, " · ",
+                            l.jsx("b", { children: "Duration" }), " ", x.d,
+                          ],
+                        }),
+                        l.jsx(CfSrdParas, { p: x.p }),
+                      ],
+                    })
+                  : l.jsx("p", { children: s.summary }),
+              ],
+            },
+            s.id,
+          );
+        }),
+        ]),
+      }),
+      srd &&
+        l.jsx("p", {
+          className: "pp-small pp-srd-src",
+          children: "Spell text from the System Reference Document 5.1 by Wizards of the Coast, CC-BY-4.0.",
+        }),
     ],
   });
 }
@@ -33331,14 +33469,13 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
       x?.name,
       o.details.alignment,
     ].filter(Boolean),
-    saves = Je.filter((D) => u.saves[D].proficient),
     skills = Ft.filter((k) => u.skills[k].level === "prof" || u.skills[k].level === "expert"),
-    tile = (id, lbl, calc, extra) =>
+    tile = (id, lbl, val, cls = "") =>
       l.jsxs("div", {
-        className: "rv-tile",
+        className: "rv-tile " + cls,
         children: [
           l.jsx("span", { className: "rv-lbl", children: l.jsx($, { id, mark: !1, children: lbl }) }),
-          l.jsx("strong", { children: l.jsx(ea, { calc, ...extra }) }),
+          l.jsx("strong", { children: val }),
         ],
       });
   return l.jsxs("section", {
@@ -33348,8 +33485,9 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
       l.jsxs("header", {
         className: "rv-id",
         children: [
-          o.details.portrait &&
-            l.jsx("img", { className: "rv-portrait", src: o.details.portrait, alt: "" }),
+          o.details.portrait
+            ? l.jsx("img", { className: "rv-portrait", src: o.details.portrait, alt: "" })
+            : l.jsx("span", { className: "rv-portrait rv-initial", "aria-hidden": !0, children: (o.name || "?").trim()[0] }),
           l.jsxs("div", {
             children: [
               l.jsx("h2", { className: "rv-name", children: o.name || "Unnamed hero" }),
@@ -33359,65 +33497,96 @@ function CfReviewCard({ c: o, d: u, bg: x }) {
         ],
       }),
       l.jsxs("div", {
-        className: "rv-combat",
+        className: "rv-body",
         children: [
-          tile("ac", "AC", u.ac, { what: "ac", label: "Armor Class" }),
-          tile("hp", "HP", u.maxHp, { what: "hp", label: "Max HP" }),
-          tile("speed", "Speed", u.speed, { what: "speed", label: "Speed", suffix: " ft" }),
-          tile("initiative", "Init", u.initiative, { what: "initiative", signed: !0, label: "Initiative" }),
-          l.jsxs("div", {
-            className: "rv-tile",
+          l.jsxs("section", {
+            className: "rv-block",
+            "aria-label": "Combat",
             children: [
-              l.jsx("span", {
-                className: "rv-lbl",
-                children: l.jsx($, { id: "proficiencyBonus", mark: !1, children: "Prof" }),
+              l.jsx("h3", { className: "rv-h", children: "Combat" }),
+              l.jsxs("div", {
+                className: "rv-combat",
+                children: [
+                  tile("ac", "Armor Class", l.jsx(ea, { calc: u.ac, what: "ac", label: "Armor Class" }), "key"),
+                  tile("hp", "Hit Points", l.jsx(ea, { calc: u.maxHp, what: "hp", label: "Max HP" }), "key"),
+                  tile("speed", "Speed", l.jsx(ea, { calc: u.speed, what: "speed", label: "Speed", suffix: " ft" })),
+                  tile("initiative", "Initiative", l.jsx(ea, { calc: u.initiative, what: "initiative", signed: !0, label: "Initiative" })),
+                  tile("proficiencyBonus", "Proficiency", Pe(u.prof)),
+                  tile("passive", "Passive Perc.", u.passives.perception.value),
+                ],
               }),
-              l.jsx("strong", { children: Pe(u.prof) }),
+            ],
+          }),
+          l.jsxs("section", {
+            className: "rv-block",
+            "aria-label": "Abilities",
+            children: [
+              l.jsx("h3", { className: "rv-h", children: "Abilities" }),
+              l.jsx("div", {
+                className: "rv-abil",
+                children: Je.map((D) => {
+                  const sv = u.saves[D];
+                  return l.jsxs(
+                    "div",
+                    {
+                      className: "rv-ab" + (sv.proficient ? " save" : ""),
+                      title: aw(u, D),
+                      children: [
+                        l.jsxs("span", {
+                          className: "rv-ab-top",
+                          children: [
+                            l.jsx("span", { className: "rv-lbl", children: D.toUpperCase() }),
+                            l.jsx("span", { className: "rv-score", children: u.scores[D].value }),
+                          ],
+                        }),
+                        l.jsx("strong", { children: Pe(u.mods[D]) }),
+                        l.jsxs("span", {
+                          className: "rv-save",
+                          children: [
+                            l.jsx("span", { className: "rv-dot", "aria-hidden": !0 }),
+                            `Save ${Pe(sv.value)}`,
+                          ],
+                        }),
+                        l.jsx("span", {
+                          className: "sr-only",
+                          children: `${je[D]}: score ${u.scores[D].value}, modifier ${Pe(u.mods[D])}, saving throw ${Pe(sv.value)}${sv.proficient ? ", proficient" : ""}.`,
+                        }),
+                      ],
+                    },
+                    D,
+                  );
+                }),
+              }),
             ],
           }),
         ],
       }),
-      l.jsx("div", {
-        className: "rv-abil",
-        children: Je.map((D) =>
-          l.jsxs(
-            "div",
-            {
-              className: "rv-ab" + (u.saves[D].proficient ? " save" : ""),
-              title: aw(u, D),
-              children: [
-                l.jsx("span", { className: "rv-lbl", children: D.toUpperCase() }),
-                l.jsx("strong", { children: Pe(u.mods[D]) }),
-                l.jsx("span", { className: "rv-score", children: u.scores[D].value }),
-                l.jsx("span", { className: "sr-only", children: `${je[D]} score ${u.scores[D].value}, modifier ${Pe(u.mods[D])}` }),
-              ],
-            },
-            D,
-          ),
-        ),
-      }),
-      l.jsxs("dl", {
-        className: "rv-profs",
+      l.jsxs("section", {
+        className: "rv-block",
+        "aria-label": "Skills",
         children: [
-          l.jsxs("dt", {
-            children: [
-              l.jsx("span", { className: "rv-key", "aria-hidden": !0 }),
-              "Saving throws",
-            ],
-          }),
-          l.jsx("dd", {
-            children: saves.length ? saves.map((D) => `${je[D]} ${Pe(u.saves[D].value)}`).join(" · ") : "None",
-          }),
-          l.jsx("dt", { children: "Skills" }),
-          l.jsx("dd", {
-            children: skills.length
-              ? skills
-                  .map((k) => `${Ie[k].name} ${Pe(u.skills[k].value)}${u.skills[k].level === "expert" ? " (expertise)" : ""}`)
-                  .join(" · ")
-              : "None",
-          }),
-          l.jsx("dt", { children: "Passive Perception" }),
-          l.jsx("dd", { children: u.passives.perception.value }),
+          l.jsx("h3", { className: "rv-h", children: "Trained skills" }),
+          skills.length
+            ? l.jsx("ul", {
+                className: "rv-chips",
+                children: skills.map((k) =>
+                  l.jsxs(
+                    "li",
+                    {
+                      className: u.skills[k].level === "expert" ? "expert" : "",
+                      children: [
+                        Ie[k].name,
+                        " ",
+                        l.jsx("b", { children: Pe(u.skills[k].value) }),
+                        u.skills[k].level === "expert" &&
+                          l.jsx("span", { className: "rv-exp", title: "Expertise", children: " ★" }),
+                      ],
+                    },
+                    k,
+                  ),
+                ),
+              })
+            : l.jsx("p", { className: "muted small", children: "None yet." }),
         ],
       }),
     ],
@@ -34013,9 +34182,9 @@ function nw({ c: n, update: o, mode: u, step: c, setStep: d, openSheet: h }) {
                         })
                       : l.jsx("button", {
                           type: "button",
-                          className: "btn primary",
+                          className: "btn primary cf-play-btn",
                           onClick: h,
-                          children: "Play! →",
+                          children: "▶ Play",
                         }),
                   ],
                 }),
@@ -39417,6 +39586,7 @@ const cfCloud = (() => {
   }
   return {
     configured: () => !!cfg(),
+    localCount: () => (get ? get().length : 0),
     on: (f) => (subs.add(f), () => subs.delete(f)),
     view: () => ({ profile: st.profile, at: st.at, err, busy: !!busy, notes }),
     me,
@@ -39511,24 +39681,124 @@ const cfAgo = (t) => {
 const cfHistOpen = (id, name) => window.dispatchEvent(new CustomEvent("cf-hist-open", { detail: { id, name } }));
 // Home page line: which profile this device uses, or an invitation to pick one.
 // Header button: the profile this device uses, always in view.
-function CfProfileBtn({ on }) {
+// Ask before switching this device to profile p. Returns false if cancelled.
+function cfConfirmPick(p) {
+  const mine = cfCloud.view().profile,
+    n = cfCloud.localCount();
+  if (mine)
+    return window.confirm(
+      `Switch this device to ${p.name}? It will show ${p.name}'s heroes instead of ${mine.name}'s. ${mine.name}'s heroes stay saved in their profile.`,
+    );
+  return n
+    ? window.confirm(
+        `Use the profile ${p.name} on this device? The ${n} hero${n === 1 ? "" : "es"} saved in this browser will be added to ${p.name}'s profile.`,
+      )
+    : !0;
+}
+// Header button: the profile this device uses, always in view. It opens a
+// menu to switch profile, or to manage profiles.
+function CfProfileBtn({ on, go }) {
   const v = useCloud();
   if (!cfCloud.configured()) return null;
   const st = v.err ? "err" : v.busy ? "busy" : "ok";
-  return l.jsxs("a", {
-    href: "#/profiles",
-    className: "cf-prof-btn" + (v.profile ? " has" : "") + (on ? " on" : ""),
-    "aria-current": on ? "page" : void 0,
+  return l.jsx(CfDrop, {
+    cls: "cf-prof-drop",
+    btnCls: "cf-prof-btn" + (v.profile ? " has" : "") + (on ? " on" : ""),
     title: v.profile
-      ? `Profile in use: ${v.profile.name}. ${v.err ? v.err.message : v.busy ? "Syncing…" : "Synced " + cfAgo(v.at) + "."} Open Profiles.`
-      : "No profile in use: heroes are saved in this browser only. Open Profiles.",
-    "aria-label": v.profile ? `Profile: ${v.profile.name}. Open Profiles` : "Profiles: none in use",
+      ? `Profile: ${v.profile.name}. ${v.err ? v.err.message : v.busy ? "Syncing…" : "Synced " + cfAgo(v.at) + "."} Switch profile`
+      : "Profiles: none in use. Pick a profile",
+    label: l.jsxs(l.Fragment, {
+      children: [
+        l.jsx("span", { className: "cf-prof-ico", "aria-hidden": !0, children: "☁" }),
+        l.jsx("span", { className: "cf-prof-name", children: v.profile ? v.profile.name : "Profiles" }),
+        v.profile && l.jsx("span", { className: "cf-prof-dot " + st, "aria-hidden": !0 }),
+        l.jsx("span", { className: "cf-prof-chev", "aria-hidden": !0, children: "▾" }),
+      ],
+    }),
+    children: (close) => l.jsx(CfProfMenu, { close, go }),
+  });
+}
+function CfProfMenu({ close, go }) {
+  const v = useCloud(),
+    [list, setList] = Z.useState(null),
+    [err, setErr] = Z.useState(null),
+    [work, setWork] = Z.useState(null);
+  Z.useEffect(() => {
+    let live = !0;
+    cfCloud.profiles().then(
+      (x) => live && setList(x || []),
+      (e) => live && setErr(e.message),
+    );
+    return () => {
+      live = !1;
+    };
+  }, []);
+  const mine = v.profile?.id,
+    pick = async (p) => {
+      if (p.id === mine) return close();
+      if (!cfConfirmPick(p)) return;
+      (setWork(p.id), setErr(null));
+      try {
+        (await cfCloud.pick(p), close());
+      } catch (e) {
+        (setErr(e.message), setWork(null));
+      }
+    };
+  return l.jsxs(l.Fragment, {
     children: [
-      l.jsx("span", { className: "cf-prof-ico", "aria-hidden": !0, children: "☁" }),
-      v.profile
-        ? l.jsx("span", { className: "cf-prof-name", children: v.profile.name })
-        : l.jsx("span", { className: "cf-prof-name", children: "Profiles" }),
-      v.profile && l.jsx("span", { className: "cf-prof-dot " + st, "aria-hidden": !0 }),
+      l.jsx("span", {
+        className: "cf-drop-lbl cf-pm-head",
+        children: v.profile
+          ? l.jsxs(l.Fragment, {
+              children: [
+                "This device uses ",
+                l.jsx("b", { children: v.profile.name }),
+                v.err ? "" : ` · synced ${cfAgo(v.at)}`,
+              ],
+            })
+          : "No profile in use: heroes are saved in this browser only.",
+      }),
+      err && l.jsx("span", { className: "cf-pm-err", role: "alert", children: err }),
+      list === null && !err && l.jsx("span", { className: "cf-pm-note", children: "Loading profiles…" }),
+      list &&
+        list.length === 0 &&
+        l.jsx("span", { className: "cf-pm-note", children: "No profiles yet." }),
+      list &&
+        list.length > 0 &&
+        l.jsx("span", {
+          className: "cf-pm-list",
+          role: "group",
+          "aria-label": "Profiles",
+          children: list.map((p) =>
+            l.jsxs(
+              "button",
+              {
+                type: "button",
+                role: "menuitemradio",
+                "aria-checked": p.id === mine,
+                className: "cf-pm-item" + (p.id === mine ? " on" : ""),
+                disabled: !!work,
+                onClick: () => pick(p),
+                children: [
+                  l.jsx("span", { className: "cf-pm-tick", "aria-hidden": !0, children: p.id === mine ? "✓" : "" }),
+                  l.jsx("span", { className: "cf-pm-name", children: p.name }),
+                  l.jsx("span", {
+                    className: "cf-pm-sub",
+                    children: work === p.id ? "Switching…" : `${p.heroes} hero${p.heroes === 1 ? "" : "es"}`,
+                  }),
+                ],
+              },
+              p.id,
+            ),
+          ),
+        }),
+      l.jsx("span", { className: "cf-pm-sep", role: "separator" }),
+      l.jsx("button", {
+        type: "button",
+        role: "menuitem",
+        onClick: () => (close(), go("profiles")),
+        children: "⚙ Manage profiles…",
+      }),
     ],
   });
 }
@@ -39626,13 +39896,7 @@ function CfProfilesPage({ onBack }) {
   const mine = v.profile;
   const use = (p) =>
     act(async () => {
-      if (
-        mine &&
-        !window.confirm(
-          `Switch this device to ${p.name}? It will show ${p.name}'s heroes instead of ${mine.name}'s. ${mine.name}'s heroes stay saved in their profile.`,
-        )
-      )
-        return;
+      if (!cfConfirmPick(p)) return;
       await cfCloud.pick(p);
     });
   return l.jsxs("article", {
@@ -41996,7 +42260,7 @@ function Hw() {
                       }),
                     ],
                   }),
-                l.jsx(CfProfileBtn, { on: y === "profiles" }),
+                l.jsx(CfProfileBtn, { on: y === "profiles", go: p }),
                 l.jsx(CfSettings, {
                   go: p,
                   rules: n,

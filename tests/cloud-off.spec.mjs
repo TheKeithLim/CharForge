@@ -19,7 +19,7 @@ test("with it configured, the home page offers profiles but contacts nothing unt
   await page.goto("./");
   await expect(page.locator(".cf-syncbar")).toContainText("Keep your heroes online in a profile");
   // Profiles has its own header button, not an entry under Rules & Homebrew.
-  await expect(page.getByRole("banner").getByRole("link", { name: "Profiles: none in use" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Profiles: none in use/ })).toBeVisible();
   await page.getByRole("button", { name: /Settings/ }).click();
   await expect(page.getByRole("menuitem", { name: /Profiles/ })).toHaveCount(0);
   await page.waitForTimeout(1500);
