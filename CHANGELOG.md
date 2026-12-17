@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Online sync
+- Optional: once the site has a Supabase project set up (see the README), ⚙ → ☁ Online sync lets your group share heroes across devices with one group code. No accounts or passwords: you pick your name, and your heroes are listed under it on the home page.
+- Anyone in the group can open and edit any hero. Each device keeps its own copy, so the app works offline and catches up when it's back online.
+- History: before a hero is overwritten, the old copy is kept (at most one per 10 minutes of editing, and always before a delete or restore). Hero ⋯ menu → History… restores any copy. Deleted heroes can be brought back from Online sync → Recently deleted.
+- If two devices change the same hero at once, the first save wins, the other is kept in its History, and a note says so.
+- Portraits are stored once, not in every copy. Each group has caps on heroes, history and saves, so the free tier doesn't fill up.
+
 ## v1.1 — 2026-12-11
 
 ### Selectable cards stand out

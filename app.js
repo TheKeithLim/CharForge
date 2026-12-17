@@ -22663,8 +22663,12 @@ function v0() {
 }
 function b0() {
   const [n, o] = Z.useState(v0),
-    [u, c] = Z.useState(() => cfLoadMsgs.join(" ") || null);
+    [u, c] = Z.useState(() => cfLoadMsgs.join(" ") || null),
+    nr = Z.useRef(n);
+  nr.current = n;
+  Z.useEffect(() => cfCloud.bind(() => nr.current, o), []);
   Z.useEffect(() => {
+    cfCloud.changed(n);
     if (!cfHold[tv])
       try {
         (localStorage.setItem(tv, JSON.stringify(n)),
@@ -22685,6 +22689,7 @@ function b0() {
             : y.abilityMethods[0],
           equipmentMode: y.startingEquipment === "gold" ? "gold" : "package",
         };
+      cfCloud.me() && (N.owner = cfCloud.me());
       return (
         N.abilityMethod === "pointbuy" &&
           (N.base = { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }),
@@ -22717,6 +22722,7 @@ function b0() {
           {
             ...structuredClone(x),
             id: cy(),
+            ...(cfCloud.me() ? { owner: cfCloud.me() } : {}),
             name: `${x.name || "Unnamed"} (copy)`,
             createdAt: j,
             updatedAt: j,
@@ -38931,6 +38937,15 @@ function CfSettings({ go, rules, mode, setMode }) {
             },
             children: "✦ Homebrew",
           }),
+          cfCloud.configured() &&
+            l.jsx("button", {
+              type: "button",
+              role: "menuitem",
+              onClick: () => {
+                (close(), go("sync"));
+              },
+              children: "☁ Online sync",
+            }),
           l.jsxs("span", {
             className: "cf-drop-row",
             children: [
@@ -39144,6 +39159,780 @@ function CfStarters({ onPick, first }) {
     ],
   });
 }
+// ---- Online sync (Supabase, group code + history) ----
+// Characters stay saved in this browser as before; this copies them to the
+// group's database in the background and brings other devices' changes back.
+// supabase/schema.sql explains the server side.
+const CF_CLOUD_KEY = "cf.cloud.v1";
+const cfCloud = (() => {
+  const cfg = () => {
+    const c = window.CF_CLOUD || {};
+    return c.url && c.key ? c : null;
+  };
+  const blank = () => ({
+    code: "",
+    profile: null,
+    names: {},
+    cursor: null,
+    rev: {},
+    sent: {},
+    dead: {},
+    ph: {},
+    snap: {},
+    up: {},
+    at: 0,
+  });
+  let st = (() => {
+    try {
+      return { ...blank(), ...(JSON.parse(localStorage.getItem(CF_CLOUD_KEY)) || {}) };
+    } catch {
+      return blank();
+    }
+  })();
+  let get = () => [],
+    set = null,
+    busy = null,
+    again = !1,
+    timer = 0,
+    err = null,
+    notes = [];
+  const subs = new Set();
+  const save = () => {
+    try {
+      localStorage.setItem(CF_CLOUD_KEY, JSON.stringify(st));
+    } catch {}
+  };
+  const emit = () => subs.forEach((f) => f());
+  const MSG = {
+    "cf:no-group": "No group has that code. Check it, or ask for a new invite link.",
+    "cf:bad-code": "That doesn't look like a group code. Codes look like abcd-efgh-jkmn-pqrs.",
+    "cf:rate": "Lots of saves this minute. Syncing will carry on shortly.",
+    "cf:full": "The group has reached its storage limit, so this couldn't be saved online. It's still saved on this device.",
+    offline: "Offline. Changes are saved on this device and will sync when you're back online.",
+  };
+  const fail = (code) => {
+    const e = new Error(MSG[code] || "Sync failed: " + code);
+    return ((e.code = code), e);
+  };
+  async function api(fn, args) {
+    const c = cfg();
+    if (!c) throw fail("not set up");
+    let r;
+    try {
+      r = await fetch(c.url.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, {
+        method: "POST",
+        headers: {
+          apikey: c.key,
+          Authorization: "Bearer " + c.key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(args),
+      });
+    } catch {
+      throw fail("offline");
+    }
+    const t = await r.text();
+    let j = null;
+    try {
+      j = t ? JSON.parse(t) : null;
+    } catch {}
+    if (!r.ok) throw fail((j && j.message) || "HTTP " + r.status);
+    return j;
+  }
+  const fnv = (s) => {
+    let a = 0x811c9dc5,
+      b = 0x9747b28c;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      ((a = Math.imul(a ^ c, 16777619)), (b = Math.imul(b ^ c, 2246822519)));
+    }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  };
+  const isImg = (p) => typeof p == "string" && p.startsWith("data:");
+  const pk = (p) => (isImg(p) ? "img:" + p.length + ":" + fnv(p) : p || "");
+  // A fingerprint of a character, to tell whether it changed since the last sync.
+  const hk = (c) =>
+    fnv(JSON.stringify({ ...c, details: { ...c.details, portrait: pk(c.details?.portrait) } }));
+  const sha = async (s) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  const nameOf = (c) => (c && c.name) || "An unnamed hero";
+  const note = (m) => {
+    (notes.push({ id: Date.now() + Math.random(), m }), emit());
+  };
+  // The copy sent to the server: portraits are stored once and referred to by hash.
+  async function toWire(c) {
+    const p = c.details?.portrait;
+    if (!isImg(p)) return c;
+    const k = pk(p);
+    let h = st.ph[c.id]?.k === k ? st.ph[c.id].h : await sha(p);
+    st.up[h] ||
+      (await api("cf_put_portrait", { p_code: st.code, p_hash: h, p_data: p }), (st.up[h] = 1));
+    st.ph[c.id] = { k, h };
+    return { ...c, details: { ...c.details, portrait: "cfimg:" + h } };
+  }
+  // Bring in heroes from the server. `saved` says our own conflicting copy is
+  // already in the history (the server keeps it when a save loses).
+  async function applyRemote(list, saved) {
+    const local = new Map(get().map((c) => [c.id, c]));
+    const byHash = (h) =>
+      [...local.values()].find((c) => st.ph[c.id]?.h === h && isImg(c.details?.portrait));
+    const want = [
+      ...new Set(
+        list
+          .filter((h) => !h.deleted)
+          .map((h) => h.data?.details?.portrait)
+          .filter((p) => typeof p == "string" && p.startsWith("cfimg:"))
+          .map((p) => p.slice(6))
+          .filter((h) => !byHash(h)),
+      ),
+    ];
+    const imgs = want.length
+      ? (await api("cf_get_portraits", { p_code: st.code, p_hashes: want })) || {}
+      : {};
+    const out = [];
+    for (const h of list) {
+      const cur = local.get(h.id);
+      let next = null,
+        ph = null;
+      if (!h.deleted) {
+        const d = structuredClone(h.data);
+        const p = d.details?.portrait;
+        if (typeof p == "string" && p.startsWith("cfimg:")) {
+          const x = p.slice(6),
+            src = byHash(x);
+          d.details.portrait = src ? src.details.portrait : imgs[x] || "";
+          d.details.portrait && (ph = { k: pk(d.details.portrait), h: x });
+        }
+        try {
+          next = $y({ ...d, id: h.id });
+        } catch {
+          continue;
+        }
+      }
+      const dirty = cur && st.sent[h.id] !== hk(cur);
+      if (dirty && (!next || hk(next) !== hk(cur))) {
+        if (!saved)
+          try {
+            await api("cf_save", {
+              p_code: st.code,
+              p_id: h.id,
+              p_base_rev: -1,
+              p_data: await toWire(cur),
+              p_by: st.profile?.id || null,
+            });
+          } catch {}
+        note(
+          next
+            ? `${nameOf(next)} was changed on another device at the same time. Your edits are kept in its History.`
+            : `${nameOf(cur)} was deleted on another device. Your last edits are kept in its History.`,
+        );
+      }
+      st.rev[h.id] = h.rev;
+      if (next) {
+        ((st.sent[h.id] = hk(next)), delete st.dead[h.id]);
+        ph ? (st.ph[h.id] = ph) : delete st.ph[h.id];
+      } else {
+        st.dead[h.id] = { name: h.data?.name || cur?.name || "", at: h.updated_at || new Date().toISOString() };
+        (delete st.sent[h.id], delete st.ph[h.id]);
+      }
+      out.push([h.id, next]);
+    }
+    out.length &&
+      set?.((cs) => {
+        const r = cs.slice();
+        for (const [id, next] of out) {
+          const i = r.findIndex((c) => c.id === id);
+          next ? (i >= 0 ? (r[i] = next) : r.unshift(next)) : i >= 0 && r.splice(i, 1);
+        }
+        return r;
+      });
+    return new Set(out.map((x) => x[0]));
+  }
+  async function pushLocal(skip) {
+    const cs = get(),
+      ids = new Set(cs.map((c) => c.id));
+    for (const c of cs) {
+      if (skip.has(c.id)) continue;
+      const k = hk(c);
+      if (st.sent[c.id] === k) continue;
+      const r = await api("cf_save", {
+        p_code: st.code,
+        p_id: c.id,
+        p_base_rev: st.rev[c.id] || 0,
+        p_data: await toWire(c),
+        p_deleted: !1,
+        p_by: st.profile?.id || null,
+        p_snapshot: !!st.snap[c.id],
+      });
+      if (r.ok)
+        ((st.rev[c.id] = r.rev),
+          (st.sent[c.id] = k),
+          delete st.snap[c.id],
+          delete st.dead[c.id]);
+      else if (r.conflict)
+        (await applyRemote([{ id: c.id, rev: r.rev, data: r.data, deleted: r.deleted, updated_at: r.updated_at }], !0),
+          skip.add(c.id));
+      save();
+    }
+    for (const id of Object.keys(st.rev)) {
+      if (ids.has(id) || st.dead[id] || skip.has(id)) continue;
+      const r = await api("cf_save", {
+        p_code: st.code,
+        p_id: id,
+        p_base_rev: st.rev[id],
+        p_deleted: !0,
+        p_by: st.profile?.id || null,
+      });
+      if (r.ok)
+        ((st.rev[id] = r.rev),
+          (st.dead[id] = { name: st.gone?.[id] || "", at: new Date().toISOString() }),
+          delete st.sent[id],
+          delete st.ph[id]);
+      else if (r.conflict) {
+        st.sent[id] = "";
+        (await applyRemote([{ id, rev: r.rev, data: r.data, deleted: r.deleted, updated_at: r.updated_at }], !0),
+          r.deleted || note(`${nameOf(r.data)} was changed by someone else while you deleted it, so it's back.`));
+      }
+      save();
+    }
+  }
+  async function run() {
+    const res = await api("cf_pull", { p_code: st.code, p_since: st.cursor });
+    st.names = Object.fromEntries((res.profiles || []).map((p) => [p.id, p.name]));
+    const inc = (res.heroes || []).filter((h) => (st.rev[h.id] || 0) < h.rev);
+    const skip = inc.length ? await applyRemote(inc) : new Set();
+    st.cursor = res.now;
+    await pushLocal(skip);
+    ((st.at = Date.now()), (err = null), save());
+    skip.size && kick(800);
+  }
+  function sync() {
+    if (!cfg() || !st.code || !st.profile) return Promise.resolve();
+    if (busy) return ((again = !0), busy);
+    busy = (async () => {
+      emit();
+      try {
+        await run();
+      } catch (e) {
+        ((err = e), e.code === "rate" ? kick(20000) : e.code === "cf:rate" && kick(20000));
+      } finally {
+        ((busy = null), emit(), again && ((again = !1), kick(300)));
+      }
+    })();
+    return busy;
+  }
+  function kick(ms = 4000) {
+    (clearTimeout(timer), (timer = setTimeout(sync, ms)));
+  }
+  if (typeof window < "u") {
+    (setInterval(() => document.visibilityState === "visible" && sync(), 30000),
+      document.addEventListener("visibilitychange", () => sync()),
+      window.addEventListener("online", () => sync()));
+  }
+  const norm = (s) => {
+    s = String(s || "").trim();
+    const m = s.match(/#\/join\/([^/?#\s]+)/);
+    return decodeURIComponent(m ? m[1] : s).trim().toLowerCase();
+  };
+  return {
+    configured: () => !!cfg(),
+    on: (f) => (subs.add(f), () => subs.delete(f)),
+    view: () => ({
+      code: st.code,
+      profile: st.profile,
+      names: st.names,
+      at: st.at,
+      err,
+      busy: !!busy,
+      dead: st.dead,
+      notes,
+    }),
+    me: () => st.profile?.id,
+    nameOf: (id) => st.names[id] || "",
+    // Called by the character store.
+    bind(g, s) {
+      ((get = g), (set = s), kick(500));
+    },
+    changed(cs) {
+      if (!st.code || !st.profile) return;
+      st.gone = Object.fromEntries(cs.map((c) => [c.id, c.name || ""]));
+      kick();
+    },
+    norm,
+    async check(code) {
+      return !!(await api("cf_check_group", { p_code: norm(code) }));
+    },
+    join(code) {
+      ((st = { ...blank(), code: norm(code) }), save(), emit());
+    },
+    leave() {
+      ((st = blank()), (err = null), save(), emit());
+    },
+    async addProfile(name) {
+      const p = await api("cf_add_profile", { p_code: st.code, p_name: name });
+      this.pick(p);
+      return p;
+    },
+    async profiles() {
+      const res = await api("cf_pull", { p_code: st.code, p_since: new Date().toISOString() });
+      st.names = Object.fromEntries((res.profiles || []).map((p) => [p.id, p.name]));
+      return (save(), emit(), res.profiles || []);
+    },
+    pick(p) {
+      ((st.profile = { id: p.id, name: p.name }), save(), emit());
+      set?.((cs) => (cs.some((c) => !c.owner) ? cs.map((c) => (c.owner ? c : { ...c, owner: p.id })) : cs));
+      kick(300);
+    },
+    sync,
+    dismiss(id) {
+      ((notes = notes.filter((n) => n.id !== id)), emit());
+    },
+    invite: () => location.origin + location.pathname + "#/join/" + encodeURIComponent(st.code),
+    history: (id) => api("cf_history", { p_code: st.code, p_id: id }),
+    async restore(id, vid) {
+      const d = await api("cf_version", { p_code: st.code, p_vid: vid });
+      const p = d?.details?.portrait;
+      if (typeof p == "string" && p.startsWith("cfimg:")) {
+        const imgs = (await api("cf_get_portraits", { p_code: st.code, p_hashes: [p.slice(6)] })) || {};
+        d.details.portrait = imgs[p.slice(6)] || "";
+      }
+      const c = $y({ ...d, id, updatedAt: new Date().toISOString() });
+      ((st.snap[id] = 1), delete st.dead[id], save());
+      set?.((cs) => (cs.some((x) => x.id === id) ? cs.map((x) => (x.id === id ? c : x)) : [c, ...cs]));
+      return (emit(), kick(300), c);
+    },
+  };
+})();
+function useCloud() {
+  const [, bump] = Z.useState(0);
+  Z.useEffect(() => cfCloud.on(() => bump((x) => x + 1)), []);
+  return cfCloud.view();
+}
+const cfAgo = (t) => {
+  if (!t) return "not yet";
+  const s = Math.round((Date.now() - t) / 1000);
+  return s < 45 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(t).toLocaleString();
+};
+const cfHistOpen = (id, name) =>
+  window.dispatchEvent(new CustomEvent("cf-hist-open", { detail: { id, name } }));
+// Home page line: sync status, or an invitation to set it up.
+function CfSyncBar() {
+  const v = useCloud();
+  if (!cfCloud.configured()) return null;
+  return l.jsx("p", {
+    className: "cf-syncbar muted small",
+    children: v.code && v.profile
+      ? l.jsxs(l.Fragment, {
+          children: [
+            "☁ Synced with your group as ",
+            l.jsx("b", { children: v.profile.name }),
+            " · ",
+            v.busy ? "syncing…" : v.err ? l.jsx("span", { className: "cf-sync-err", children: v.err.message }) : "last synced " + cfAgo(v.at),
+            " · ",
+            l.jsx("a", { href: "#/sync", children: "Online sync" }),
+          ],
+        })
+      : l.jsxs(l.Fragment, {
+          children: [
+            "☁ Use your heroes on every device, and share them with your group: ",
+            l.jsx("a", { href: "#/sync", children: v.code ? "finish joining your group" : "set up online sync" }),
+            ".",
+          ],
+        }),
+  });
+}
+// The home list, grouped by player when syncing.
+function cfOwnerRows(cs) {
+  const v = cfCloud.view();
+  if (!v.code || !v.profile) return cs;
+  const me = v.profile.id,
+    by = new Map();
+  for (const c of cs) {
+    const k = c.owner || "";
+    (by.get(k) || by.set(k, []).get(k)).push(c);
+  }
+  const keys = [...by.keys()].sort((a, b) =>
+    a === me ? -1 : b === me ? 1 : !a ? 1 : !b ? -1 : (v.names[a] || "").localeCompare(v.names[b] || ""),
+  );
+  return keys.flatMap((k) => [
+    {
+      cfHead:
+        k === me
+          ? `Your heroes (${v.profile.name})`
+          : k
+            ? `${v.names[k] || "A former player"}'s heroes`
+            : "Heroes not assigned to a player",
+    },
+    ...by.get(k),
+  ]);
+}
+function CfSyncPage({ onBack, joinCode }) {
+  const v = useCloud(),
+    [code, setCode] = Z.useState(joinCode || ""),
+    [msg, setMsg] = Z.useState(null),
+    [work, setWork] = Z.useState(!1),
+    [list, setList] = Z.useState(null),
+    [nm, setNm] = Z.useState(""),
+    [copied, setCopied] = Z.useState(!1);
+  const act = async (f) => {
+    (setWork(!0), setMsg(null));
+    try {
+      await f();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setWork(!1);
+    }
+  };
+  const needProfile = v.code && !v.profile;
+  Z.useEffect(() => {
+    needProfile && act(async () => setList(await cfCloud.profiles()));
+  }, [v.code, needProfile]);
+  const join = () =>
+    act(async () => {
+      const c = cfCloud.norm(code);
+      if (!(await cfCloud.check(c)))
+        throw new Error("No group has that code. Check it, or ask for a new invite link.");
+      (cfCloud.join(c), setCode(""));
+    });
+  const head = l.jsxs("div", {
+    className: "rules-head",
+    children: [
+      l.jsx("h1", { children: "☁ Online sync" }),
+      l.jsx("button", { type: "button", className: "btn ghost", onClick: onBack, children: "← Back" }),
+    ],
+  });
+  const err = msg && l.jsx("p", { className: "notice cf-sync-err", role: "alert", children: msg });
+  if (!cfCloud.configured())
+    return l.jsxs("article", {
+      className: "rules-page cf-sync",
+      children: [
+        head,
+        l.jsx("p", {
+          children:
+            "Online sync isn't set up on this copy of Character Forge yet. Your heroes are saved in this browser only.",
+        }),
+      ],
+    });
+  if (!v.code)
+    return l.jsxs("article", {
+      className: "rules-page cf-sync",
+      children: [
+        head,
+        l.jsx("p", {
+          children:
+            "Join your group to keep your heroes on every device you use, and to see your group's heroes. Anyone in the group can open and edit any hero, and every change is kept in a history you can restore from.",
+        }),
+        l.jsxs("form", {
+          className: "cf-sync-join",
+          onSubmit: (e) => (e.preventDefault(), join()),
+          children: [
+            l.jsxs("label", {
+              className: "field",
+              children: [
+                l.jsx("span", { children: "Group code or invite link" }),
+                l.jsx("input", {
+                  value: code,
+                  onChange: (e) => setCode(e.target.value),
+                  placeholder: "abcd-efgh-jkmn-pqrs",
+                  autoComplete: "off",
+                  spellCheck: !1,
+                }),
+              ],
+            }),
+            l.jsx("button", {
+              type: "submit",
+              className: "btn primary",
+              disabled: work || !code.trim(),
+              children: work ? "Checking…" : "Join group",
+            }),
+          ],
+        }),
+        err,
+        l.jsx("p", {
+          className: "muted small",
+          children:
+            "Keep the code private: anyone who has it can see and change the group's heroes. Your heroes stay saved on this device too, so they work offline.",
+        }),
+      ],
+    });
+  if (needProfile)
+    return l.jsxs("article", {
+      className: "rules-page cf-sync",
+      children: [
+        head,
+        l.jsx("h2", { children: "Who are you?" }),
+        l.jsx("p", {
+          className: "muted",
+          children:
+            "Pick your name, or add it if you're new. Your heroes are listed under it. Use the same name on each of your devices.",
+        }),
+        list &&
+          list.length > 0 &&
+          l.jsx("div", {
+            className: "cf-sync-people",
+            children: list.map((p) =>
+              l.jsx(
+                "button",
+                { type: "button", className: "btn", onClick: () => cfCloud.pick(p), children: p.name },
+                p.id,
+              ),
+            ),
+          }),
+        l.jsxs("form", {
+          className: "cf-sync-join",
+          onSubmit: (e) => (e.preventDefault(), nm.trim() && act(() => cfCloud.addProfile(nm.trim()))),
+          children: [
+            l.jsxs("label", {
+              className: "field",
+              children: [
+                l.jsx("span", { children: "New player" }),
+                l.jsx("input", {
+                  value: nm,
+                  onChange: (e) => setNm(e.target.value),
+                  maxLength: 40,
+                  placeholder: "Your name",
+                }),
+              ],
+            }),
+            l.jsx("button", {
+              type: "submit",
+              className: "btn primary",
+              disabled: work || !nm.trim(),
+              children: "Add me",
+            }),
+          ],
+        }),
+        err,
+        l.jsx("button", {
+          type: "button",
+          className: "btn ghost small",
+          onClick: () => cfCloud.leave(),
+          children: "Use a different group code",
+        }),
+      ],
+    });
+  const dead = Object.entries(v.dead || {}).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at)));
+  return l.jsxs("article", {
+    className: "rules-page cf-sync",
+    children: [
+      head,
+      l.jsxs("p", {
+        children: [
+          "You're synced with your group as ",
+          l.jsx("b", { children: v.profile.name }),
+          ". ",
+          v.busy ? "Syncing…" : "Last synced " + cfAgo(v.at) + ".",
+        ],
+      }),
+      v.err && l.jsx("p", { className: "notice cf-sync-err", role: "alert", children: v.err.message }),
+      err,
+      l.jsxs("div", {
+        className: "actions",
+        children: [
+          l.jsx("button", {
+            type: "button",
+            className: "btn primary",
+            disabled: v.busy,
+            onClick: () => cfCloud.sync(),
+            children: "Sync now",
+          }),
+          l.jsx("button", {
+            type: "button",
+            className: "btn",
+            onClick: () =>
+              navigator.clipboard?.writeText(cfCloud.invite()).then(
+                () => (setCopied(!0), setTimeout(() => setCopied(!1), 2500)),
+                () => setMsg("Couldn't copy. The link is: " + cfCloud.invite()),
+              ),
+            children: copied ? "✓ Invite link copied" : "Copy invite link",
+          }),
+        ],
+      }),
+      l.jsxs("p", {
+        className: "muted small",
+        children: [
+          "Group code: ",
+          l.jsx("code", { className: "cf-code", children: v.code }),
+          ". Share it only with your group: anyone with it can see and change every hero in the group.",
+        ],
+      }),
+      l.jsx("h2", { children: "Recently deleted" }),
+      dead.length
+        ? l.jsx("ul", {
+            className: "cf-sync-dead",
+            children: dead.map(([id, d]) =>
+              l.jsxs(
+                "li",
+                {
+                  children: [
+                    l.jsx("span", { children: d.name || "Unnamed hero" }),
+                    l.jsx("span", { className: "muted small", children: " deleted " + new Date(d.at).toLocaleDateString() }),
+                    l.jsx("button", {
+                      type: "button",
+                      className: "btn small",
+                      onClick: () => cfHistOpen(id, d.name),
+                      children: "History & restore",
+                    }),
+                  ],
+                },
+                id,
+              ),
+            ),
+          })
+        : l.jsx("p", { className: "muted small", children: "No heroes have been deleted." }),
+      l.jsx("h2", { children: "This device" }),
+      l.jsxs("div", {
+        className: "actions",
+        children: [
+          l.jsx("button", {
+            type: "button",
+            className: "btn ghost",
+            onClick: () =>
+              window.confirm(
+                "Stop syncing on this device? The heroes on it stay here, and the group keeps its copies.",
+              ) && cfCloud.leave(),
+            children: "Leave group on this device",
+          }),
+        ],
+      }),
+    ],
+  });
+}
+function CfHistHost() {
+  const [s, setS] = Z.useState(null),
+    [rows, setRows] = Z.useState(null),
+    [msg, setMsg] = Z.useState(null),
+    ref = Z.useRef(null);
+  Z.useEffect(() => {
+    const on = (e) => (setS(e.detail), setRows(null), setMsg(null));
+    window.addEventListener("cf-hist-open", on);
+    return () => window.removeEventListener("cf-hist-open", on);
+  }, []);
+  Z.useEffect(() => {
+    if (!s) return;
+    let live = !0;
+    cfCloud.history(s.id).then(
+      (r) => live && setRows(r || []),
+      (e) => live && setMsg(e.message),
+    );
+    const back = document.activeElement,
+      key = (e) => e.key === "Escape" && setS(null);
+    ref.current?.focus({ preventScroll: !0 });
+    window.addEventListener("keydown", key);
+    return () => {
+      ((live = !1), window.removeEventListener("keydown", key), back?.focus?.());
+    };
+  }, [s]);
+  if (!s) return null;
+  const KIND = {
+    auto: "",
+    "before-delete": "just before it was deleted",
+    "before-restore": "just before a restore",
+    conflict: "edits that clashed with another device",
+  };
+  return l.jsx("div", {
+    className: "modal-back cf-srd-back",
+    role: "presentation",
+    onClick: (e) => e.target === e.currentTarget && setS(null),
+    children: l.jsxs("div", {
+      className: "modal cf-srd-modal cf-hist",
+      role: "dialog",
+      tabIndex: -1,
+      ref,
+      "aria-modal": "true",
+      "aria-labelledby": "cf-hist-title",
+      children: [
+        l.jsx("h2", { id: "cf-hist-title", children: `History: ${s.name || "Unnamed hero"}` }),
+        l.jsx("p", {
+          className: "small muted",
+          children:
+            "A copy is kept at most every 10 minutes while a hero is being edited, and always before it's deleted or restored. Copies older than 30 days are thinned to one a day, and after 6 months to one a week.",
+        }),
+        msg && l.jsx("p", { className: "notice cf-sync-err", role: "alert", children: msg }),
+        !rows && !msg && l.jsx("p", { children: "Loading…" }),
+        rows && !rows.length && l.jsx("p", { children: "No earlier copies yet." }),
+        rows &&
+          rows.length > 0 &&
+          l.jsx("ul", {
+            className: "cf-hist-list",
+            children: rows.map((r) =>
+              l.jsxs(
+                "li",
+                {
+                  children: [
+                    l.jsxs("span", {
+                      children: [
+                        l.jsx("b", { children: new Date(r.saved_at).toLocaleString() }),
+                        l.jsx("span", {
+                          className: "muted small",
+                          children:
+                            " · " +
+                            [r.name || "Unnamed", r.level ? "level " + r.level : "", r.by ? "by " + r.by : "", KIND[r.kind] || ""]
+                              .filter(Boolean)
+                              .join(" · "),
+                        }),
+                      ],
+                    }),
+                    l.jsx("button", {
+                      type: "button",
+                      className: "btn small",
+                      onClick: async () => {
+                        if (!window.confirm(`Restore ${s.name || "this hero"} to the copy from ${new Date(r.saved_at).toLocaleString()}? The current version is kept in the history.`))
+                          return;
+                        try {
+                          (await cfCloud.restore(s.id, r.id), setS(null));
+                        } catch (e) {
+                          setMsg(e.message);
+                        }
+                      },
+                      children: "Restore",
+                    }),
+                  ],
+                },
+                r.id,
+              ),
+            ),
+          }),
+        l.jsx("div", {
+          className: "actions",
+          children: l.jsx("button", { type: "button", className: "btn", onClick: () => setS(null), children: "Close" }),
+        }),
+      ],
+    }),
+  });
+}
+function CfSyncNotes() {
+  const v = useCloud();
+  return v.notes.length
+    ? l.jsx("div", {
+        className: "cf-sync-notes",
+        role: "status",
+        children: v.notes.map((n) =>
+          l.jsxs(
+            "p",
+            {
+              className: "notice",
+              children: [
+                n.m,
+                " ",
+                l.jsx("button", {
+                  type: "button",
+                  className: "btn small ghost",
+                  onClick: () => cfCloud.dismiss(n.id),
+                  "aria-label": "Dismiss",
+                  children: "×",
+                }),
+              ],
+            },
+            n.id,
+          ),
+        ),
+      })
+    : null;
+}
 function bj({
   characters: n,
   onNew: o,
@@ -39157,6 +39946,7 @@ function bj({
   onImport: y,
   onStarter: st,
 }) {
+  useCloud();
   const N = Z.useRef(null),
     [x, j] = Z.useState(() => {
       const m = window.cfImpMsg;
@@ -39175,7 +39965,9 @@ function bj({
           l.jsx("p", {
             className: "muted",
             children:
-              "Build a D&D 5e (2014) character step by step, then play from an interactive sheet. Everything is saved in this browser.",
+              cfCloud.view().profile
+                ? "Build a D&D 5e (2014) character step by step, then play from an interactive sheet. Heroes are saved in this browser and synced with your group."
+                : "Build a D&D 5e (2014) character step by step, then play from an interactive sheet. Everything is saved in this browser.",
           }),
           l.jsxs("div", {
             className: "actions",
@@ -39210,13 +40002,16 @@ function bj({
             ],
           }),
           x && l.jsx("p", { className: "notice", role: "status", children: x }),
+          l.jsx(CfSyncBar, {}),
         ],
       }),
       n.length === 0 && l.jsx(CfStarters, { onPick: st, first: !0 }),
       n.length > 0 &&
         l.jsx("ul", {
           className: "char-list",
-          children: n.map((C) => {
+          children: cfOwnerRows(n).map((C) => {
+            if (C.cfHead)
+              return l.jsx("li", { className: "cf-owner-h", children: C.cfHead }, "h:" + C.cfHead);
             const A = Vs(C),
               inf = cfCardInfo(C),
               dd = inf && inf.d;
@@ -39319,11 +40114,14 @@ function bj({
                             ["Duplicate", () => d(C.id)],
                             ["Print or PDF", () => b(C.id)],
                             ["Export as a file", () => m(C.id)],
+                            cfCloud.view().profile && ["History…", () => cfHistOpen(C.id, C.name)],
                             [
                               "Delete…",
                               () => {
                                 window.confirm(
-                                  `Delete ${C.name || "this character"}? This cannot be undone (export it first if you want a backup).`,
+                                  cfCloud.view().profile
+                                    ? `Delete ${C.name || "this character"} for everyone in your group? You can bring it back from Online sync → Recently deleted.`
+                                    : `Delete ${C.name || "this character"}? This cannot be undone (export it first if you want a backup).`,
                                 ) && h(C.id);
                               },
                               !0,
@@ -40940,7 +41738,12 @@ function Hw() {
     };
   let D;
   return (
-    y === "homebrew"
+    y === "sync" || y === "join"
+      ? (D = l.jsx(CfSyncPage, {
+          joinCode: y === "join" ? decodeURIComponent(N || "") : "",
+          onBack: () => p(""),
+        }))
+      : y === "homebrew"
       ? (D = l.jsx(E0, {
           homebrew: u,
           setHomebrew: c,
@@ -41114,10 +41917,12 @@ function Hw() {
             children: d.saveError,
           }),
         l.jsx(CfSrdHost, {}),
+        l.jsx(CfHistHost, {}),
+        l.jsx(CfSyncNotes, {}),
         l.jsx(
           "main",
           { id: "main", children: D },
-          y === "rules" || y === "homebrew"
+          y === "rules" || y === "homebrew" || y === "sync" || y === "join"
             ? y
             : JSON.stringify(n) + Zl(u) + JSON.stringify(u).length,
         ),

@@ -11,6 +11,7 @@ const FILES = [
   "./",
   "./index.html",
   "./app.js",
+  "./cloud-config.js",
   "./app.css",
   "./boot.js",
   "./srd.json",
