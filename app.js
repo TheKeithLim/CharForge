@@ -39417,6 +39417,7 @@ const cfCloud = (() => {
   }
   return {
     configured: () => !!cfg(),
+    localCount: () => (get ? get().length : 0),
     on: (f) => (subs.add(f), () => subs.delete(f)),
     view: () => ({ profile: st.profile, at: st.at, err, busy: !!busy, notes }),
     me,
@@ -39511,24 +39512,124 @@ const cfAgo = (t) => {
 const cfHistOpen = (id, name) => window.dispatchEvent(new CustomEvent("cf-hist-open", { detail: { id, name } }));
 // Home page line: which profile this device uses, or an invitation to pick one.
 // Header button: the profile this device uses, always in view.
-function CfProfileBtn({ on }) {
+// Ask before switching this device to profile p. Returns false if cancelled.
+function cfConfirmPick(p) {
+  const mine = cfCloud.view().profile,
+    n = cfCloud.localCount();
+  if (mine)
+    return window.confirm(
+      `Switch this device to ${p.name}? It will show ${p.name}'s heroes instead of ${mine.name}'s. ${mine.name}'s heroes stay saved in their profile.`,
+    );
+  return n
+    ? window.confirm(
+        `Use the profile ${p.name} on this device? The ${n} hero${n === 1 ? "" : "es"} saved in this browser will be added to ${p.name}'s profile.`,
+      )
+    : !0;
+}
+// Header button: the profile this device uses, always in view. It opens a
+// menu to switch profile, or to manage profiles.
+function CfProfileBtn({ on, go }) {
   const v = useCloud();
   if (!cfCloud.configured()) return null;
   const st = v.err ? "err" : v.busy ? "busy" : "ok";
-  return l.jsxs("a", {
-    href: "#/profiles",
-    className: "cf-prof-btn" + (v.profile ? " has" : "") + (on ? " on" : ""),
-    "aria-current": on ? "page" : void 0,
+  return l.jsx(CfDrop, {
+    cls: "cf-prof-drop",
+    btnCls: "cf-prof-btn" + (v.profile ? " has" : "") + (on ? " on" : ""),
     title: v.profile
-      ? `Profile in use: ${v.profile.name}. ${v.err ? v.err.message : v.busy ? "Syncing…" : "Synced " + cfAgo(v.at) + "."} Open Profiles.`
-      : "No profile in use: heroes are saved in this browser only. Open Profiles.",
-    "aria-label": v.profile ? `Profile: ${v.profile.name}. Open Profiles` : "Profiles: none in use",
+      ? `Profile: ${v.profile.name}. ${v.err ? v.err.message : v.busy ? "Syncing…" : "Synced " + cfAgo(v.at) + "."} Switch profile`
+      : "Profiles: none in use. Pick a profile",
+    label: l.jsxs(l.Fragment, {
+      children: [
+        l.jsx("span", { className: "cf-prof-ico", "aria-hidden": !0, children: "☁" }),
+        l.jsx("span", { className: "cf-prof-name", children: v.profile ? v.profile.name : "Profiles" }),
+        v.profile && l.jsx("span", { className: "cf-prof-dot " + st, "aria-hidden": !0 }),
+        l.jsx("span", { className: "cf-prof-chev", "aria-hidden": !0, children: "▾" }),
+      ],
+    }),
+    children: (close) => l.jsx(CfProfMenu, { close, go }),
+  });
+}
+function CfProfMenu({ close, go }) {
+  const v = useCloud(),
+    [list, setList] = Z.useState(null),
+    [err, setErr] = Z.useState(null),
+    [work, setWork] = Z.useState(null);
+  Z.useEffect(() => {
+    let live = !0;
+    cfCloud.profiles().then(
+      (x) => live && setList(x || []),
+      (e) => live && setErr(e.message),
+    );
+    return () => {
+      live = !1;
+    };
+  }, []);
+  const mine = v.profile?.id,
+    pick = async (p) => {
+      if (p.id === mine) return close();
+      if (!cfConfirmPick(p)) return;
+      (setWork(p.id), setErr(null));
+      try {
+        (await cfCloud.pick(p), close());
+      } catch (e) {
+        (setErr(e.message), setWork(null));
+      }
+    };
+  return l.jsxs(l.Fragment, {
     children: [
-      l.jsx("span", { className: "cf-prof-ico", "aria-hidden": !0, children: "☁" }),
-      v.profile
-        ? l.jsx("span", { className: "cf-prof-name", children: v.profile.name })
-        : l.jsx("span", { className: "cf-prof-name", children: "Profiles" }),
-      v.profile && l.jsx("span", { className: "cf-prof-dot " + st, "aria-hidden": !0 }),
+      l.jsx("span", {
+        className: "cf-drop-lbl cf-pm-head",
+        children: v.profile
+          ? l.jsxs(l.Fragment, {
+              children: [
+                "This device uses ",
+                l.jsx("b", { children: v.profile.name }),
+                v.err ? "" : ` · synced ${cfAgo(v.at)}`,
+              ],
+            })
+          : "No profile in use: heroes are saved in this browser only.",
+      }),
+      err && l.jsx("span", { className: "cf-pm-err", role: "alert", children: err }),
+      list === null && !err && l.jsx("span", { className: "cf-pm-note", children: "Loading profiles…" }),
+      list &&
+        list.length === 0 &&
+        l.jsx("span", { className: "cf-pm-note", children: "No profiles yet." }),
+      list &&
+        list.length > 0 &&
+        l.jsx("span", {
+          className: "cf-pm-list",
+          role: "group",
+          "aria-label": "Profiles",
+          children: list.map((p) =>
+            l.jsxs(
+              "button",
+              {
+                type: "button",
+                role: "menuitemradio",
+                "aria-checked": p.id === mine,
+                className: "cf-pm-item" + (p.id === mine ? " on" : ""),
+                disabled: !!work,
+                onClick: () => pick(p),
+                children: [
+                  l.jsx("span", { className: "cf-pm-tick", "aria-hidden": !0, children: p.id === mine ? "✓" : "" }),
+                  l.jsx("span", { className: "cf-pm-name", children: p.name }),
+                  l.jsx("span", {
+                    className: "cf-pm-sub",
+                    children: work === p.id ? "Switching…" : `${p.heroes} hero${p.heroes === 1 ? "" : "es"}`,
+                  }),
+                ],
+              },
+              p.id,
+            ),
+          ),
+        }),
+      l.jsx("span", { className: "cf-pm-sep", role: "separator" }),
+      l.jsx("button", {
+        type: "button",
+        role: "menuitem",
+        onClick: () => (close(), go("profiles")),
+        children: "⚙ Manage profiles…",
+      }),
     ],
   });
 }
@@ -39626,13 +39727,7 @@ function CfProfilesPage({ onBack }) {
   const mine = v.profile;
   const use = (p) =>
     act(async () => {
-      if (
-        mine &&
-        !window.confirm(
-          `Switch this device to ${p.name}? It will show ${p.name}'s heroes instead of ${mine.name}'s. ${mine.name}'s heroes stay saved in their profile.`,
-        )
-      )
-        return;
+      if (!cfConfirmPick(p)) return;
       await cfCloud.pick(p);
     });
   return l.jsxs("article", {
@@ -41996,7 +42091,7 @@ function Hw() {
                       }),
                     ],
                   }),
-                l.jsx(CfProfileBtn, { on: y === "profiles" }),
+                l.jsx(CfProfileBtn, { on: y === "profiles", go: p }),
                 l.jsx(CfSettings, {
                   go: p,
                   rules: n,

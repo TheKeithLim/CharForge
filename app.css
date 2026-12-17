@@ -7592,18 +7592,25 @@ a.btn {
     flex: none;
     white-space: nowrap;
   }
-  .cf-prof-btn {
+  .cf-prof-drop {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: none;
-    min-height: 38px;
-    padding: 0.25rem 0.65rem;
     margin-left: auto;
   }
-  .topbar.in-char .cf-prof-btn {
+  .cf-prof-btn {
+    max-width: 100%;
+    min-height: 38px;
+    padding: 0.25rem 0.65rem;
+  }
+  .topbar.in-char .cf-prof-drop {
     flex: none;
     margin-left: 0;
+  }
+  .topbar.in-char .cf-prof-btn {
     padding: 0.25rem 0.55rem;
+  }
+  .topbar.in-char .cf-prof-chev {
+    display: none;
   }
   .topbar.in-char .cf-prof-name {
     display: none;
@@ -7795,4 +7802,93 @@ a.btn {
   .rv-profs dd {
     margin-bottom: 0.4rem;
   }
+}
+
+/* Profile menu in the header */
+.cf-prof-drop {
+  display: inline-flex;
+  min-width: 0;
+}
+.cf-prof-btn {
+  font: inherit;
+  font-weight: 700;
+  background: transparent;
+  cursor: pointer;
+}
+.cf-prof-chev {
+  font-size: 0.75em;
+  opacity: 0.75;
+}
+.cf-prof-drop .cf-drop-menu {
+  width: min(20rem, calc(100vw - 16px));
+}
+.cf-pm-head {
+  display: block;
+  padding: 0.4rem 0.7rem 0.3rem;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+.cf-pm-note,
+.cf-pm-err {
+  display: block;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.cf-pm-err {
+  color: var(--blood, #9b2c2c);
+}
+.cf-pm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(50vh, 22rem);
+  overflow-y: auto;
+}
+.cf-drop-menu .cf-pm-item {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 42px;
+}
+.cf-drop-menu .cf-pm-item:hover,
+.cf-drop-menu .cf-pm-item:focus-visible {
+  background: var(--accent-soft);
+}
+.cf-drop-menu .cf-pm-item.on {
+  font-weight: 700;
+}
+.cf-drop-menu .cf-pm-item:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.cf-pm-tick {
+  color: var(--ok);
+  font-weight: 700;
+}
+.cf-pm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-pm-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cf-pm-sep {
+  display: block;
+  height: 1px;
+  background: var(--line);
+  margin: 0.25rem 0;
 }

@@ -13,6 +13,7 @@
 - One way forward: the last button is "Play! →". The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
 
 ### Online profiles
+- The ☁ header button opens a menu: every profile, the one in use ticked, each with its hero count. Pick one to switch this device to it, or "Manage profiles…" for the Profiles page. A browser with heroes but no profile asks before adding them to the profile you pick.
 - The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
 - Optional: once the site has a Supabase project set up (see the README), the ☁ Profiles button in the header lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
 - Anyone can see every profile and view or print its heroes, but heroes can only be edited or deleted from the profile they belong to.
