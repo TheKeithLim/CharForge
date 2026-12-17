@@ -7398,3 +7398,74 @@ html[data-theme="dark"] .card-grid .opt-card.selected .pageref {
 .char-card > .char-actions {
   border-radius: 0 0 13px 13px;
 }
+
+/* Online sync */
+.cf-syncbar {
+  margin: 0.6rem 0 0;
+}
+.cf-sync-err {
+  color: var(--danger, #9b2c2c);
+}
+.cf-sync .cf-sync-join {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  max-width: 34rem;
+}
+.cf-sync .cf-sync-join .field {
+  flex: 1 1 16rem;
+}
+.cf-sync-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0 1rem;
+}
+.cf-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  user-select: all;
+}
+.cf-sync-dead,
+.cf-hist-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.cf-sync-dead li,
+.cf-hist-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.char-list > .cf-owner-h {
+  grid-column: 1 / -1;
+  list-style: none;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin: 0.6rem 0 -0.2rem;
+}
+.cf-sync-notes {
+  position: fixed;
+  left: 50%;
+  bottom: 4.5rem;
+  transform: translateX(-50%);
+  z-index: 120;
+  width: min(36rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.cf-sync-notes .notice {
+  margin: 0;
+  box-shadow: 0 8px 24px rgba(20, 12, 4, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
