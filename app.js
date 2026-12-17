@@ -27622,12 +27622,13 @@ const sm = [
       return {
         tips: !0,
         spells: !0,
+        spellText: !0,
         inkSave: !1,
         paper: "letter",
         ...JSON.parse(localStorage.getItem(mv) ?? "{}"),
       };
     } catch {
-      return { tips: !0, spells: !0, inkSave: !1, paper: "letter" };
+      return { tips: !0, spells: !0, spellText: !0, inkSave: !1, paper: "letter" };
     }
   };
 function fj({ c: n, onBack: o, backLabel: bl }) {
@@ -27680,6 +27681,19 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
                 " Spell page",
               ],
             }),
+          b &&
+            u.spells &&
+            l.jsxs("label", {
+              className: "check-inline",
+              children: [
+                l.jsx("input", {
+                  type: "checkbox",
+                  checked: u.spellText,
+                  onChange: (p) => d("spellText", p.target.checked),
+                }),
+                " Full spell text",
+              ],
+            }),
           l.jsxs("label", {
             className: "check-inline",
             children: [
@@ -27721,6 +27735,7 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
       l.jsx(gj, { c: n, d: h, tips: u.tips }),
       l.jsx(yj, { c: n, d: h, tips: u.tips }),
       u.spells && b && l.jsx(vj, { d: h, casters: m, tips: u.tips }),
+      u.spells && b && u.spellText && l.jsx(PpSpellText, { d: h, casters: m }),
     ],
   });
 }
@@ -28556,6 +28571,93 @@ function yj({ c: n, d: o, tips: u }) {
         ],
       }),
       l.jsx(Em, {}),
+    ],
+  });
+}
+// Paper sheet: full SRD text of every spell on the spell page, in level order
+function ppSpellList(d, casters) {
+  const out = [],
+    seen = new Set(),
+    put = (x) => x && !seen.has(x.name) && (seen.add(x.name), out.push(x));
+  d.cantrips.forEach(put);
+  for (const c of casters) {
+    c.bonusCantrips.forEach((j) => put(j.spell));
+    c.cantrips.forEach(put);
+  }
+  for (const c of casters) {
+    const al = new Set(c.always.map((j) => j.spell.id));
+    (c.mode === "book"
+      ? [...c.always.map((j) => j.spell), ...c.known.filter((j) => !al.has(j.id))]
+      : c.mode === "prepared"
+        ? c.castable
+        : c.known
+    ).forEach(put);
+  }
+  const cant = out.filter((x) => !x.level),
+    lev = out.filter((x) => x.level).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  return [...cant.sort((a, b) => a.name.localeCompare(b.name)), ...lev];
+}
+function PpSpellText({ d, casters }) {
+  const srd = useSrd(),
+    list = ppSpellList(d, casters);
+  if (!list.length) return null;
+  return l.jsxs(Tm, {
+    n: 4,
+    children: [
+      l.jsx("div", {
+        className: "pp-head slim",
+        children: l.jsx("div", { className: "pp-name-text small", children: "Spell descriptions" }),
+      }),
+      srd === null && l.jsx("p", { className: "pp-small", children: "Loading spell text…" }),
+      srd === !1 &&
+        l.jsx("p", {
+          className: "pp-small",
+          children: "Full spell text hasn’t been downloaded yet: open it once while online. Summaries are shown instead.",
+        }),
+      l.jsx("div", {
+        className: "pp-spelltext",
+        children: list.map((s) => {
+          const x = srd && (srd.s[s.id] || srd.s[s.name.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")]);
+          return l.jsxs(
+            "article",
+            {
+              className: "pp-spell",
+              children: [
+                l.jsxs("h4", {
+                  children: [
+                    s.name,
+                    l.jsx("span", {
+                      children: x ? cfSrdCap(x.h) : s.level ? `${sm[s.level]} level` : "Cantrip",
+                    }),
+                  ],
+                }),
+                x
+                  ? l.jsxs(l.Fragment, {
+                      children: [
+                        l.jsxs("p", {
+                          className: "pp-spell-meta",
+                          children: [
+                            l.jsx("b", { children: "Time" }), " ", x.t, " · ",
+                            l.jsx("b", { children: "Range" }), " ", x.r, " · ",
+                            l.jsx("b", { children: "Comp." }), " ", x.c, " · ",
+                            l.jsx("b", { children: "Duration" }), " ", x.d,
+                          ],
+                        }),
+                        l.jsx(CfSrdParas, { p: x.p }),
+                      ],
+                    })
+                  : l.jsx("p", { children: s.summary }),
+              ],
+            },
+            s.id,
+          );
+        }),
+      }),
+      srd &&
+        l.jsx("p", {
+          className: "pp-small pp-srd-src",
+          children: "Spell text from the System Reference Document 5.1 by Wizards of the Coast, CC-BY-4.0.",
+        }),
     ],
   });
 }

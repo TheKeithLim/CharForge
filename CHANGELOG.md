@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-### Paper sheet: features and notes
+### Paper sheet: features, notes and spell text
+
+- **Full spell text on the paper sheet.** A new "Spell descriptions" page follows the spell page with the full SRD text of every spell on it (cantrips first, then by level), in two columns with casting time, range, components and duration. Homebrew spells show their summary. Turn it off with "Full spell text" in the print toolbar.
 - Page 2's "Features, traits & feats" is now "Features and traits", grouped under Class features, Racial traits, Background feature and Feats (only the groups a character has).
 - The features read in one column, with Notes right under them in the same column, filling the rest of the page with writing lines. Characters with more than 16 features and traits (high levels) switch to two columns so page 2 still fits on one sheet.
 - The right column keeps personality, appearance and backstory, so backstory has more room.

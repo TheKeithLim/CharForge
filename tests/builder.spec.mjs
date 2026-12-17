@@ -134,7 +134,33 @@ test("paper sheet page 2: features grouped in one column, Notes under them, and 
     expect(n.y).toBeGreaterThan(f.y + f.height - 1);
     expect(n.height).toBeGreaterThan(80);
     // Page 2 stays the height of the other pages.
-    const h = await page.locator("section.pp").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const h = await page.locator('section.pp:not([aria-label="Page 4"])').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(h).size, `${who} ${level}: ${h}`).toBe(1);
   }
+});
+
+test("paper sheet prints the full text of every spell on the spell page, and it can be turned off", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Wizard" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.goto(`./#/print/${id}`);
+  const p4 = page.locator('section.pp[aria-label="Page 4"]');
+  await expect(p4.locator(".pp-name-text")).toHaveText("Spell descriptions");
+  // Cantrips first (alphabetical), then by level; Fire Bolt comes from High Elf.
+  const names = await p4.locator(".pp-spell h4").evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+  expect(names.slice(0, 4)).toEqual(["Fire Bolt", "Light", "Mage Hand", "Minor Illusion"]);
+  expect(names).toContain("Find Familiar");
+  expect(new Set(names).size).toBe(names.length);
+  const mm = p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Magic Missile" }) });
+  await expect(mm).toContainText("1st-level evocation");
+  await expect(mm).toContainText("Range 120 feet");
+  await expect(mm).toContainText("You create three glowing darts of magical force");
+  await expect(p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Fire Bolt" }) })).toContainText("You hurl a mote of fire");
+  await expect(p4).toContainText("CC-BY-4.0");
+  await page.getByLabel("Full spell text").uncheck();
+  await expect(p4).toHaveCount(0);
+  await expect(page.locator('section.pp[aria-label="Page 3"]')).toBeVisible();
+  await page.getByLabel("Spell page").uncheck();
+  await expect(page.getByLabel("Full spell text")).toHaveCount(0);
 });
