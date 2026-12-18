@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### New look: Heraldry
+- One colour system across the app. Light mode: cool stone background, off-white panels, near-black ink, deep blue for actions and links. Dark mode: the same scheme at night, navy with brighter blue. The old cream-and-gold palette is gone from the screens. The paper sheet keeps its parchment look and prints exactly as before.
+- Each ability has its own heraldic colour (Strength red, Dexterity green, Constitution orange, Intelligence blue, Wisdom purple, Charisma gold). It's used on the ability shields, the sheet's ability boxes (a coloured left edge and modifier) and the review page's ability tiles. All of them pass 4.5:1 contrast in both themes.
+- Class, race and starter icons are heater shields. Portrait presets stay round.
+- New fonts: Barlow Semi Condensed for the interface and every number (lined, equal-width digits), and Spectral for headings, names and prose. Both are bundled for offline use. Small labels are no longer in capitals.
+- Selectable cards keep their lift and get a blue ring and tint when picked.
+- Fixed: in dark mode, picked skill and option chips and the Ritual / Concentration spell tags had dark text on a dark background. The paper sheet's headings no longer turn light in the on-screen preview in dark mode.
+
 ### Paper sheet: features, notes and spell text
 
 - **Portrait on page 1.** The character portrait now sits in page 1's header, next to the name, instead of on page 2.

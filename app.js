@@ -33541,6 +33541,7 @@ function CfReviewCard({ c: o, d: u, bg: x, go }) {
                     "div",
                     {
                       className: "rv-ab" + (sv.proficient ? " save" : ""),
+                      "data-ab": D,
                       title: aw(u, D),
                       children: [
                         l.jsxs("span", {
@@ -39049,10 +39050,17 @@ const cfAvList = [
     ["🔥", "#9B3D1C", "sorcerer"],
     ["👁️", "#3A2F55", "warlock"],
   ],
+  // Class and starter icons: a heater shield in the class colour, with an inner line
   cfAvUrl = (e, bg) =>
     "data:image/svg+xml," +
     encodeURIComponent(
-      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='50' fill='${bg}'/><circle cx='50' cy='50' r='44' fill='none' stroke='#EBDDBB' stroke-opacity='.45' stroke-width='3'/><text x='50' y='67' font-size='50' text-anchor='middle'>${e}</text></svg>`,
+      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112'><path d='M6 6h88v46c0 30-22 48-44 56C28 100 6 82 6 52z' fill='${bg}'/><path d='M14 14h72v38c0 24-17 39-36 46C31 91 14 76 14 52z' fill='none' stroke='#fff' stroke-opacity='.35' stroke-width='3'/><text x='50' y='68' font-size='44' text-anchor='middle'>${e}</text></svg>`,
+    ),
+  // Portrait presets stay round: portraits are shown in round frames
+  cfAvRound = (e, bg) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='50' fill='${bg}'/><circle cx='50' cy='50' r='44' fill='none' stroke='#fff' stroke-opacity='.35' stroke-width='3'/><text x='50' y='67' font-size='50' text-anchor='middle'>${e}</text></svg>`,
     );
 function CfAvatars({ cls, set }) {
   const L = [...cfAvList].sort((a, b) => (b[2] === cls) - (a[2] === cls));
@@ -39073,8 +39081,8 @@ function CfAvatars({ cls, set }) {
               className: `cf-av ${k === cls ? "cf-av-match" : ""}`,
               "aria-label": `Use the ${k} preset portrait`,
               title: k[0].toUpperCase() + k.slice(1),
-              onClick: () => set(cfAvUrl(e, bg)),
-              children: l.jsx("img", { src: cfAvUrl(e, bg), alt: "" }),
+              onClick: () => set(cfAvRound(e, bg)),
+              children: l.jsx("img", { src: cfAvRound(e, bg), alt: "" }),
             },
             k,
           ),
@@ -39403,13 +39411,14 @@ const cfStarters = {
     "Powerful spells, fragile body.",
   ],
 };
+// Each ability has a heraldic tincture (see the Heraldry theme in app.css: --t-str … --t-cha)
 const cfAbIcons = {
-    str: ["💪", "#7A2E22"],
-    dex: ["🪶", "#2F5A3A"],
-    con: ["⛰️", "#8A5A2A"],
-    int: ["📖", "#33506E"],
-    wis: ["🦉", "#4B3486"],
-    cha: ["🎭", "#7A3B62"],
+    str: ["", "#A8261F"],
+    dex: ["", "#2D6E47"],
+    con: ["", "#9A4E12"],
+    int: ["", "#24479E"],
+    wis: ["", "#6B3D8C"],
+    cha: ["", "#86650F"],
   },
   cfAbSrc = {},
   cfAbUrl = (k) =>
@@ -39417,7 +39426,7 @@ const cfAbIcons = {
     (cfAbSrc[k] =
       "data:image/svg+xml," +
       encodeURIComponent(
-        `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='${cfAbIcons[k][1]}'/><text x='50' y='71' font-size='60' text-anchor='middle'>${cfAbIcons[k][0]}</text></svg>`,
+        `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112'><path d='M8 8h84v44c0 28-20 46-42 54C28 98 8 80 8 52z' fill='${cfAbIcons[k][1]}'/></svg>`,
       ));
 function CfAbIc({ ab, cls }) {
   return cfAbIcons[ab]
@@ -41320,6 +41329,7 @@ function Ow({
                     "div",
                     {
                       className: "ability",
+                      "data-ab": g,
                       children: [
                         l.jsx("span", {
                           className: "ab-name",
