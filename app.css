@@ -8592,3 +8592,11 @@ html:root .print-view .pp h3 {
   html:root:not([data-theme]) .tag.other { color: var(--warn); }
   html:root:not([data-theme]) .tag.conc { color: #a9c8f0; }
 }
+/* Key abilities and key review tiles: azure, the colour for "this matters" */
+html:root .ability-table tr.primary {
+  border-color: var(--azure);
+  box-shadow: inset 0 0 0 1px var(--azure);
+}
+html:root .rv-tile.key {
+  border-top-color: var(--azure);
+}
