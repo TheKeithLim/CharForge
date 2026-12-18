@@ -28583,10 +28583,10 @@ function yj({ c: n, d: o, tips: u }) {
 function ppSpellList(d, casters) {
   const out = [],
     seen = new Set(),
-    put = (x, box = null) => x && !seen.has(x.name) && (seen.add(x.name), out.push({ ...x, box }));
-  d.cantrips.forEach((x) => put(x));
+    put = (x, box = null, tag = null) => x && !seen.has(x.name) && (seen.add(x.name), out.push({ ...x, box, tag }));
+  d.cantrips.forEach((x) => put(x, null, x.source));
   for (const c of casters) {
-    c.bonusCantrips.forEach((j) => put(j.spell));
+    c.bonusCantrips.forEach((j) => put(j.spell, null, j.source));
     c.cantrips.forEach((x) => put(x));
   }
   for (const c of casters) {
@@ -28597,7 +28597,10 @@ function ppSpellList(d, casters) {
       : c.mode === "prepared"
         ? c.castable
         : c.known
-    ).forEach((j) => put(j, c.mode === "known" ? null : on(j)));
+    ).forEach((j) => {
+      const a = c.always.find((k) => k.spell.id === j.id);
+      put(j, c.mode === "book" ? on(j) : null, a ? `${a.source}, always prepared` : null);
+    });
   }
   const cant = out.filter((x) => !x.level),
     lev = out.filter((x) => x.level).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -28641,7 +28644,7 @@ function PpSpellBody({ d, casters }) {
                 l.jsxs("h4", {
                   children: [
                     s.box && l.jsx("span", { className: `pp-box ${s.box === "on" ? "on" : ""}`, "aria-label": s.box === "on" ? "Prepared" : "Not prepared" }),
-                    l.jsx("em", { children: s.name }),
+                    l.jsxs("em", { children: [s.name, s.tag && l.jsx("small", { className: "pp-spell-src", children: s.tag })] }),
                     l.jsx("span", {
                       className: "pp-spell-kind",
                       children: x ? cfSrdCap(x.h) : s.level ? `${sm[s.level]} level` : "Cantrip",
@@ -28676,6 +28679,36 @@ function PpSpellBody({ d, casters }) {
           className: "pp-small pp-srd-src",
           children: "Spell text from the System Reference Document 5.1 by Wizards of the Coast, CC-BY-4.0.",
         }),
+    ],
+  });
+}
+// How many spells this class knows or has prepared, against its limit
+function PpSpellCounts({ c, multi }) {
+  const al = new Set(c.always.map((j) => j.spell.id)),
+    chosen = c.prepared.filter((j) => !al.has(j.id)).length,
+    srcs = [...new Set(c.always.map((j) => j.source))].join(", "),
+    of = (n, lim) => (lim != null ? `${n} of ${lim}` : `${n}`),
+    plus = c.bonusCantrips.length ? ` (+${c.bonusCantrips.length} from ${[...new Set(c.bonusCantrips.map((j) => j.source))].join(", ")})` : "",
+    parts = [
+      (c.cantripLimit > 0 || c.cantrips.length > 0) && [`Cantrips known: `, of(c.cantrips.length, c.cantripLimit), plus],
+      c.mode === "known" && [`Spells known: `, of(c.known.length, c.knownLimit)],
+      c.mode === "book" && [`Spells in spellbook: `, `${c.known.length}`, c.bookMinimum > c.known.length ? ` (${c.bookMinimum - c.known.length} more to add from levelling up)` : ""],
+      c.mode !== "known" && [`Prepared: `, of(chosen, c.preparedLimit), c.always.length ? ` (+${c.always.length} always prepared from ${srcs})` : ""],
+    ].filter(Boolean),
+    note =
+      c.mode === "book"
+        ? "Filled boxes are prepared today; change them in pencil after a long rest."
+        : c.mode === "prepared"
+          ? `After a long rest you can prepare any ${c.className} spell of a level you have slots for.`
+          : "You can cast any spell you know; swap one when you gain a level.";
+  return l.jsxs("p", {
+    className: "pp-counts",
+    children: [
+      multi && l.jsx("b", { className: "pp-counts-cls", children: c.className }),
+      parts.map(([k, v, x], i) =>
+        l.jsxs("span", { className: "pp-count", children: [k, l.jsx("b", { children: v }), x] }, i),
+      ),
+      l.jsx("span", { className: "pp-counts-note", children: note }),
     ],
   });
 }
@@ -28777,24 +28810,7 @@ function vj({ d: n, casters: o, tips: u, full: F }) {
               }),
           ],
         }),
-      F &&
-        o
-          .filter((d) => d.mode !== "known")
-          .map((d) =>
-            l.jsxs(
-              "p",
-              {
-                className: "pp-small",
-                children: [
-                  o.length > 1 && l.jsxs("b", { children: [d.className, ": "] }),
-                  d.mode === "book"
-                    ? `Filled boxes are prepared today from your spellbook (${d.preparedLimit} allowed); change them in pencil after a long rest.`
-                    : `Filled boxes are your prepared spells (${d.preparedLimit} allowed, plus any always-prepared ones). You can change them after a long rest.`,
-                ],
-              },
-              d.classId,
-            ),
-          ),
+      o.map((d) => l.jsx(PpSpellCounts, { c: d, multi: o.length > 1 }, "n" + d.classId)),
       F && l.jsx(PpSpellBody, { d: n, casters: o }),
       !F &&
       o.map((d) => {
@@ -28802,7 +28818,7 @@ function vj({ d: n, casters: o, tips: u, full: F }) {
           m = [...d.bonusCantrips.map((j) => j.spell), ...d.cantrips].filter(
             (j, C, A) => A.findIndex((B) => B.id === j.id) === C,
           ),
-          b = d.mode !== "known",
+          b = d.mode === "book",
           p =
             d.mode === "book"
               ? [
@@ -28821,16 +28837,8 @@ function vj({ d: n, casters: o, tips: u, full: F }) {
             className: "pp-panel",
             children: [
               o.length > 1 && l.jsx("h3", { children: d.className }),
-              b &&
-                l.jsx("p", {
-                  className: "pp-small",
-                  children:
-                    d.mode === "book"
-                      ? `Your spellbook. Filled boxes are prepared today (${d.preparedLimit} allowed); change them in pencil after a long rest.`
-                      : `Your prepared spells (${d.preparedLimit} allowed, plus any always-prepared ones). You can change them after a long rest.`,
-                }),
               l.jsxs("table", {
-                className: "pp-table pp-spells",
+                className: b ? "pp-table pp-spells has-prep" : "pp-table pp-spells",
                 children: [
                   l.jsx("thead", {
                     children: l.jsxs("tr", {

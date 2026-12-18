@@ -3357,7 +3357,7 @@ textarea {
   align-items: center;
   gap: 4px;
 }
-.pp-spells td:first-child {
+.pp-spells.has-prep td:first-child {
   width: 22px;
 }
 .pp-spells .pp-sub td {
@@ -8202,4 +8202,34 @@ a.btn {
   min-height: 100%;
   aspect-ratio: 1;
   align-self: stretch;
+}
+/* Spell page: how many spells are known / prepared */
+.pp-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--pp-line);
+  border-radius: 6px;
+  font-size: 8pt;
+}
+.pp-counts b {
+  font-size: 9pt;
+}
+.pp-counts .pp-counts-cls {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 7.5pt;
+}
+.pp-counts-note {
+  flex-basis: 100%;
+  font-style: italic;
+  color: #5a4d40;
+  font-size: 7.5pt;
+}
+.pp-spell .pp-spell-src {
+  margin-left: 5px;
+  font: italic 400 7pt/1 var(--sans);
 }
