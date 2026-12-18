@@ -134,46 +134,57 @@ test("paper sheet page 2: features grouped in one column, Notes under them, and 
     expect(n.y).toBeGreaterThan(f.y + f.height - 1);
     expect(n.height).toBeGreaterThan(80);
     // Page 2 stays the height of the other pages.
-    const h = await page.locator('section.pp:not([aria-label="Page 4"])').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const h = await page.locator('section.pp:not(.pp-st)').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(h).size, `${who} ${level}: ${h}`).toBe(1);
   }
 });
 
-test("paper sheet prints the full text of every spell on the spell page, and it can be turned off", async ({ page }) => {
+test("paper sheet: Full text replaces the spell summaries on the spell page; Short keeps the one-line list", async ({ page }) => {
   await page.goto("./");
   await page.locator(".cf-starter", { hasText: "Wizard" }).first().click();
   await page.waitForURL(/#\/build\//);
   const id = (await storage(page, CHARS))[0].id;
+  // An old saved choice of "no spell page" no longer hides it.
+  await page.evaluate(() => localStorage.setItem("character-forge.print.v1", JSON.stringify({ spells: false, spellText: true })));
   await page.goto(`./#/print/${id}`);
-  const p4 = page.locator('section.pp[aria-label="Page 4"]');
-  await expect(p4.locator(".pp-name-text")).toHaveText("Spell descriptions");
+  await page.reload();
+  await expect(page.locator("section.pp")).toHaveCount(3);
+  const p3 = page.locator('section.pp[aria-label="Page 3"]');
+  await expect(p3.locator(".pp-name-text")).toHaveText("Spells");
+  await expect(p3.locator(".pp-slots")).toBeVisible();
+  // Full text in place of the summary table.
+  await expect(p3.locator("table.pp-spells")).toHaveCount(0);
   // Cantrips first (alphabetical), then by level; Fire Bolt comes from High Elf.
-  const names = await p4.locator(".pp-spell h4").evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+  const names = await p3.locator(".pp-spell h4 em").evaluateAll((els) => els.map((e) => e.firstChild.textContent));
   expect(names.slice(0, 4)).toEqual(["Fire Bolt", "Light", "Mage Hand", "Minor Illusion"]);
   expect(names).toContain("Find Familiar");
   expect(new Set(names).size).toBe(names.length);
-  const mm = p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Magic Missile" }) });
-  await expect(mm).toContainText("1st-level evocation");
-  await expect(mm).toContainText("Range 120 feet");
-  await expect(mm).toContainText("You create three glowing darts of magical force");
-  await expect(p4.locator(".pp-spell").filter({ has: page.locator("h4", { hasText: "Fire Bolt" }) })).toContainText("You hurl a mote of fire");
-  await expect(p4).toContainText("CC-BY-4.0");
-  // Each level starts with a heading bar that shows its slots; the page is plain paper.
-  await expect(p4.locator(".pp-st-level")).toHaveText([/Cantrips\s*at will/, /1st level\s*2 slots/]);
-  expect(await p4.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
-  // Before printing, choose None / Short / Full text; the choice is remembered.
+  const card = (n) => p3.locator(".pp-spell").filter({ has: page.locator("h4 em", { hasText: n }) });
+  await expect(card("Magic Missile")).toContainText("1st-level evocation");
+  await expect(card("Magic Missile")).toContainText("Range 120 feet");
+  await expect(card("Magic Missile")).toContainText("You create three glowing darts of magical force");
+  await expect(card("Fire Bolt")).toContainText("You hurl a mote of fire");
+  // Spellbook: prepared spells have a filled box, the rest an empty one; cantrips none.
+  await expect(card("Magic Missile").locator(".pp-box.on")).toHaveCount(1);
+  await expect(card("Find Familiar").locator(".pp-box")).toHaveCount(1);
+  await expect(card("Find Familiar").locator(".pp-box.on")).toHaveCount(0);
+  await expect(card("Light").locator(".pp-box")).toHaveCount(0);
+  await expect(p3.locator(".pp-counts")).toHaveText(/Cantrips known: 3 of 3 \(\+1 from High Elf\)\s*Spells in spellbook: 6\s*Prepared: 4 of 4/);
+  await expect(card("Fire Bolt").locator(".pp-spell-src")).toHaveText("High Elf");
+  await expect(p3).toContainText("Filled boxes are prepared today");
+  await expect(p3).toContainText("CC-BY-4.0");
+  await expect(p3.locator(".pp-st-level")).toHaveText(["Cantrips", "1st level"]);
+  expect(await p3.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
+  // Only Short and Full text; the choice is remembered.
   const mode = page.getByRole("group", { name: "Spells" });
+  await expect(mode.getByRole("radio")).toHaveCount(2);
   await expect(mode.getByRole("radio", { name: "Full text" })).toBeChecked();
   await mode.getByRole("radio", { name: "Short" }).check();
-  await expect(p4).toHaveCount(0);
-  await expect(page.locator('section.pp[aria-label="Page 3"]')).toBeVisible();
+  await expect(p3.locator("table.pp-spells")).toBeVisible();
+  await expect(p3.locator(".pp-spell")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Short" })).toBeChecked();
-  await expect(p4).toHaveCount(0);
-  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "None" }).check();
-  await expect(page.locator('section.pp[aria-label="Page 3"]')).toHaveCount(0);
-  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Full text" }).check();
-  await expect(p4).toBeVisible();
+  await expect(page.locator("section.pp")).toHaveCount(3);
 });
 
 test("review: Your choices lists spells by level, picks with their source, and Change jumps to the step", async ({ page }) => {
@@ -212,4 +223,28 @@ test("paper sheet: the portrait is on page 1, in the header, and page 1 still fi
   await expect(page.locator('section.pp[aria-label="Page 2"] .pp-portrait')).toHaveCount(0);
   const h = await page.locator('section.pp[aria-label="Page 1"], section.pp[aria-label="Page 2"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(h[0]).toBe(h[1]);
+});
+
+test("paper sheet: a Cleric's spell page counts prepared spells, has no prep boxes, and marks always-prepared domain spells", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Life Cleric" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.evaluate(() => localStorage.setItem("character-forge.print.v1", JSON.stringify({ spellText: false })));
+  await page.goto(`./#/print/${id}`);
+  await page.reload();
+  const p3 = page.locator('section.pp[aria-label="Page 3"]');
+  const counts = p3.locator(".pp-counts");
+  await expect(counts).toContainText("Cantrips known: 3 of 3");
+  await expect(counts).toContainText("Prepared: 4 of 4 (+2 always prepared from Life Domain)");
+  await expect(counts).toContainText("prepare any Cleric spell");
+  // Short: no Prep column, and the spell names get the room (the old 22px column rule no longer hits them).
+  await expect(p3.locator("table.pp-spells .pp-box")).toHaveCount(0);
+  const w = await p3.locator("table.pp-spells tbody tr:not(.pp-sub) td").first().evaluate((e) => e.getBoundingClientRect().width);
+  expect(w).toBeGreaterThan(300);
+  await expect(p3.locator("table.pp-spells")).toContainText("Bless · Life Domain");
+  // Full text: still no boxes, and the domain spells say so.
+  await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Full text" }).check();
+  await expect(p3.locator(".pp-spell .pp-box")).toHaveCount(0);
+  await expect(p3.locator(".pp-spell").filter({ has: page.locator("h4 em", { hasText: "Bless" }) }).locator(".pp-spell-src")).toHaveText("Life Domain, always prepared");
 });
