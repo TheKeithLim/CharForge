@@ -175,3 +175,41 @@ test("paper sheet prints the full text of every spell on the spell page, and it 
   await page.getByRole("group", { name: "Spells" }).getByRole("radio", { name: "Full text" }).check();
   await expect(p4).toBeVisible();
 });
+
+test("review: Your choices lists spells by level, picks with their source, and Change jumps to the step", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Wizard" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.goto(`./#/build/${id}/review`);
+  const ch = page.getByRole("region", { name: "Your choices" });
+  await expect(ch.getByRole("list", { name: "Cantrips" }).getByRole("listitem")).toHaveText([/Fire Bolt\s*High Elf/, "Mage Hand", "Minor Illusion", "Light"]);
+  await expect(ch.getByRole("list", { name: "1st level" }).getByRole("listitem")).toHaveCount(4);
+  await expect(ch).toContainText("Also in your spellbook: Detect Magic, Find Familiar");
+  await expect(ch).toContainText("Languages: Celestial, Dwarvish (Sage)");
+  // Skills and expertise stay in Trained skills only.
+  await expect(ch).not.toContainText("Wizard skills");
+  await expect(ch.locator(".rv-also")).toContainText("background feature");
+  await ch.getByRole("button", { name: "Change cantrips" }).click();
+  await expect(page).toHaveURL(/\/spells$/);
+});
+
+test("paper sheet: the portrait is on page 1, in the header, and page 1 still fits one sheet", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Wizard" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.evaluate((k) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 50;
+    const cs = JSON.parse(localStorage.getItem(k));
+    cs[0].details.portrait = c.toDataURL("image/png");
+    localStorage.setItem(k, JSON.stringify(cs));
+  }, CHARS);
+  await page.goto(`./#/print/${id}`);
+  await page.reload();
+  await expect(page.locator('section.pp[aria-label="Page 1"] .pp-head .pp-portrait')).toHaveCount(1);
+  await expect(page.locator('section.pp[aria-label="Page 2"] .pp-portrait')).toHaveCount(0);
+  const h = await page.locator('section.pp[aria-label="Page 1"], section.pp[aria-label="Page 2"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(h[0]).toBe(h[1]);
+});

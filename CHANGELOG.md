@@ -4,6 +4,8 @@
 
 ### Paper sheet: features, notes and spell text
 
+- **Portrait on page 1.** The character portrait now sits in page 1's header, next to the name, instead of on page 2.
+
 - **Full spell text on the paper sheet.** A new "Spell descriptions" page follows the spell page with the full SRD text of every spell on it (cantrips first, then by level), in two columns on plain paper, grouped under a heading bar per level that shows your slots ("1st level · 4 slots"), with casting time, range, components and duration. Homebrew spells show their summary. Before printing, pick **Spells: None / Short / Full text** in the print toolbar: Short is the one-page spell list with one-line summaries, Full text adds the descriptions. Your choice is remembered.
 - Page 2's "Features, traits & feats" is now "Features and traits", grouped under Class features, Racial traits, Background feature and Feats (only the groups a character has).
 - The features read in one column, with Notes right under them in the same column, filling the rest of the page with writing lines. Characters with more than 16 features and traits (high levels) switch to two columns so page 2 still fits on one sheet.
@@ -12,6 +14,7 @@
 ### Review page redesigned
 - The review step shows the character once, in one card: portrait, name, and class · race · background · alignment; then Combat (Armor Class, Hit Points, Speed, Initiative, Proficiency, Passive Perception) and Abilities side by side on wide screens, stacked on narrow ones.
 - Each ability shows its modifier large, its score in a pill, and its saving throw; a gold dot marks saving-throw proficiency. Trained skills are chips, with expertise marked ★.
+- **Your choices:** below the skills, everything the player picked: spells by level (cantrips, then each level with its slots; extra spellbook spells on one line; spells from race or subclass tagged with where they came from; at most 8 per level, then "+N more"), feats with what was picked inside them, class options such as Fighting Style, and languages and tools with their source. Each row has a Change link to its builder step. Automatic racial traits and class features are only counted, since the sheet lists them.
 - The summary panel on the right is hidden on this step, since the card replaces it.
 - One way forward: the last button is "▶ Play", shaped like the header's Play (dark in light mode, gold in dark mode). The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
 
