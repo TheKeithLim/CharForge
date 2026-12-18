@@ -7991,7 +7991,15 @@ a.btn {
   font: 700 9.5pt/1.2 var(--serif, serif);
   break-after: avoid;
 }
-.pp-spell h4 span {
+.pp-spell h4 em {
+  flex: 1;
+  font-style: normal;
+}
+.pp-spell h4 .pp-box {
+  align-self: center;
+  flex: none;
+}
+.pp-spell h4 .pp-spell-kind {
   font: italic 400 7.5pt/1.2 var(--sans);
   white-space: nowrap;
 }
