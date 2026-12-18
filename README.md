@@ -25,7 +25,7 @@ Character Forge is ready" with a Reload button.
 | `cloud-config.js` | Online profile settings: the Supabase project URL and public key. Empty means sync is off. |
 | `supabase/schema.sql` | The online profiles database: run it in the Supabase SQL editor. |
 | `sw.js` | Offline cache. Its `FILES` list must name every file the app needs. |
-| `fonts/` | Alegreya (headings) and Source Sans 3 (body text). |
+| `fonts/` | Barlow Semi Condensed (interface and numbers) and Spectral (headings and prose) for the app; Alegreya and Source Sans 3 for the paper sheet. All under the SIL Open Font License 1.1; each family's licence and copyright notice is in `fonts/OFL-*.txt`. |
 | `manifest.webmanifest`, `icon-*.png` | Home-screen install. |
 
 `app.js` and `app.css` were split out of a single minified `index.html` and

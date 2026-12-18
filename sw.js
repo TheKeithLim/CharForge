@@ -24,6 +24,13 @@ const FILES = [
   "./fonts/source-sans-3-500.woff2",
   "./fonts/source-sans-3-600.woff2",
   "./fonts/source-sans-3-700.woff2",
+  "./fonts/barlow-semi-condensed-500.woff2",
+  "./fonts/barlow-semi-condensed-600.woff2",
+  "./fonts/barlow-semi-condensed-700.woff2",
+  "./fonts/spectral-400.woff2",
+  "./fonts/spectral-400-italic.woff2",
+  "./fonts/spectral-600.woff2",
+  "./fonts/spectral-700.woff2",
 ];
 
 self.addEventListener("install", (e) => {
