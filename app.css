@@ -10148,3 +10148,64 @@ html:root .cf-play .cf-head .cf-plate .sc em {
     opacity: 0.85;
   }
 }
+/* Slot tiles look pressable: each lozenge sits on a small raised key */
+html:root .slot-tiles {
+  gap: 6px;
+}
+html:root .slot-tile,
+html:root .slot-tile.open,
+html:root .slot-tile.used,
+html:root body:has(.sheet) .slot-tile.open,
+html:root[data-theme="dark"] .slot-tile.open {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2.5px;
+  border-radius: 5px;
+  background: var(--paper);
+  cursor: pointer;
+}
+html:root .slot-tile.used,
+html:root body:has(.sheet) .slot-tile.used {
+  background: transparent;
+  border-style: dashed;
+  border-bottom-width: 1px;
+}
+html:root .slot-tile:hover {
+  border-color: var(--azure);
+  transform: translateY(-1px);
+}
+html:root .slot-tile:active {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+html:root .slot-tile:hover::before {
+  box-shadow: none;
+}
+html:root .slot-tiles.small .slot-tile {
+  width: 26px;
+  height: 26px;
+}
+html:root .slot-tile.mini {
+  width: 18px;
+  height: 18px;
+  border-bottom-width: 1px;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root .slot-tile:hover,
+  html:root .slot-tile:active {
+    transform: none;
+  }
+}
+html:root .slot-status {
+  white-space: nowrap;
+}
+/* Resources column is narrow: tiles beside the level, the count under the tiles */
+html:root .cf-play .cf-colres .slot-level {
+  grid-template-columns: 5em 1fr;
+  row-gap: 2px;
+}
+html:root .cf-play .cf-colres .slot-level .slot-status {
+  grid-column: 2;
+}
