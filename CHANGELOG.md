@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Play sheet, wide screens
+- Passive Perception, Investigation and Insight moved from the top of the checks column to between the saving throws and the skills they come from. On phones they stay under the ability plates.
+
 ### Play sheet
 - The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
 - Open/close arrows (Cast a Spell, its groups, the help links) sit after the text instead of before it.

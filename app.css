@@ -10237,3 +10237,18 @@ html:root .cf-play .spell-name .term-btn {
 html:root .cf-play summary:has(.cf-all-acts-tog)::after {
   content: none;
 }
+/* Passive scores sit between the saving throws and the skills (they come from skills) */
+html:root .cf-play .cf-checks > .cf-pas {
+  margin-top: 12px;
+}
+/* Phone: keep them first, right under the ability plates */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-checks {
+    display: flex;
+    flex-direction: column;
+  }
+  html:root .cf-play .cf-checks > .cf-pas {
+    order: -1;
+    margin-top: 0;
+  }
+}

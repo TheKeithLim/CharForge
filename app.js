@@ -41391,27 +41391,6 @@ function CfChecks({ m, c, heads }) {
   return cfH(
     "div",
     { className: "cf-checks" },
-    cfH(
-      "div",
-      { className: "cf-pas", "aria-label": "Passive scores" },
-      l.jsx("span", {
-        className: "pl2",
-        children: l.jsx($, { id: "passive", mark: !1, children: "Passive" }),
-      }),
-      ...[
-        ["perception", "Perception"],
-        ["investigation", "Investigation"],
-        ["insight", "Insight"],
-      ].map(([k, t]) =>
-        cfH(
-          "span",
-          { key: k, title: cfTitleOf(`Passive ${t}`, m.passives[k]).replace(" Tap to roll.", "") },
-          l.jsx("b", { children: m.passives[k].value }),
-          " ",
-          t,
-        ),
-      ),
-    ),
     l.jsx("h3", {
       className: "cf-sec",
       children: l.jsx($, { id: "savingThrow", children: "Saving throws" }),
@@ -41438,6 +41417,27 @@ function CfChecks({ m, c, heads }) {
     }),
     saveNotes.length > 0 &&
       l.jsx("p", { className: "cf-note2", children: saveNotes.join(" ") }),
+    cfH(
+      "div",
+      { className: "cf-pas", "aria-label": "Passive scores" },
+      l.jsx("span", {
+        className: "pl2",
+        children: l.jsx($, { id: "passive", mark: !1, children: "Passive" }),
+      }),
+      ...[
+        ["perception", "Perception"],
+        ["investigation", "Investigation"],
+        ["insight", "Insight"],
+      ].map(([k, t]) =>
+        cfH(
+          "span",
+          { key: k, title: cfTitleOf(`Passive ${t}`, m.passives[k]).replace(" Tap to roll.", "") },
+          l.jsx("b", { children: m.passives[k].value }),
+          " ",
+          t,
+        ),
+      ),
+    ),
     l.jsx("h3", {
       id: "sec-skills",
       className: "cf-sec",
