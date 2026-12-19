@@ -1,6 +1,6 @@
 // Every main screen opens without errors and fits its width.
 import { test, expect } from "@playwright/test";
-import { PHONE, trackErrors, startHero, go } from "./helpers.mjs";
+import { PHONE, trackErrors, startHero, go, view } from "./helpers.mjs";
 
 const screens = (id) => [
   ["Home", "#/"],
@@ -50,7 +50,7 @@ test("phone: pinned sheet controls leave most of the screen for content", async 
   await page.waitForTimeout(300);
   const share = await page.evaluate(
     () =>
-      [".cf-vitals", ".roll-tray", ".cf-qnav"]
+      [".cf-vitals", ".roll-tray", ".cf-dock"]
         .map((s) => document.querySelector(s).getBoundingClientRect().height)
         .reduce((a, b) => a + b, 0) / innerHeight,
   );
@@ -96,8 +96,9 @@ test("phone: tapping a term keeps its tooltip on screen", async ({ browser }) =>
   const page = await (await browser.newContext(PHONE)).newPage();
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
-  for (const name of ["Strength", "Constitution", "Charisma"]) {
-    await page.locator(".abilities").getByText(name, { exact: true }).first().tap();
+  await view(page, "Checks");
+  for (const name of ["Strength", "Wisdom", "Charisma"]) {
+    await page.locator(".cf-grp .nm2").getByText(name, { exact: true }).first().tap();
     // The open tooltip's left and right edges, once one is showing.
     const edges = () =>
       page.evaluate(() => {
@@ -148,12 +149,15 @@ test("conditions list opens and closes with a clearly named toggle", async ({ pa
   await expect(more).toBeVisible();
 });
 
-test("Actions heading lists the options, and All actions expands the full list", async ({ page }) => {
+test("Actions are split into Attack, Bonus Action and Reaction, and All actions expands the full list", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  expect(await page.locator(".act-action h4").innerText()).toBe("Actions – Attack, Cast a Spell, Dash, Dodge, Help, Hide…");
-  const all = page.locator(".cf-all-acts");
+  expect(await page.locator(".cf-colact .cf-sechd h3").allInnerTexts()).toEqual(["Attack", "Bonus Action", "Reaction"]);
+  await expect(page.locator(".act-bonus")).toContainText("Second Wind");
+  await expect(page.locator(".act-reaction")).toContainText("Opportunity attack");
+  const all = page.locator(".cf-other");
+  await expect(all.locator("summary")).toContainText("Other actions: Dash, Dodge, Disengage, Help, Hide");
   await expect(all.getByText("Grapple", { exact: true })).toBeHidden();
   await all.getByText("All actions").click();
   for (const a of ["Attack", "Grapple", "Shove", "Dash", "Disengage", "Dodge", "Help", "Hide", "Ready", "Search", "Use an Object"])
@@ -164,8 +168,8 @@ test("tooltips are readable in dark mode", async ({ browser }) => {
   const page = await (await browser.newContext({ colorScheme: "dark", viewport: { width: 1280, height: 800 } })).newPage();
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  await page.locator(".act-action h4 .term-btn").hover();
-  const [bg, fg] = await page.locator(".act-action h4 .tip").evaluate((t) => {
+  await page.locator(".act-action .cf-sechd .term-btn").hover();
+  const [bg, fg] = await page.locator(".act-action .cf-sechd .tip").evaluate((t) => {
     const cs = getComputedStyle(t);
     return [cs.backgroundColor, getComputedStyle(t.querySelector(".tip-what")).color];
   });
@@ -181,15 +185,17 @@ test("tooltips are readable in dark mode", async ({ browser }) => {
   expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
 });
 
-test("the sheet lists all 18 skills with no filter, and the legend shows only expertise", async ({ page }) => {
+test("the sheet lists all 18 skills grouped by ability, with a legend", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await page.evaluate(() => localStorage.setItem("cf.skillFilter", "trained"));
   await go(page, `#/sheet/${id}`);
   await expect(page.getByRole("radiogroup", { name: "Which skills to show" })).toHaveCount(0);
-  const visible = await page.locator("#sec-skills .checklist li").evaluateAll((els) => els.filter((e) => e.offsetParent).length);
+  const visible = await page.locator(".cf-colchecks .cf-sk").evaluateAll((els) => els.filter((e) => e.offsetParent).length);
   expect(visible).toBe(18);
-  expect((await page.locator("#sec-skills p.legend").innerText()).trim()).toBe("expertise");
+  expect(await page.locator(".cf-colchecks .cf-grp .nm2").allInnerTexts()).toEqual(["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]);
+  await expect(page.locator(".cf-legend3")).toContainText("proficient");
+  await expect(page.locator(".cf-legend3")).toContainText("expertise");
 });
 
 test("spell slots toggle by tapping, with no Use 1 / Undo buttons", async ({ page }) => {
@@ -210,6 +216,7 @@ test("every spell has the same Cast button, on the spell's own line", async ({ p
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
+  await view(page, "Spells");
   const rows = page.locator("#sec-spells .spell-row");
   const n = await rows.count();
   expect(n).toBeGreaterThan(5);
@@ -232,20 +239,48 @@ test("Notes comes before Personality traits", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
+  await view(page, "Traits & story");
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
   expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
 });
 
-test("phone: each section tab highlights its own section", async ({ browser }) => {
+test("phone: the dock switches between the sheet's views", async ({ browser }) => {
   const page = await (await browser.newContext({ ...PHONE, viewport: { width: 390, height: 900 } })).newPage();
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
-  const nav = page.locator(".cf-qnav");
-  for (const name of ["Skills", "Combat", "Spells", "Features", "Gear", "Notes", "Story", "Stats"]) {
-    await nav.getByRole("button", { name, exact: true }).click();
-    await expect(nav.locator("button.on"), `after tapping ${name}`).toHaveText(name);
+  const dock = page.locator(".cf-dock");
+  for (const [name, sel] of [
+    ["Checks", ".cf-colchecks .cf-plates"],
+    ["Spells", "#sec-spells"],
+    ["Gear", "#sec-gear"],
+    ["Story", ".sheet-story"],
+    ["Turn", ".cf-colact"],
+  ]) {
+    await dock.getByRole("tab", { name, exact: true }).click();
+    await expect(dock.locator("button.on"), `after tapping ${name}`).toHaveText(new RegExp(name));
+    await expect(page.locator(sel).first(), `${name} view`).toBeVisible();
   }
-  // Reading the spell list (its heading below the header) still counts as Spells.
-  await page.locator("#sec-spells .slot-legend").evaluate((e) => e.scrollIntoView({ block: "center" }));
-  await expect(nav.locator("button.on")).toHaveText("Spells");
+  // Checks on a phone: no ability check buttons in the skill headings, and no empty Constitution group.
+  await dock.getByRole("tab", { name: "Checks", exact: true }).click();
+  await expect(page.locator(".cf-grpchk:visible")).toHaveCount(0);
+  await expect(page.locator(".cf-grp:visible")).toHaveCount(5);
+});
+
+test("ability plates roll a check, and Cast a Spell groups spells by what they do", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Evocation Wizard");
+  await go(page, `#/sheet/${id}`);
+  const plate = page.locator(".cf-head .cf-plate[data-ab=int]");
+  await expect(plate).toContainText("Key");
+  await expect(page.locator(".cf-head .cf-plate em")).toHaveCount(1);
+  await plate.click();
+  await expect(page.locator(".roll-tray")).toContainText("Intelligence check");
+  const cast = page.locator(".cf-cs").first();
+  await expect(cast.locator('.cf-sg[data-cat="dmg"]')).toContainText("Fire Bolt");
+  await expect(cast.locator('.cf-sg[data-cat="ctl"] .sh')).toContainText("Sleep");
+  await expect(cast.locator('.cf-sg[data-cat="ctl"] .rows')).toHaveCount(0);
+  await expect(page.locator(".act-reaction")).toContainText("Shield");
+  await cast.getByRole("button", { name: "Cast Magic Missile" }).click();
+  await cast.locator(".cast-choose").getByRole("button", { name: /1st level/ }).click();
+  await expect(page.locator(".cf-res .slot-level").first()).toContainText("1 left");
 });
