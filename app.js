@@ -20038,6 +20038,7 @@ const N1 = [
             name: "Arcane Recovery",
             max: { fixed: 1 },
             reset: "long",
+            when: "Once a day, after a short rest",
           },
         },
         {
@@ -27069,6 +27070,7 @@ function hl(n, o = ia()) {
         name: w.name,
         max: sj(w, he, U),
         reset: ze,
+        when: w.when,
         die: ye,
         source: X,
       });
@@ -28318,7 +28320,7 @@ function gj({ c: n, d: o, tips: u }) {
               l.jsxs("div", {
                 className: "pp-panel",
                 children: [
-                  l.jsx("h3", { children: "Proficiencies & languages" }),
+                  l.jsx("h3", { children: "Proficiencies and languages" }),
                   l.jsxs("p", {
                     children: [
                       l.jsx("b", { children: "Armor:" }),
@@ -35702,16 +35704,18 @@ function bw({ d: n, play: o, setPlay: u }) {
                     name: c.name,
                     max: c.max,
                     used: c.max - d,
-                    rest:
-                      c.reset === "short"
+                    rest: c.when
+                      ? "your next long rest"
+                      : c.reset === "short"
                         ? "a short or long rest"
                         : "a long rest",
                     onChange: (h) => u((m) => oc(m, c.name, h)),
                   }),
               l.jsx("span", {
                 className: "muted small",
-                children:
-                  c.reset === "short"
+                children: c.when
+                  ? c.when
+                  : c.reset === "short"
                     ? l.jsx($, {
                         id: "shortRest",
                         mark: !1,
@@ -41397,8 +41401,8 @@ const cfBuffSpells = new Set(
   ),
   cfSpellCats = [
     ["dmg", "Damage", "enemies"],
-    ["buff", "Healing & buffs", "you and allies"],
-    ["ctl", "Debuffs & control", "enemies"],
+    ["buff", "Healing and buffs", "you and allies"],
+    ["ctl", "Debuffs and control", "enemies"],
     ["util", "Utility", ""],
   ];
 function cfSpellCat(s) {
@@ -42280,7 +42284,6 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
   return cfH(
     "section",
     { id: "sec-combat", className: "cf-colact", "aria-label": "Actions in combat" },
-    l.jsx("h2", { className: "cf-h2", children: "Actions in combat" }),
     m.attacksPerAction > 1 &&
       l.jsxs("p", {
         className: "small cf-xatk",
@@ -42346,7 +42349,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
               "aria-expanded": castOpen,
               onClick: togCast,
             },
-            l.jsx("h3", { children: "Cast a Spell" }),
+            l.jsx("h3", { children: "Cast a spell" }),
             l.jsx("span", { className: "chev", "aria-hidden": !0, children: castOpen ? "▾" : "▸" }),
             l.jsx("span", { className: "hint", children: "your action" }),
           ),
@@ -42357,7 +42360,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
     cfH(
       "section",
       { className: "cf-actsec act-bonus" },
-      l.jsx(CfSecHd, { id: "bonus", label: "Bonus Action" }),
+      l.jsx(CfSecHd, { id: "bonus", label: "Bonus action" }),
       bonusN > 0 && cfH("ul", { className: "cf-cards" }, ...fcards("bonus")),
       !bonusN &&
         !bonusSp &&
@@ -42480,6 +42483,32 @@ function CfName({ text }) {
   return l.jsx("h1", { ref: r, className: "cf-name", children: text });
 }
 // Play sheet portrait: tap it to upload a new one (stored and synced like the builder's).
+// Quick links to the sections of the Features / Story views.
+function CfJump({ v }) {
+  const links = [
+    ...(v === "features" ? [["sec-features", "Features"]] : []),
+    ["sec-notes", "Notes"],
+    ["sec-story", "Personality"],
+    ["sec-appear", "Appearance"],
+    ["sec-back", "Backstory"],
+  ];
+  return l.jsx("nav", {
+    className: `cf-jump no-print cf-jump-${v}`,
+    "aria-label": "Jump to section",
+    children: links.map(([id, t]) =>
+      l.jsx(
+        "button",
+        {
+          type: "button",
+          className: "cf-jumpbtn",
+          onClick: () => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+          children: t,
+        },
+        id,
+      ),
+    ),
+  });
+}
 function CfPortrait({ c, update }) {
   const [err, setErr] = Z.useState(""),
     has = !!c.details.portrait,
@@ -42513,7 +42542,7 @@ function CfPortrait({ c, update }) {
             "aria-hidden": !0,
             children: (c.name || "?").trim().charAt(0).toUpperCase(),
           }),
-      l.jsx("span", { className: "cf-porthint", "aria-hidden": !0, children: has ? "Change" : "Add photo" }),
+      !has && l.jsx("span", { className: "cf-porthint", "aria-hidden": !0, children: "Add photo" }),
       l.jsx("input", {
         type: "file",
         accept: "image/*",
@@ -43057,7 +43086,7 @@ function Ow({
               l.jsxs("div", {
                 className: "box cf-t-features",
                 children: [
-                  l.jsx("h3", { children: "Proficiencies & languages" }),
+                  l.jsx("h3", { children: "Proficiencies and languages" }),
                   l.jsxs("p", {
                     className: "small",
                     children: [
@@ -43140,6 +43169,7 @@ function Ow({
         l.jsxs("div", {
           className: `cf-view cf-vstory cf-vv-${v}`,
           children: [
+              l.jsx(CfJump, { v }),
               v === "features" && l.jsxs("div", {
                 id: "sec-features",
                 className: "box cf-t-features",
@@ -43217,54 +43247,34 @@ function Ow({
                   l.jsx(CfNotes, { c: n, update: o }),
                   l.jsxs("div", {
                     id: "sec-story",
-                    className: "box",
+                    className: "box wide cf-persona",
                     children: [
-                      l.jsx("h3", { children: "Personality traits" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "traits",
-                        ph: "How does your character act? e.g. I quote scripture at the worst moments.",
+                      l.jsx("h3", { children: "Personality" }),
+                      l.jsx("div", {
+                        className: "cf-persona-grid",
+                        children: [
+                          ["traits", "Traits", "How does your character act? e.g. I quote scripture at the worst moments."],
+                          ["ideals", "Ideals", "What do they believe in?"],
+                          ["bonds", "Bonds", "Who or what do they care about?"],
+                          ["flaws", "Flaws", "What gets them into trouble?"],
+                        ].map(([k, t, ph]) =>
+                          l.jsxs(
+                            "div",
+                            {
+                              className: "cf-persona-item",
+                              children: [
+                                l.jsx("h4", { children: t }),
+                                l.jsx(CfStory, { c: n, update: o, k, ph }),
+                              ],
+                            },
+                            k,
+                          ),
+                        ),
                       }),
                     ],
                   }),
                   l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Ideals" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "ideals",
-                        ph: "What do they believe in?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Bonds" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "bonds",
-                        ph: "Who or what do they care about?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Flaws" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "flaws",
-                        ph: "What gets them into trouble?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
+                    id: "sec-appear",
                     className: "box wide",
                     children: [
                       l.jsx("h3", { children: "Appearance" }),
@@ -43290,6 +43300,7 @@ function Ow({
                     ],
                   }),
                   l.jsxs("div", {
+                    id: "sec-back",
                     className: "box wide",
                     children: [
                       l.jsx("h3", { children: "Backstory" }),

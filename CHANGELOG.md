@@ -9,6 +9,10 @@
 - Short rest and Long rest buttons are gone from Resources; **Rest ▾** at the top does both.
 - Phone: the small HP strip at the top of Resources is gone (the pinned strip already shows HP).
 - Resource names (Arcane Recovery, Channel Divinity…) show the feature's summary on hover or tap.
+- Quick links at the top of Features and Story (Features, Notes, Personality, Appearance, Backstory) jump to each section.
+- Headings: one section size, sentence case ("Cast a spell", "Bonus action"), "and" instead of "&", no dotted underline on headings. "Actions in combat" is gone (the section names say it). Traits, ideals, bonds and flaws sit together under **Personality**.
+- The portrait no longer says "Change"; an empty one still says "Add photo".
+- Arcane Recovery reads "Once a day, after a short rest" instead of "Long rest".
 - Diviners: Portent dice have number fields. Type the d20 you rolled (or tap Roll), then **Use** when you replace a roll. A long rest clears them.
 
 ### Play sheet

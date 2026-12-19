@@ -10444,3 +10444,99 @@ html:root .cf-play .cf-porthint {
     color: var(--band);
   }
 }
+
+/* ---- Play sheet headings: one section size, one small-label style ---- */
+html:root .cf-play h3.cf-sec,
+html:root .cf-play .cf-sechd h3,
+html:root .cf-play .cf-cstog h3,
+html:root .cf-play .cf-panel > h2,
+html:root .cf-play section > h3,
+html:root .cf-play .cf-vgear h3,
+html:root .cf-play .cf-vstory h3,
+html:root .cf-play .cf-vspells h3 {
+  font: 700 20px/1.2 Spectral, serif !important;
+  letter-spacing: 0;
+}
+html:root .cf-play :is(h2, h3, .slot-head) .term-btn {
+  text-decoration: none !important;
+}
+html:root .cf-play .sh .t,
+html:root .cf-play .cf-vgear h4,
+html:root .cf-play .cf-persona h4 {
+  font: 700 14px "Barlow Semi Condensed", sans-serif !important;
+  color: var(--ink) !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html:root .cf-play .slot-head,
+html:root .cf-play .slot-head strong,
+html:root .cf-play .cf-pas .lbl,
+html:root .cf-play .cf-pas > span:first-child {
+  font: 600 12.5px "Barlow Semi Condensed", sans-serif !important;
+  color: var(--muted) !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Personality: traits, ideals, bonds and flaws under one heading */
+html:root .cf-play .cf-persona-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+html:root .cf-play .cf-persona h4 {
+  margin: 0 0 4px;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-persona-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Quick links to sections in Features / Story */
+html:root .cf-play .cf-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+html:root .cf-play .cf-jumpbtn {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  color: var(--azure);
+  cursor: pointer;
+}
+html:root .cf-play .cf-jumpbtn:hover {
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-jumpbtn:focus-visible {
+  outline: 2px solid var(--azure);
+  outline-offset: 2px;
+}
+html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+  scroll-margin-top: 16px;
+}
+@media (min-width: 721px) {
+  /* PC Features view has no story below, so no links to it */
+  html:root .cf-play .cf-jump-features {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+    scroll-margin-top: 84px;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-jump {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html:root .cf-play .cf-jumpbtn {
+    flex: none;
+  }
+}

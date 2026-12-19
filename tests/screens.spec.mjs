@@ -149,11 +149,11 @@ test("conditions list opens and closes with a clearly named toggle", async ({ pa
   await expect(more).toBeVisible();
 });
 
-test("Actions are split into Attack, Bonus Action and Reaction, and All actions expands the full list", async ({ page }) => {
+test("Actions are split into Attack, Bonus action and Reaction, and All actions expands the full list", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  expect(await page.locator(".cf-colact .cf-sechd h3").allInnerTexts()).toEqual(["Attack", "Bonus Action", "Reaction"]);
+  expect(await page.locator(".cf-colact .cf-sechd h3").allInnerTexts()).toEqual(["Attack", "Bonus action", "Reaction"]);
   await expect(page.locator(".act-bonus")).toContainText("Second Wind");
   await expect(page.locator(".act-reaction")).toContainText("Opportunity attack");
   const all = page.locator(".cf-other");
@@ -238,13 +238,15 @@ test("every spell has the same Cast button, on the spell's own line", async ({ p
   }
 });
 
-test("Notes comes before Personality traits", async ({ page }) => {
+test("Notes comes before Personality, which groups traits, ideals, bonds and flaws", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
   await view(page, "Story");
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
-  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
+  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality"]);
+  await expect(page.locator(".cf-persona h4")).toHaveText(["Traits", "Ideals", "Bonds", "Flaws"]);
+  await expect(page.locator(".cf-colact h2")).toHaveCount(0);
 });
 
 test("phone: the dock switches between the sheet's views", async ({ browser }) => {
@@ -416,4 +418,26 @@ test("Diviner: Portent keeps the rolled d20s until used or a long rest", async (
   // Hover text on the resource name comes from the feature.
   await page.locator(".cf-res .cf-resname .term-btn", { hasText: "Portent" }).hover();
   await expect(page.locator(".cf-res .cf-resname .tip").last()).toContainText("roll two d20s");
+});
+
+test("quick links jump to sections; the portrait shows no Change label; Arcane Recovery says when it comes back", async ({ browser }) => {
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${id}`);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  const jump = ph.getByRole("navigation", { name: "Jump to section" });
+  await expect(jump.getByRole("button")).toHaveText(["Features", "Notes", "Personality", "Appearance", "Backstory"]);
+  await jump.getByRole("button", { name: "Backstory" }).click();
+  await expect(ph.locator("#sec-back")).toBeInViewport();
+  // A portrait that's set shows no label; an empty one still says Add photo.
+  await expect(ph.locator(".cf-porthint")).toHaveText("Add photo");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await ph.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(ph.locator(".cf-head img.sheet-portrait")).toBeVisible();
+  await expect(ph.locator(".cf-porthint")).toHaveCount(0);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Turn", exact: true }).click();
+  await expect(ph.locator(".cf-res li", { hasText: "Arcane Recovery" })).toContainText("Once a day, after a short rest");
 });
