@@ -9899,3 +9899,252 @@ html:root .print-view {
 html:root .print-view .pp {
   background: #fff;
 }
+
+/* ---- Spell slots and limited uses: heraldic lozenges. Filled = still have it, hollow = used ---- */
+html:root .slot-tiles {
+  gap: 4px;
+  align-items: center;
+}
+html:root .slot-tile,
+html:root .slot-tile.open,
+html:root .slot-tile.used,
+html:root body:has(.sheet) .slot-tile.open,
+html:root[data-theme="dark"] .slot-tile.open {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  animation: none;
+  transform: none;
+}
+html:root .slot-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  border: 1.5px solid var(--azure);
+  background: var(--azure);
+  transition: box-shadow 0.12s, background 0.12s;
+}
+html:root .slot-tile.used::before {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+html:root .slot-tile > span {
+  display: none;
+}
+html:root .slot-tile:hover::before {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+html:root .slot-tile:focus-visible {
+  outline: 2px solid var(--azure);
+  outline-offset: 0;
+}
+html:root .slot-tiles.small .slot-tile {
+  width: 20px;
+  height: 20px;
+}
+html:root .slot-tiles.small .slot-tile::before {
+  width: 10px;
+  height: 10px;
+}
+html:root .slot-tile.mini {
+  width: 16px;
+  height: 16px;
+}
+html:root .slot-tile.mini::before {
+  width: 8px;
+  height: 8px;
+}
+html:root .slot-tile.pop::before {
+  animation: cf-loz-spend 0.45s ease-out;
+}
+@keyframes cf-loz-spend {
+  0% {
+    transform: rotate(45deg) scale(1.35);
+    background: var(--accent-soft);
+  }
+  to {
+    transform: rotate(45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root .slot-tile.pop::before {
+    animation: none;
+  }
+}
+html:root .slot-status .ready-n,
+html:root .cf-play .cf-slotmini .lf {
+  color: var(--azure);
+}
+html:root .cf-play .cf-slotmini .grp {
+  gap: 3px;
+}
+html:root .cf-play .cf-slotmini i {
+  width: 9px;
+  height: 9px;
+  margin: 0 1px;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--azure);
+  border-radius: 1.5px;
+  background: var(--azure);
+}
+html:root .cf-play .cf-slotmini i.used {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+/* ---- Ability plates, a size smaller ---- */
+html:root .cf-play .cf-head .cf-plates {
+  gap: 7px;
+}
+html:root .cf-play .cf-head .cf-plate {
+  width: 84px;
+  padding: 5px 8px;
+  border-left-width: 4px;
+}
+html:root .cf-play .cf-head .cf-plate .h {
+  font-size: 11.5px;
+}
+html:root .cf-play .cf-head .cf-plate b {
+  font-size: 32px;
+}
+html:root .cf-play .cf-head .cf-plate svg.cf-ic {
+  width: 22px;
+  height: 22px;
+}
+html:root .cf-play .cf-head .cf-plate .sc {
+  font-size: 11.5px;
+}
+html:root .cf-play .cf-head .cf-plate .sc em {
+  font-size: 9.5px;
+  padding: 0 3px;
+}
+
+/* ---- Dark mode: fewer outlines and solid fills on the Play sheet ---- */
+@media screen {
+
+  /* Number boxes: only proficient ones keep an outline */
+  html:root[data-theme="dark"] .cf-play .rb {
+    border-color: transparent;
+    background: var(--field);
+  }
+  html:root[data-theme="dark"] .cf-play .cf-svc.p .rb,
+  html:root[data-theme="dark"] .cf-play .rb.p {
+    border-color: var(--t);
+  }
+  html:root[data-theme="dark"] .cf-play button.rb:hover {
+    border-color: var(--azure);
+  }
+  /* Thinner ability stripes, quieter heading rules */
+  html:root[data-theme="dark"] .cf-play .cf-grp {
+    border-left-width: 3px;
+  }
+  html:root[data-theme="dark"] .cf-play .cf-sechd {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  /* Damage, Heal and Cast: tinted, not solid pastel */
+  html:root[data-theme="dark"] .cf-play .btn.danger {
+    background: var(--blood-soft);
+    border-color: #6a3a3f;
+    color: var(--gules);
+  }
+  html:root[data-theme="dark"] .cf-play .btn.ok {
+    background: var(--ok-soft);
+    border-color: #2e5a43;
+    color: var(--vert);
+  }
+  html:root[data-theme="dark"] .cf-play .btn.danger:hover {
+    border-color: var(--gules);
+  }
+  html:root[data-theme="dark"] .cf-play .btn.ok:hover {
+    border-color: var(--vert);
+  }
+  html:root[data-theme="dark"] .cf-play .cf-cast,
+  html:root[data-theme="dark"] .cf-play .cf-cast:hover {
+    background: var(--arcane-soft);
+    border-color: #54447a;
+    color: var(--arcane);
+    filter: none;
+  }
+  html:root[data-theme="dark"] .cf-play .cf-cast:hover {
+    border-color: var(--arcane);
+  }
+  html:root[data-theme="dark"] .cf-play .cf-cast.heal,
+  html:root[data-theme="dark"] .cf-play .cf-cast.heal:hover {
+    background: var(--ok-soft);
+    border-color: #2e5a43;
+    color: var(--vert);
+  }
+  html:root[data-theme="dark"] .cf-play .cf-cast small {
+    color: inherit;
+    opacity: 0.85;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+
+  /* Number boxes: only proficient ones keep an outline */
+  html:root:not([data-theme]) .cf-play .rb {
+    border-color: transparent;
+    background: var(--field);
+  }
+  html:root:not([data-theme]) .cf-play .cf-svc.p .rb,
+  html:root:not([data-theme]) .cf-play .rb.p {
+    border-color: var(--t);
+  }
+  html:root:not([data-theme]) .cf-play button.rb:hover {
+    border-color: var(--azure);
+  }
+  /* Thinner ability stripes, quieter heading rules */
+  html:root:not([data-theme]) .cf-play .cf-grp {
+    border-left-width: 3px;
+  }
+  html:root:not([data-theme]) .cf-play .cf-sechd {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  /* Damage, Heal and Cast: tinted, not solid pastel */
+  html:root:not([data-theme]) .cf-play .btn.danger {
+    background: var(--blood-soft);
+    border-color: #6a3a3f;
+    color: var(--gules);
+  }
+  html:root:not([data-theme]) .cf-play .btn.ok {
+    background: var(--ok-soft);
+    border-color: #2e5a43;
+    color: var(--vert);
+  }
+  html:root:not([data-theme]) .cf-play .btn.danger:hover {
+    border-color: var(--gules);
+  }
+  html:root:not([data-theme]) .cf-play .btn.ok:hover {
+    border-color: var(--vert);
+  }
+  html:root:not([data-theme]) .cf-play .cf-cast,
+  html:root:not([data-theme]) .cf-play .cf-cast:hover {
+    background: var(--arcane-soft);
+    border-color: #54447a;
+    color: var(--arcane);
+    filter: none;
+  }
+  html:root:not([data-theme]) .cf-play .cf-cast:hover {
+    border-color: var(--arcane);
+  }
+  html:root:not([data-theme]) .cf-play .cf-cast.heal,
+  html:root:not([data-theme]) .cf-play .cf-cast.heal:hover {
+    background: var(--ok-soft);
+    border-color: #2e5a43;
+    color: var(--vert);
+  }
+  html:root:not([data-theme]) .cf-play .cf-cast small {
+    color: inherit;
+    opacity: 0.85;
+  }
+}

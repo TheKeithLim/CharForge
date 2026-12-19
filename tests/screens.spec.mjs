@@ -208,7 +208,10 @@ test("spell slots toggle by tapping, with no Use 1 / Undo buttons", async ({ pag
   const box = row.locator(".slot-tile").first();
   await box.click();
   await expect(row).toContainText("1 left");
-  await row.locator(".slot-tile").first().click();
+  // Available slots come first; the used one moves to the end, and tapping it undoes.
+  await expect(row.locator(".slot-tile").first()).toHaveClass(/open/);
+  await expect(row.locator(".slot-tile").last()).toHaveClass(/used/);
+  await row.locator(".slot-tile").last().click();
   await expect(row).toContainText("2 left");
 });
 

@@ -4,6 +4,9 @@
 
 ### Play sheet
 - The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
+- Spell slots and limited uses are small blue lozenges instead of purple boxes. A filled lozenge is one you still have; a used one turns hollow and moves to the end of the row. Tap a filled one to spend it, a hollow one to undo.
+- Dark mode is quieter: skill and save numbers only keep an outline when you're proficient, ability stripes are thinner, section rules are fine lines, and Damage, Heal and Cast are tinted instead of solid pastel.
+- The six ability plates in the PC header are a size smaller again. Phone plates are unchanged.
 
 ### Paper sheet
 - Pages are plain white (no parchment), so the **Save ink** option is gone.

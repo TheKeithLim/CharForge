@@ -35434,19 +35434,20 @@ function Nv({ name: n, max: o, used: u, onChange: c, rest: d, small: h = !1 }) {
       className: `slot-tiles ${h ? "small" : ""}`,
       role: "group",
       "aria-label": `${n}: ${u} used, ${o - u} available`,
+      // Available ones first, used ones at the end (box k from the right is the k-th used).
       children: Array.from({ length: o }, (y, N) => {
-        const x = N < u;
+        const x = N >= o - u;
         return l.jsx(
           "button",
           {
             type: "button",
-            className: `slot-tile ${x ? "used" : "open"} ${b === N ? "pop" : ""}`,
+            className: `slot-tile ${x ? "used" : "open"} ${b === o - 1 - N ? "pop" : ""}`,
             "aria-label": x
               ? `${n} box ${N + 1}: used. Click to undo`
               : `${n} box ${N + 1}: available. Click to mark it used`,
             title: x
               ? `Used. Clears after ${d}. Click to undo.`
-              : "Available. Click to fill it in when you use it.",
+              : "Available. Click it when you use it.",
             onClick: () => c(x ? u - 1 : u + 1),
             children: x && l.jsx("span", { "aria-hidden": !0, children: "✕" }),
           },
@@ -42040,7 +42041,7 @@ function CfSlotMini({ m, play }) {
             { key: n, className: "grp" },
             l.jsx("span", { className: "lv", children: n }),
             ...Array.from({ length: Math.min(mx, 6) }, (_, i) =>
-              l.jsx("i", { className: i < mx - lf ? "used" : "" }, i),
+              l.jsx("i", { className: i >= lf ? "used" : "" }, i),
             ),
             l.jsx("span", { className: "lf", children: `${lf} left` }),
           ),
