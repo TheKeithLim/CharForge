@@ -9892,3 +9892,10 @@ html:root .cf-play .cf-resscroll {
     margin: 0 -2px;
   }
 }
+/* Paper sheet: plain white pages, no parchment (it was a lot of ink) */
+html:root .print-view {
+  --pp-fill: transparent;
+}
+html:root .print-view .pp {
+  background: #fff;
+}

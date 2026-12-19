@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Paper sheet
+- Pages are plain white (no parchment), so the **Save ink** option is gone.
+- Paper defaults to **A4**. Letter is still in the Paper menu, and a size you pick is remembered.
+- Page 1: **Notes** moved to the right column under Equipment, which now has 10 blank lines. Bonus actions & reactions fills the rest of the middle column with lines to write on.
+
 ### Fixed
 - Play sheet, wide screens: in a short window the Resources column was cut off below Spellcasting, and at the bottom of the page it slid up and hid the AC/HP strip. The strip now stays at the top of the column, and the panels under it scroll on their own when they don't fit. The column stops above the dice bar.
 

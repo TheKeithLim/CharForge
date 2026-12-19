@@ -27633,24 +27633,30 @@ const sm = [
     shield: "Shields",
   },
   mv = "character-forge.print.v1",
+  // Paper defaults to A4. Settings saved before v2 stored "letter" whether or not it was picked, so drop it.
+  ppSaved = () => {
+    const s = JSON.parse(localStorage.getItem(mv) ?? "{}") || {};
+    s.v !== 2 && delete s.paper;
+    delete s.inkSave;
+    return s;
+  },
   hj = () => {
     try {
       return {
         tips: !0,
         spells: !0,
         spellText: !0,
-        inkSave: !1,
-        paper: "letter",
-        ...JSON.parse(localStorage.getItem(mv) ?? "{}"),
+        paper: "a4",
+        ...ppSaved(),
       };
     } catch {
-      return { tips: !0, spells: !0, spellText: !0, inkSave: !1, paper: "letter" };
+      return { tips: !0, spells: !0, spellText: !0, paper: "a4" };
     }
   };
 function fj({ c: n, onBack: o, backLabel: bl }) {
   const [u, c] = Z.useState(hj),
     d = (p, y) => {
-      const N = { ...u, [p]: y };
+      const N = { ...u, [p]: y, v: 2 };
       c(N);
       try {
         localStorage.setItem(mv, JSON.stringify(N));
@@ -27660,7 +27666,7 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
     m = Z.useMemo(() => ai(n, h), [n, h]),
     b = m.length > 0 || h.cantrips.length > 0;
   return l.jsxs("div", {
-    className: `print-view ${u.inkSave ? "ink-save" : ""} paper-${u.paper}`,
+    className: `print-view paper-${u.paper}`,
     children: [
       l.jsx("style", {
         children: `@media print { @page { size: ${u.paper === "a4" ? "A4" : "letter"}; margin: 9mm; } }`,
@@ -27723,24 +27729,13 @@ function fj({ c: n, onBack: o, backLabel: bl }) {
           l.jsxs("label", {
             className: "check-inline",
             children: [
-              l.jsx("input", {
-                type: "checkbox",
-                checked: u.inkSave,
-                onChange: (p) => d("inkSave", p.target.checked),
-              }),
-              " Save ink",
-            ],
-          }),
-          l.jsxs("label", {
-            className: "check-inline",
-            children: [
               "Paper",
               l.jsxs("select", {
                 value: u.paper,
                 onChange: (p) => d("paper", p.target.value),
                 children: [
-                  l.jsx("option", { value: "letter", children: "Letter" }),
                   l.jsx("option", { value: "a4", children: "A4" }),
+                  l.jsx("option", { value: "letter", children: "Letter" }),
                 ],
               }),
             ],
@@ -28292,24 +28287,6 @@ function gj({ c: n, d: o, tips: u }) {
                   ],
                 }),
               l.jsx(PpTurnActs, { c: n, d: o, tips: u }),
-              l.jsxs("div", {
-                className: "pp-panel pp-grow pp-notes",
-                children: [
-                  l.jsx("h3", { children: "Notes" }),
-                  n.play?.notes
-                    ? l.jsx("p", {
-                        className: "prewrap pp-small",
-                        children: n.play.notes,
-                      })
-                    : l.jsx("div", { className: "pp-lines", children: Array.from({ length: 40 }, (d, h) =>
-                        l.jsx(
-                          "div",
-                          { className: "pp-line", children: " " },
-                          h,
-                        ),
-                      ) }),
-                ],
-              }),
             ],
           }),
           l.jsxs("div", {
@@ -28363,7 +28340,7 @@ function gj({ c: n, d: o, tips: u }) {
                 ],
               }),
               l.jsxs("div", {
-                className: "pp-panel pp-grow",
+                className: "pp-panel pp-equip",
                 children: [
                   l.jsx("h3", { children: "Equipment" }),
                   l.jsxs("ul", {
@@ -28376,7 +28353,7 @@ function gj({ c: n, d: o, tips: u }) {
                           h,
                         ),
                       ),
-                      [0, 1, 2, 3].map((d) =>
+                      Array.from({ length: 10 }, (x, d) => d).map((d) =>
                         l.jsx(
                           "li",
                           { className: "pp-line", children: " " },
@@ -28416,6 +28393,24 @@ function gj({ c: n, d: o, tips: u }) {
                       " lb",
                     ],
                   }),
+                ],
+              }),
+              l.jsxs("div", {
+                className: "pp-panel pp-grow pp-notes",
+                children: [
+                  l.jsx("h3", { children: "Notes" }),
+                  n.play?.notes
+                    ? l.jsx("p", {
+                        className: "prewrap pp-small",
+                        children: n.play.notes,
+                      })
+                    : l.jsx("div", { className: "pp-lines", children: Array.from({ length: 40 }, (d, h) =>
+                        l.jsx(
+                          "div",
+                          { className: "pp-line", children: " " },
+                          h,
+                        ),
+                      ) }),
                 ],
               }),
             ],
@@ -28463,7 +28458,7 @@ function PpTurnActs({ c, d: m, tips }) {
     },
     list = [...group("bonus", "Bonus action"), ...group("reaction", "Reaction")];
   return l.jsxs("div", {
-    className: "pp-panel pp-turnacts",
+    className: "pp-panel pp-turnacts pp-grow pp-notes",
     children: [
       l.jsx("h3", { children: "Bonus actions & reactions" }),
       l.jsx(Pl, {
@@ -28472,6 +28467,12 @@ function PpTurnActs({ c, d: m, tips }) {
           "Bonus action: at most one per turn, only from something on this list. Reaction: one per round, even on someone else’s turn.",
       }),
       l.jsx("ul", { className: "pp-list", children: list }),
+      l.jsx("div", {
+        className: "pp-lines",
+        children: Array.from({ length: 40 }, (x, i) =>
+          l.jsx("div", { className: "pp-line", children: "\u00a0" }, i),
+        ),
+      }),
     ],
   });
 }
