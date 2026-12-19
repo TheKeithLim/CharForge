@@ -307,3 +307,23 @@ test("short window: the resources column keeps the HP strip and scrolls to Spell
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test("Concentrating sits in Spellcasting; non-casters see it in Resources only while concentrating", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await expect(page.locator(".cf-sc .cf-conc")).toHaveText("Concentrating on: nothing");
+  await expect(page.locator(".cf-res .cf-conc")).toHaveCount(0);
+  const fid = await startHero(page, "Fighter");
+  await go(page, `#/sheet/${fid}`);
+  await expect(page.locator(".cf-conc")).toHaveCount(0);
+  await page.evaluate((fid) => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    const c = cs.find((x) => x.id === fid);
+    c.play = { ...(c.play || {}), concentration: "Potion of Growth" };
+    localStorage.setItem(k, JSON.stringify(cs));
+  }, fid);
+  await page.reload();
+  await expect(page.locator(".cf-res .cf-conc")).toContainText("Potion of Growth");
+});

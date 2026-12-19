@@ -41827,6 +41827,32 @@ function CfSide({ m, c, setPlay, casters, setV }) {
         raf && cancelAnimationFrame(raf));
     };
   }, []);
+  // Concentration sits with Spellcasting; characters with no spellcasting see it in Resources only while concentrating.
+  const isCaster = m.spellcastings.length > 0,
+    conc = l.jsx("p", {
+          className: `cf-conc ${play.concentration ? "on" : ""}`,
+          children: play.concentration
+            ? l.jsxs(l.Fragment, {
+                children: [
+                  l.jsx($, {
+                    id: "concentration",
+                    mark: !1,
+                    children: "Concentrating",
+                  }),
+                  " on ",
+                  l.jsx("strong", { children: play.concentration }),
+                  ". Taking damage means a CON save. ",
+                  l.jsx("button", {
+                    type: "button",
+                    className: "link",
+                    onClick: () =>
+                      setPlay((q) => ({ ...q, concentration: null })),
+                    children: "End it",
+                  }),
+                ],
+              })
+            : "Concentrating on: nothing",
+        });
   return cfH(
     "aside",
     {
@@ -41909,6 +41935,7 @@ function CfSide({ m, c, setPlay, casters, setV }) {
             }),
           );
         }),
+        conc,
       ),
     cfH(
       "section",
@@ -41952,31 +41979,7 @@ function CfSide({ m, c, setPlay, casters, setV }) {
           children: "☀ Long rest",
         }),
       ),
-      (m.spellcastings.length > 0 || play.concentration) &&
-        l.jsx("p", {
-          className: `cf-conc ${play.concentration ? "on" : ""}`,
-          children: play.concentration
-            ? l.jsxs(l.Fragment, {
-                children: [
-                  l.jsx($, {
-                    id: "concentration",
-                    mark: !1,
-                    children: "Concentrating",
-                  }),
-                  " on ",
-                  l.jsx("strong", { children: play.concentration }),
-                  ". Taking damage means a CON save. ",
-                  l.jsx("button", {
-                    type: "button",
-                    className: "link",
-                    onClick: () =>
-                      setPlay((q) => ({ ...q, concentration: null })),
-                    children: "End it",
-                  }),
-                ],
-              })
-            : "Concentrating on: nothing",
-        }),
+      !isCaster && play.concentration && conc,
     ),
     ),
   );

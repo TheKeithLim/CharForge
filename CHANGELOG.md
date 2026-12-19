@@ -4,6 +4,7 @@
 
 ### Play sheet
 - The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
+- "Concentrating on…" moved from Resources into the Spellcasting panel. Characters with no spellcasting only see it, in Resources, while they're concentrating (on a potion, say).
 - Spell slots and limited uses are blue lozenges on small raised keys instead of purple boxes, so they look like buttons. A filled lozenge is one you still have; a used one turns hollow on a dashed key and moves to the end of the row. Tap a filled one to spend it, a hollow one to undo. In the Resources column the count ("3 left · 1 used") sits under the keys.
 - Dark mode is quieter: skill and save numbers only keep an outline when you're proficient, ability stripes are thinner, section rules are fine lines, and Damage, Heal and Cast are tinted instead of solid pastel.
 - The six ability plates in the PC header are a size smaller again. Phone plates are unchanged.
