@@ -10252,3 +10252,37 @@ html:root .cf-play .cf-checks > .cf-pas {
     margin-top: 0;
   }
 }
+/* Combat band numbers a size larger (AC, HP, Initiative, Speed, Proficiency) */
+html:root .cf-play .cf-band .vt > b,
+html:root .cf-play .cf-band .vt .big .val-btn,
+html:root .cf-play .cf-band .vt .big,
+html:root .cf-play .cf-band .cf-initb,
+html:root .cf-play .cf-band .hp-now .big-text {
+  font-size: 2.3rem;
+}
+html:root .cf-play .cf-band .vt > span {
+  font-size: 0.85rem;
+}
+@media (max-width: 720px) {
+  /* Phone strip numbers a size larger */
+  html:root .cf-play .cf-vtile strong,
+  html:root .cf-vitals .cf-vtile strong {
+    font-size: 24px;
+  }
+  /* One place for damage and healing on phones: the pinned strip (with Temp HP).
+     The band below keeps hit dice, the quick -5 … +5 steps and death saves. */
+  html:root .cf-play .cf-band .hp-controls,
+  html:root .cf-play .cf-band .hp-msg {
+    display: none;
+  }
+  html:root .cf-vctl .cf-vtempb {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-vitals.stuck .cf-vtile strong,
+  html:root .cf-play .cf-vitals.stuck .cf-vtile strong {
+    font-size: 1.25rem;
+  }
+}

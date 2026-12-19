@@ -327,3 +327,22 @@ test("Concentrating sits in Spellcasting; non-casters see it in Resources only w
   await page.reload();
   await expect(page.locator(".cf-res .cf-conc")).toContainText("Potion of Growth");
 });
+
+test("phone: one place for damage and healing, with Temp HP in the pinned strip", async ({ browser }) => {
+  const ctx = await browser.newContext(PHONE);
+  const page = await ctx.newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const visible = async (name) => {
+    let n = 0;
+    for (const b of await page.getByRole("button", { name, exact: true }).all()) if (await b.isVisible()) n++;
+    return n;
+  };
+  expect(await visible("Damage")).toBe(1);
+  expect(await visible("Heal")).toBe(1);
+  expect(await visible("Temp HP")).toBe(1);
+  await page.locator(".cf-vctl input").fill("4");
+  await page.locator(".cf-vctl").getByRole("button", { name: "Temp HP" }).click();
+  await expect(page.locator(".cf-vitals .cf-vtemp")).toHaveText(" +4");
+  await ctx.close();
+});

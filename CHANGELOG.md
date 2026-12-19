@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Play sheet
+- AC, hit points, Initiative, Speed and Proficiency numbers are a size larger (PC band and phone strip).
+- Phone: there was a second set of Amount / Damage / Heal under the pinned strip. Now the pinned strip is the one place for them, and it gains Temp HP. The band below keeps hit dice, the −5 … +5 steps and death saves.
+
 ### Play sheet, wide screens
 - Passive Perception, Investigation and Insight moved from the top of the checks column to between the saving throws and the skills they come from. On phones they stay under the ability plates.
 

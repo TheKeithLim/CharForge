@@ -38848,7 +38848,7 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
     N = Number(v),
     go = (f) => {
       if (!(N > 0)) {
-        setMsg("Type a number first, then tap Damage or Heal.");
+        setMsg("Type a number first, then tap Damage, Heal or Temp HP.");
         return;
       }
       const D = f(o);
@@ -38970,6 +38970,13 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
                 className: "btn small ok",
                 onClick: () => go((D) => jv(D, N, mx)),
                 children: "Heal",
+              }),
+              l.jsx("button", {
+                type: "button",
+                className: "btn small ghost cf-vtempb",
+                title: "Temporary hit points: they're lost first and don't stack",
+                onClick: () => go((D) => uw(D, N)),
+                children: "Temp HP",
               }),
             ],
           }),
