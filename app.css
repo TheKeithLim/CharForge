@@ -10209,3 +10209,31 @@ html:root .cf-play .cf-colres .slot-level {
 html:root .cf-play .cf-colres .slot-level .slot-status {
   grid-column: 2;
 }
+/* Play sheet: disclosure arrows sit after the text */
+html:root .cf-play .chev {
+  width: auto;
+  margin-left: 2px;
+}
+html:root .cf-play summary {
+  list-style: none;
+}
+html:root .cf-play summary::-webkit-details-marker {
+  display: none;
+}
+html:root .cf-play summary::after {
+  content: "▸";
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+html:root .cf-play details[open] > summary::after {
+  content: "▾";
+}
+/* Spell names weigh the same as attack and feature names */
+html:root .cf-play .spell-name,
+html:root .cf-play .spell-name .term-btn {
+  font-weight: 700;
+}
+html:root .cf-play summary:has(.cf-all-acts-tog)::after {
+  content: none;
+}
