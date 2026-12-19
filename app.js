@@ -41789,6 +41789,42 @@ function CfSide({ m, c, setPlay, casters, setV }) {
     );
     return (io.observe(el), () => io.disconnect());
   }, []);
+  // Sticky only in the three-column layout: cap the column to the window and to the
+  // bottom of the Turn view, so it is never pushed up and its panels scroll inside it.
+  Z.useEffect(() => {
+    let raf = 0;
+    const fit = () => {
+      raf = 0;
+      const el = ref.current,
+        turn = el && el.closest(".cf-turn");
+      if (!el || !turn) return;
+      if (!window.matchMedia("(min-width: 1181px)").matches) {
+        el.style.maxHeight = "";
+        return;
+      }
+      const top = parseFloat(getComputedStyle(el).top) || 0,
+        tray = document.querySelector(".roll-tray"),
+        floor = tray
+          ? Math.min(window.innerHeight, tray.getBoundingClientRect().top)
+          : window.innerHeight,
+        h = Math.min(
+          floor - top - 12,
+          turn.getBoundingClientRect().bottom - top,
+        );
+      el.style.maxHeight = `${Math.max(220, Math.floor(h))}px`;
+    };
+    const go = () => {
+      raf || (raf = requestAnimationFrame(fit));
+    };
+    fit();
+    window.addEventListener("scroll", go, { passive: !0 });
+    window.addEventListener("resize", go);
+    return () => {
+      (window.removeEventListener("scroll", go),
+        window.removeEventListener("resize", go),
+        raf && cancelAnimationFrame(raf));
+    };
+  }, []);
   return cfH(
     "aside",
     {
@@ -41797,6 +41833,9 @@ function CfSide({ m, c, setPlay, casters, setV }) {
       "aria-label": "Resources",
     },
     off && l.jsx(CfHpMini, { m, play, setPlay }),
+    cfH(
+      "div",
+      { className: "cf-resscroll" },
     cfH(
       "section",
       { className: "cf-panel cf-res" },
@@ -41937,6 +41976,7 @@ function CfSide({ m, c, setPlay, casters, setV }) {
           );
         }),
       ),
+    ),
   );
 }
 // An action card: attack, feature, opportunity attack.

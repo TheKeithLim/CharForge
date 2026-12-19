@@ -284,3 +284,23 @@ test("ability plates roll a check, and Cast a Spell groups spells by what they d
   await cast.locator(".cast-choose").getByRole("button", { name: /1st level/ }).click();
   await expect(page.locator(".cf-res .slot-level").first()).toContainText("1 left");
 });
+
+test("short window: the resources column keeps the HP strip and scrolls to Spellcasting", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 620 } });
+  const errors = trackErrors(page);
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const hp = page.locator(".cf-colres .cf-hpmini");
+  await expect(hp).toBeVisible();
+  const trayTop = await page.locator(".roll-tray").evaluate((e) => e.getBoundingClientRect().top);
+  const box = () => page.locator(".cf-colres").evaluate((e) => e.getBoundingClientRect().toJSON());
+  await expect.poll(async () => (await box()).top).toBeGreaterThan(60);
+  expect((await box()).bottom).toBeLessThanOrEqual(trayTop);
+  await page.locator(".cf-resscroll").evaluate((e) => (e.scrollTop = e.scrollHeight));
+  const sc = await page.locator(".cf-sc").evaluate((e) => e.getBoundingClientRect().toJSON());
+  expect(sc.bottom).toBeLessThanOrEqual(trayTop);
+  expect((await hp.boundingBox()).y).toBeGreaterThan(60);
+  expect(errors).toEqual([]);
+  await page.close();
+});

@@ -9869,3 +9869,26 @@ html:root .cf-play .cf-vstory .sheet-story #sec-notes {
     padding-bottom: 130px;
   }
 }
+/* Play sheet resources column: the HP strip stays at the top, the panels scroll under it */
+html:root .cf-play .cf-resscroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+@media (min-width: 1181px) {
+  html:root .cf-play .cf-colres {
+    overflow: hidden;
+  }
+  html:root .cf-play .cf-colres > .cf-hpmini {
+    flex: none;
+  }
+  html:root .cf-play .cf-resscroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    scrollbar-width: thin;
+    padding: 0 2px 2px;
+    margin: 0 -2px;
+  }
+}
