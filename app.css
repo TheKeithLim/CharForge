@@ -8566,6 +8566,34 @@ html:root .print-view .pp h2,
 html:root .print-view .pp h3 {
   color: var(--pp-ink);
 }
+/* …except the Full-text spell level bars, which are white on ink */
+html:root .print-view .pp h3.pp-st-level {
+  color: #fff;
+}
+html:root .print-view.ink-save .pp h3.pp-st-level {
+  color: var(--pp-ink);
+}
+/* Skills grouped by ability, and the bonus action / reaction list */
+html:root .print-view .pp .pp-skgrp {
+  display: block;
+  font: 700 6.8pt var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a5c4f;
+  margin: 4px 0 0;
+  border-bottom: 0.5px solid var(--pp-line);
+}
+html:root .print-view .pp .pp-skgrp:first-child {
+  margin-top: 0;
+}
+html:root .print-view .pp .pp-sknote {
+  margin: 3px 0 0;
+}
+html:root .print-view .pp .pp-turnacts li {
+  display: block;
+  font-size: 8pt;
+  margin: 2px 0;
+}
 /* Picked chips: azure, in both themes (an older dark rule gave them the field colour) */
 @media screen {
   html:root[data-theme="dark"] .chip.on {

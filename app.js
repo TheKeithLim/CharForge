@@ -27939,6 +27939,9 @@ function gj({ c: n, d: o, tips: u }) {
                           ),
                         ),
                       }),
+                      cfSaveNotes(o).map((t, i) =>
+                        l.jsx("p", { className: "pp-small pp-sknote", children: t }, i),
+                      ),
                     ],
                   }),
                   l.jsxs("div", {
@@ -27951,32 +27954,29 @@ function gj({ c: n, d: o, tips: u }) {
                           "Trying something tricky? Roll d20 + the skill. ● trained, ◆ expertise.",
                       }),
                       l.jsx("ul", {
-                        className: "pp-list pp-skills",
-                        children: Ft.map((d) => {
-                          const h = o.skills[d];
-                          return l.jsxs(
-                            "li",
-                            {
-                              children: [
-                                l.jsx("span", {
-                                  className: `pp-dot ${h.level}`,
-                                }),
-                                l.jsx("b", { children: Pe(h.value) }),
-                                " ",
-                                Ie[d].name,
-                                " ",
-                                l.jsxs("i", {
-                                  children: [
-                                    "(",
-                                    Ie[d].ability.toUpperCase(),
-                                    ")",
-                                  ],
-                                }),
-                              ],
-                            },
-                            d,
-                          );
-                        }),
+                        className: "pp-list pp-skills pp-skgrouped",
+                        children: Je.filter((a) => Ft.some((d) => Ie[d].ability === a)).flatMap((a) => [
+                          l.jsx("li", { className: "pp-skgrp", children: je[a] }, "g-" + a),
+                          ...Ft.filter((d) => Ie[d].ability === a).map((d) => {
+                            const h = o.skills[d],
+                              nt = cfSkillNote(n, d);
+                            return l.jsxs(
+                              "li",
+                              {
+                                children: [
+                                  l.jsx("span", {
+                                    className: `pp-dot ${h.level}`,
+                                  }),
+                                  l.jsx("b", { children: Pe(h.value) }),
+                                  " ",
+                                  Ie[d].name,
+                                  nt && l.jsxs("i", { children: [" – ", nt] }),
+                                ],
+                              },
+                              d,
+                            );
+                          }),
+                        ]),
                       }),
                     ],
                   }),
@@ -28254,7 +28254,7 @@ function gj({ c: n, d: o, tips: u }) {
                 l.jsxs("div", {
                   className: "pp-panel",
                   children: [
-                    l.jsx("h3", { children: "Limited-use features" }),
+                    l.jsx("h3", { children: "Limited uses" }),
                     l.jsx("ul", {
                       className: "pp-list",
                       children: o.resources.map((d) =>
@@ -28291,6 +28291,7 @@ function gj({ c: n, d: o, tips: u }) {
                     }),
                   ],
                 }),
+              l.jsx(PpTurnActs, { c: n, d: o, tips: u }),
               l.jsxs("div", {
                 className: "pp-panel pp-grow pp-notes",
                 children: [
@@ -28300,13 +28301,13 @@ function gj({ c: n, d: o, tips: u }) {
                         className: "prewrap pp-small",
                         children: n.play.notes,
                       })
-                    : Array.from({ length: 8 }, (d, h) =>
+                    : l.jsx("div", { className: "pp-lines", children: Array.from({ length: 40 }, (d, h) =>
                         l.jsx(
                           "div",
                           { className: "pp-line", children: " " },
                           h,
                         ),
-                      ),
+                      ) }),
                 ],
               }),
             ],
@@ -28426,6 +28427,54 @@ function gj({ c: n, d: o, tips: u }) {
   });
 }
 // Page 2 of the paper sheet: features grouped by where they come from.
+// Paper sheet: what you can do with a bonus action or a reaction.
+function PpTurnActs({ c, d: m, tips }) {
+  const casters = ai(c, m),
+    feats = cfActFeats(m),
+    spells = (b) =>
+      casters
+        .filter((x) => m.spellcastings.some((s) => s.classId === x.classId))
+        .flatMap((x) => cfTurnSpells(x, b))
+        .filter((s, i, a) => a.findIndex((t) => t.id === s.id) === i),
+    row = (key, name, note) =>
+      l.jsxs("li", { children: [l.jsx("b", { children: name }), note && l.jsxs("span", { className: "pp-small", children: [" – ", note] })] }, key),
+    short = (t) => {
+      const f = String(t || "").split(/(?<=\.)\s/)[0];
+      return f.length > 110 ? f.slice(0, 107).replace(/\s+\S*$/, "") + "…" : f;
+    },
+    group = (b, label) => {
+      const items = [
+        ...feats.filter((f) => f.bucket === b).map((f) => row(f.key, f.name, short(f.meta))),
+        ...spells(b)
+          .slice(0, 6)
+          .map((s) =>
+            row("s-" + s.id, s.name, `${s.level ? `${Xo[s.level]}-level spell, uses a slot` : "cantrip"}${s.concentration ? " · C" : ""}`),
+          ),
+        ...(spells(b).length > 6
+          ? [row("more-" + b, `+${spells(b).length - 6} more spells`, "see the spell pages")]
+          : []),
+        ...(b === "reaction"
+          ? [row("oa", "Opportunity attack", "when an enemy leaves your reach, make one melee attack")]
+          : []),
+      ];
+      return items.length
+        ? [l.jsx("li", { className: "pp-skgrp", children: label }, "h-" + b), ...items]
+        : [];
+    },
+    list = [...group("bonus", "Bonus action"), ...group("reaction", "Reaction")];
+  return l.jsxs("div", {
+    className: "pp-panel pp-turnacts",
+    children: [
+      l.jsx("h3", { children: "Bonus actions & reactions" }),
+      l.jsx(Pl, {
+        show: tips,
+        children:
+          "Bonus action: at most one per turn, only from something on this list. Reaction: one per round, even on someone else’s turn.",
+      }),
+      l.jsx("ul", { className: "pp-list", children: list }),
+    ],
+  });
+}
 function ppFeatGroups(o) {
   const all = [...o.features, ...o.traits],
     isFeat = (m) => / \(feat\)$/.test(m.name) || m.source === "custom feat",
@@ -41334,9 +41383,7 @@ function cfSkillNote(c, k) {
 // Passive scores, saving throws and skills grouped by ability.
 function CfChecks({ m, c, heads }) {
   const dz = pr(),
-    saveNotes = [...m.traits, ...m.features]
-      .filter((t) => /advantage on (saving throws|saves)/i.test(t.summary))
-      .map((t) => `${t.name}: ${t.summary.split(/(?<=\.)\s/)[0]}`),
+    saveNotes = cfSaveNotes(m),
     mark = (lv) =>
       lv === "expert" ? "e" : lv === "prof" ? "p" : lv === "half" ? "h" : "";
   return cfH(
@@ -41960,29 +42007,9 @@ function CfSlotMini({ m, play }) {
       })
     : null;
 }
-// Actions in combat: Attack, Cast a Spell, Bonus Action, Reaction.
-function CfActs({ m, c, setPlay, casters, onEdit }) {
-  const play = c.play,
-    full = casters.some((x) => {
-      const id = x.classId;
-      return id !== "paladin" && id !== "ranger";
-    }),
-    [castOpen, setCastOpen] = Z.useState(() => {
-      try {
-        const v = localStorage.getItem("cf.castOpen");
-        return v === null ? full : v === "1";
-      } catch {
-        return full;
-      }
-    }),
-    togCast = () => {
-      const v = !castOpen;
-      setCastOpen(v);
-      try {
-        localStorage.setItem("cf.castOpen", v ? "1" : "0");
-      } catch {}
-    },
-    feats = [];
+// Features that take an action, bonus action or reaction (Play sheet and paper sheet).
+function cfActFeats(m) {
+  const feats = [];
   for (const f of [...m.features, ...m.traits]) {
     const b =
       Ly(f.summary) ?? (/^Channel Divinity:/.test(f.name) ? "action" : null);
@@ -42018,6 +42045,37 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
         meta: f.summary,
       });
   }
+  return feats;
+}
+// Racial and class notes about saving throws, e.g. Dwarven Resilience.
+function cfSaveNotes(m) {
+  return [...m.traits, ...m.features]
+    .filter((t) => /advantage on (saving throws|saves)/i.test(t.summary))
+    .map((t) => `${t.name}: ${t.summary.split(/(?<=\.)\s/)[0]}`);
+}
+// Actions in combat: Attack, Cast a Spell, Bonus Action, Reaction.
+function CfActs({ m, c, setPlay, casters, onEdit }) {
+  const play = c.play,
+    full = casters.some((x) => {
+      const id = x.classId;
+      return id !== "paladin" && id !== "ranger";
+    }),
+    [castOpen, setCastOpen] = Z.useState(() => {
+      try {
+        const v = localStorage.getItem("cf.castOpen");
+        return v === null ? full : v === "1";
+      } catch {
+        return full;
+      }
+    }),
+    togCast = () => {
+      const v = !castOpen;
+      setCastOpen(v);
+      try {
+        localStorage.setItem("cf.castOpen", v ? "1" : "0");
+      } catch {}
+    },
+    feats = cfActFeats(m);
   const fcards = (b) =>
       feats
         .filter((f) => f.bucket === b)
@@ -42877,7 +42935,7 @@ function Ow({
                   l.jsx("h3", {
                     children: l.jsx($, {
                       id: "features",
-                      children: "Features & traits",
+                      children: "Features and traits",
                     }),
                   }),
                   l.jsx("ul", {

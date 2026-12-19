@@ -10,7 +10,16 @@
 - **Cast a Spell** opens and closes (open for full casters, closed for Paladins and Rangers, then remembered). Its heading shows your slots. Spells are grouped into Damage, Healing & buffs, Debuffs & control and Utility; Damage and Healing start open, and a closed group lists its spells. Concentration spells are tagged C. Cantrips roll straight away; slot spells have a Cast button that asks which slot to use, with Undo, as before. Bonus-action and reaction spells (Healing Word, Shield) are listed under Bonus Action and Reaction.
 - Homebrew spells have a new **Kind of spell** field that picks their Cast a Spell group; left blank, healing spells go under Healing, spells with dice under Damage, and the rest under Utility.
 - **Phone:** the header stays small. A dock at the bottom switches between Turn, Checks, Spells, Gear and Story, with the dice bar just above it. The AC and HP strip stays pinned at the top. Turn starts with Inspiration, Rest and Level up; Checks has the ability plates in a 3 × 2 grid, passive scores, saving throws and the grouped skills (no check buttons and no empty Constitution group).
-- Works in light and dark mode. The paper sheet is unchanged.
+- Works in light and dark mode.
+- The Traits & story view heading reads **Features and traits**, as on paper.
+
+### Paper sheet matches the Play sheet
+- Page 1 has a new **Bonus actions & reactions** panel: class features (Cunning Action, Second Wind, Uncanny Dodge…), bonus-action and reaction spells (up to six, marked C for concentration), and Opportunity attack.
+- Racial save notes (Dwarven Resilience, Fey Ancestry, Brave) are printed under the saving throws, and skill notes such as "Disadvantage: chain mail" next to Stealth.
+- Skills are grouped by ability, in the Play sheet's order, instead of A–Z with an ability tag.
+- "Limited-use features" is now **Limited uses**, as on the Play sheet.
+- Page 1 Notes fills the space that is left, so page 1 stays one page.
+- Fixed: on the Full-text spell pages, the spell level bars printed dark text on the dark bar.
 
 ### New look: Heraldry
 - One colour system across the app. Light mode: cool stone background, off-white panels, near-black ink, deep blue for actions and links. Dark mode: the same scheme at night, navy with brighter blue. The old cream-and-gold palette is gone from the screens. The paper sheet keeps its parchment look and prints exactly as before.

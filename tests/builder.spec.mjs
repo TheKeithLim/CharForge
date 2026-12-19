@@ -248,3 +248,26 @@ test("paper sheet: a Cleric's spell page counts prepared spells, has no prep box
   await expect(p3.locator(".pp-spell .pp-box")).toHaveCount(0);
   await expect(p3.locator(".pp-spell").filter({ has: page.locator("h4 em", { hasText: "Bless" }) }).locator(".pp-spell-src")).toHaveText("Life Domain, always prepared");
 });
+
+test("paper sheet page 1 matches the play sheet: skills by ability, save and skill notes, bonus actions and reactions", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Life Cleric" }).first().click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  await page.evaluate(() => localStorage.setItem("character-forge.print.v1", JSON.stringify({ spellText: true })));
+  await page.goto(`./#/print/${id}`);
+  await page.reload();
+  const p1 = page.locator('section.pp[aria-label="Page 1"]');
+  await expect(p1.locator(".pp-skills .pp-skgrp")).toHaveText(["Strength", "Dexterity", "Intelligence", "Wisdom", "Charisma"]);
+  await expect(p1.locator(".pp-skills li", { hasText: "Stealth" })).toContainText("Disadvantage: chain mail");
+  await expect(p1).toContainText("Dwarven Resilience: Advantage on saves against poison");
+  await expect(p1.locator("h3", { hasText: "Limited uses" })).toHaveCount(0);
+  const acts = p1.locator(".pp-turnacts");
+  await expect(acts.locator("h3")).toHaveText("Bonus actions & reactions");
+  await expect(acts).toContainText("Healing Word");
+  await expect(acts).toContainText("Opportunity attack");
+  // Full-text spell level bars: white text on the ink bar.
+  const bar = page.locator(".pp-st-level").first();
+  await expect(bar).toHaveText("Cantrips");
+  expect(await bar.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(255, 255, 255)");
+});
