@@ -41837,74 +41837,6 @@ function CfSide({ m, c, setPlay, casters, setV }) {
     cfH(
       "div",
       { className: "cf-resscroll" },
-    cfH(
-      "section",
-      { className: "cf-panel cf-res" },
-      l.jsx("h2", {
-        children: l.jsx($, { id: "resources", mark: !1, children: "Resources" }),
-      }),
-      hasSlots && l.jsx(vw, { d: m, play, setPlay }),
-      hasRes &&
-        cfH(
-          "div",
-          { className: "cf-uses" },
-          l.jsx("p", {
-            className: "small slot-head",
-            children: l.jsx("strong", { children: "Limited uses" }),
-          }),
-          l.jsx(bw, { d: m, play, setPlay }),
-        ),
-      !hasSlots &&
-        !hasRes &&
-        l.jsx("p", {
-          className: "muted small",
-          children:
-            "Nothing to track yet. Spell slots and limited-use features appear here.",
-        }),
-      cfH(
-        "div",
-        { className: "cf-restbar" },
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("short"),
-          title: "About an hour: spend hit dice, recharge some features",
-          children: "☾ Short rest",
-        }),
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("long"),
-          title: "A night's sleep: restore HP, slots and features",
-          children: "☀ Long rest",
-        }),
-      ),
-      (m.spellcastings.length > 0 || play.concentration) &&
-        l.jsx("p", {
-          className: `cf-conc ${play.concentration ? "on" : ""}`,
-          children: play.concentration
-            ? l.jsxs(l.Fragment, {
-                children: [
-                  l.jsx($, {
-                    id: "concentration",
-                    mark: !1,
-                    children: "Concentrating",
-                  }),
-                  " on ",
-                  l.jsx("strong", { children: play.concentration }),
-                  ". Taking damage means a CON save. ",
-                  l.jsx("button", {
-                    type: "button",
-                    className: "link",
-                    onClick: () =>
-                      setPlay((q) => ({ ...q, concentration: null })),
-                    children: "End it",
-                  }),
-                ],
-              })
-            : "Concentrating on: nothing",
-        }),
-    ),
     m.spellcastings.length > 0 &&
       cfH(
         "section",
@@ -41977,6 +41909,74 @@ function CfSide({ m, c, setPlay, casters, setV }) {
           );
         }),
       ),
+    cfH(
+      "section",
+      { className: "cf-panel cf-res" },
+      l.jsx("h2", {
+        children: l.jsx($, { id: "resources", mark: !1, children: "Resources" }),
+      }),
+      hasSlots && l.jsx(vw, { d: m, play, setPlay }),
+      hasRes &&
+        cfH(
+          "div",
+          { className: "cf-uses" },
+          l.jsx("p", {
+            className: "small slot-head",
+            children: l.jsx("strong", { children: "Limited uses" }),
+          }),
+          l.jsx(bw, { d: m, play, setPlay }),
+        ),
+      !hasSlots &&
+        !hasRes &&
+        l.jsx("p", {
+          className: "muted small",
+          children:
+            "Nothing to track yet. Spell slots and limited-use features appear here.",
+        }),
+      cfH(
+        "div",
+        { className: "cf-restbar" },
+        l.jsx("button", {
+          type: "button",
+          className: "btn",
+          onClick: () => cfAct("short"),
+          title: "About an hour: spend hit dice, recharge some features",
+          children: "☾ Short rest",
+        }),
+        l.jsx("button", {
+          type: "button",
+          className: "btn",
+          onClick: () => cfAct("long"),
+          title: "A night's sleep: restore HP, slots and features",
+          children: "☀ Long rest",
+        }),
+      ),
+      (m.spellcastings.length > 0 || play.concentration) &&
+        l.jsx("p", {
+          className: `cf-conc ${play.concentration ? "on" : ""}`,
+          children: play.concentration
+            ? l.jsxs(l.Fragment, {
+                children: [
+                  l.jsx($, {
+                    id: "concentration",
+                    mark: !1,
+                    children: "Concentrating",
+                  }),
+                  " on ",
+                  l.jsx("strong", { children: play.concentration }),
+                  ". Taking damage means a CON save. ",
+                  l.jsx("button", {
+                    type: "button",
+                    className: "link",
+                    onClick: () =>
+                      setPlay((q) => ({ ...q, concentration: null })),
+                    children: "End it",
+                  }),
+                ],
+              })
+            : "Concentrating on: nothing",
+        }),
+    ),
     ),
   );
 }

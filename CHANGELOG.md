@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Play sheet
+- The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
+
 ### Paper sheet
 - Pages are plain white (no parchment), so the **Save ink** option is gone.
 - Paper defaults to **A4**. Letter is still in the Paper menu, and a size you pick is remembered.
