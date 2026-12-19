@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Play sheet, wide screens: in a short window the Resources column was cut off below Spellcasting, and at the bottom of the page it slid up and hid the AC/HP strip. The strip now stays at the top of the column, and the panels under it scroll on their own when they don't fit. The column stops above the dice bar.
+
 ### Play sheet redesigned
 - **Header:** a large portrait and name (the name shrinks to fit, then wraps), with race, class and level, background and alignment under it. On wide screens the six abilities sit at the right as plates: the full ability name in its colour, the modifier large with a simple icon (arm, arrow, heart, book, eye, mask), and the score. Tap a plate to roll that ability check. Your class's key abilities get a small "Key" tag.
 - **Views:** Turn, Spells, Gear and Traits & story, as tabs under the header (the last view is remembered). Inspiration, Rest, Level up and a ⋯ menu (Edit in builder, Print, Export) sit at the right of the tabs.
