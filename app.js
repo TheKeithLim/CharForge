@@ -25338,6 +25338,29 @@ function ea({
 const rv = (n) => n.currentTarget.focus();
 function Jn(n) {
   const o = n.currentTarget.querySelector(":scope > .tip");
+  // Inside a scrolling panel (the Play sheet's Resources column) a tip would be clipped:
+  // place it on the screen instead, under (or over) the term.
+  if (o && o.closest(".cf-resscroll")) {
+    const t = n.currentTarget;
+    o.style.position = "fixed";
+    o.style.marginLeft = "0px";
+    o.style.visibility = "hidden";
+    requestAnimationFrame(() => {
+      const br = t.getBoundingClientRect(),
+        u = o.getBoundingClientRect(),
+        c = 8,
+        tray = document.querySelector(".roll-tray"),
+        floor = tray ? tray.getBoundingClientRect().top : window.innerHeight,
+        below = br.bottom + 6 + u.height <= floor - c;
+      o.style.left = `${Math.max(c, Math.min(br.left, window.innerWidth - u.width - c))}px`;
+      o.style.top = `${below ? br.bottom + 6 : Math.max(c, br.top - u.height - 6)}px`;
+      o.style.right = "auto";
+      o.style.bottom = "auto";
+      o.style.transform = "none";
+      o.style.visibility = "";
+    });
+    return;
+  }
   o &&
     ((o.style.marginLeft = "0px"),
     requestAnimationFrame(() => {
@@ -35142,6 +35165,7 @@ function fw(n, o, u = ia()) {
       hitDiceUsed: d,
       slotsUsed: [],
       used: {},
+      portent: [],
       deathSaves: { success: 0, fail: 0 },
       concentration: null,
     },
@@ -35446,8 +35470,8 @@ function Nv({ name: n, max: o, used: u, onChange: c, rest: d, small: h = !1 }) {
               ? `${n} box ${N + 1}: used. Click to undo`
               : `${n} box ${N + 1}: available. Click to mark it used`,
             title: x
-              ? `Used. Clears after ${d}. Click to undo.`
-              : "Available. Click it when you use it.",
+              ? `${n}: used. Comes back after ${d}. Tap to undo.`
+              : `${n}: available. Tap it when you use it.`,
             onClick: () => c(x ? u - 1 : u + 1),
             children: x && l.jsx("span", { "aria-hidden": !0, children: "✕" }),
           },
@@ -35551,21 +35575,122 @@ function vw({ d: n, play: o, setPlay: u }) {
     ],
   });
 }
+// The feature a limited-use resource comes from, for its hover text.
+const cfResFeat = (m, r) =>
+  [...m.features, ...m.traits].find(
+    (f) => f.name === r.name || r.name.startsWith(f.name + " ") || f.name.startsWith(r.name),
+  );
+// Diviner's Portent: write down (or roll) the d20s after a long rest, then use them one by one.
+function CfPortent({ c, play, setPlay, left }) {
+  const vals = Array.from({ length: left }, (_, i) => play.portent?.[i] ?? null),
+    set = (i, v) =>
+      setPlay((q) => {
+        const a = Array.from({ length: left }, (_, k) => q.portent?.[k] ?? null);
+        a[i] = v;
+        return { ...q, portent: a };
+      }),
+    use = (i) =>
+      setPlay((q) => {
+        const a = Array.from({ length: left }, (_, k) => q.portent?.[k] ?? null);
+        a.splice(i, 1);
+        return { ...oc(q, c.name, c.max - left + 1), portent: a };
+      });
+  return l.jsxs("div", {
+    className: "cf-portent",
+    role: "group",
+    "aria-label": `Portent: ${left} of ${c.max} left`,
+    children: [
+      ...vals.map((v, i) =>
+        l.jsx(
+          "div",
+          {
+            className: `cf-pd ${v ? "set" : ""}`,
+            children:
+              v
+                ? [
+                    l.jsx("b", { "aria-label": `Portent die ${i + 1}: ${v}`, children: v }, "v"),
+                    l.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        className: "btn small",
+                        title: `Use the ${v}: replace one attack, save or check you can see`,
+                        onClick: () => use(i),
+                        children: "Use",
+                      },
+                      "u",
+                    ),
+                  ]
+                : [
+                    l.jsx(
+                      "input",
+                      {
+                        type: "number",
+                        min: 1,
+                        max: 20,
+                        inputMode: "numeric",
+                        placeholder: "d20",
+                        "aria-label": `Portent die ${i + 1}: what you rolled`,
+                        onKeyDown: (e) => {
+                          if (e.key !== "Enter") return;
+                          const n = Math.round(Number(e.currentTarget.value));
+                          n >= 1 && n <= 20 && set(i, n);
+                        },
+                        onBlur: (e) => {
+                          const n = Math.round(Number(e.currentTarget.value));
+                          n >= 1 && n <= 20 && set(i, n);
+                        },
+                      },
+                      "i",
+                    ),
+                    l.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        className: "btn small ghost",
+                        title: "Roll a d20 for this Portent die",
+                        onClick: () => set(i, 1 + Math.floor(Math.random() * 20)),
+                        children: "Roll",
+                      },
+                      "r",
+                    ),
+                  ],
+          },
+          i,
+        ),
+      ),
+      left === 0 &&
+        l.jsx("span", { className: "muted small", children: "All used. Roll new ones after a long rest." }),
+    ],
+  });
+}
 function bw({ d: n, play: o, setPlay: u }) {
   return l.jsx("ul", {
     className: "resources",
     children: n.resources
       .filter((c) => !kv(c.name))
       .map((c) => {
-        const d = Rm(o, c.name, c.max);
+        const d = Rm(o, c.name, c.max),
+          f = cfResFeat(n, c),
+          nm = [c.name, c.die ? ` (${c.die})` : ""];
         return l.jsxs(
           "li",
           {
+            className: c.name === "Portent dice" ? "cf-portent-li" : void 0,
             children: [
-              l.jsxs("span", {
-                children: [c.name, c.die ? ` (${c.die})` : ""],
+              l.jsx("span", {
+                className: "cf-resname",
+                children: f?.summary
+                  ? l.jsx($, {
+                      entry: { title: f.name, text: f.summary, page: f.page },
+                      mark: !1,
+                      children: nm,
+                    })
+                  : nm,
               }),
-              c.max > 10
+              c.name === "Portent dice"
+                ? l.jsx(CfPortent, { c, play: o, setPlay: u, left: d })
+                : c.max > 10
                 ? l.jsx(jm, {
                     max: c.max,
                     left: d,
@@ -41674,14 +41799,17 @@ const cfViews = [
   ["checks", "Checks", "◆"],
   ["spells", "Spells", "✦"],
   ["gear", "Gear", "🎒"],
-  ["story", "Traits & story", "✎", "Story"],
+  ["features", "Features", "📜"],
+  ["story", "Story", "✎"],
 ];
+// Phones have room for five dock buttons: Features there also shows the story below it.
 // PC: tabs under the header. Phone: the same views in a dock at the bottom.
 function CfViewTabs({ v, setV, sp, dock, children }) {
   const list = cfViews.filter(
-    ([k]) => (k !== "spells" || sp) && (dock || k !== "checks"),
+    ([k]) => (k !== "spells" || sp) && (dock || k !== "checks") && (!dock || k !== "story"),
   );
-  const on = (k) => v === k || (!dock && k === "turn" && v === "checks");
+  const on = (k) =>
+    v === k || (!dock && k === "turn" && v === "checks") || (dock && k === "features" && v === "story");
   return cfH(
     "nav",
     { className: `${dock ? "cf-dock" : "cf-vbar"} no-print`, "aria-label": "Sheet views" },
@@ -41968,24 +42096,6 @@ function CfSide({ m, c, setPlay, casters, setV }) {
           children:
             "Nothing to track yet. Spell slots and limited-use features appear here.",
         }),
-      cfH(
-        "div",
-        { className: "cf-restbar" },
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("short"),
-          title: "About an hour: spend hit dice, recharge some features",
-          children: "☾ Short rest",
-        }),
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("long"),
-          title: "A night's sleep: restore HP, slots and features",
-          children: "☀ Long rest",
-        }),
-      ),
       !isCaster && play.concentration && conc,
     ),
     ),
@@ -42369,6 +42479,52 @@ function CfName({ text }) {
   }, [text]);
   return l.jsx("h1", { ref: r, className: "cf-name", children: text });
 }
+// Play sheet portrait: tap it to upload a new one (stored and synced like the builder's).
+function CfPortrait({ c, update }) {
+  const [err, setErr] = Z.useState(""),
+    has = !!c.details.portrait,
+    pick = async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      if (!/^image\//.test(f.type)) {
+        setErr("That file isn't a picture.");
+        return;
+      }
+      try {
+        const data = await Zj(f);
+        (update((T) => ({ details: { ...T.details, portrait: data } })), setErr(""));
+      } catch {
+        setErr("Couldn't read that picture. Try another one.");
+      }
+    };
+  return l.jsxs("label", {
+    className: `cf-portbtn no-print-hint ${has ? "" : "empty"}`,
+    title: has ? "Tap to change the portrait" : "Tap to add a portrait",
+    children: [
+      has
+        ? l.jsx("img", {
+            className: "sheet-portrait",
+            src: c.details.portrait,
+            alt: `Portrait of ${c.name || "your hero"}`,
+          })
+        : l.jsx("span", {
+            className: "sheet-portrait cf-noport",
+            "aria-hidden": !0,
+            children: (c.name || "?").trim().charAt(0).toUpperCase(),
+          }),
+      l.jsx("span", { className: "cf-porthint", "aria-hidden": !0, children: has ? "Change" : "Add photo" }),
+      l.jsx("input", {
+        type: "file",
+        accept: "image/*",
+        className: "cf-portin",
+        "aria-label": has ? "Change portrait" : "Add a portrait",
+        onChange: pick,
+      }),
+      err && l.jsx("span", { className: "cf-porterr", role: "alert", children: err }),
+    ],
+  });
+}
 function Rw(n) {
   return l.jsx(ow, { children: l.jsx(Ow, { ...n }) });
 }
@@ -42567,22 +42723,26 @@ function Ow({
       l.jsxs("header", {
         className: "sheet-head cf-head",
         children: [
-          n.details.portrait
-            ? l.jsx("img", {
-                className: "sheet-portrait",
-                src: n.details.portrait,
-                alt: `Portrait of ${n.name}`,
-              })
-            : l.jsx("span", {
-                className: "sheet-portrait cf-noport",
-                "aria-hidden": !0,
-                children: (n.name || "?").trim().charAt(0).toUpperCase(),
-              }),
+          l.jsx(CfPortrait, { c: n, update: o }),
           l.jsxs("div", {
             className: "sheet-title",
             children: [
               l.jsx(CfName, { text: n.name || "Unnamed hero" }),
-              l.jsx("p", { className: "cf-sub", children: sub.join(" · ") }),
+              l.jsxs("p", {
+                className: "cf-sub",
+                children: [
+                  sub.join(" · "),
+                  " · ",
+                  l.jsx("button", {
+                    type: "button",
+                    className: "link cf-storylink no-print",
+                    onClick: () => {
+                      (setV("story"), window.scrollTo({ top: 0 }));
+                    },
+                    children: "Story ›",
+                  }),
+                ],
+              }),
             ],
           }),
           l.jsx(CfPlates, { m }),
@@ -42976,11 +43136,11 @@ function Ow({
               }),
           ],
         }),
-      v === "story" &&
+      (v === "story" || v === "features") &&
         l.jsxs("div", {
-          className: "cf-view cf-vstory",
+          className: `cf-view cf-vstory cf-vv-${v}`,
           children: [
-              l.jsxs("div", {
+              v === "features" && l.jsxs("div", {
                 id: "sec-features",
                 className: "box cf-t-features",
                 children: [
@@ -43052,7 +43212,7 @@ function Ow({
                 ],
               }),
               l.jsxs("div", {
-                className: "sheet-story",
+                className: `sheet-story ${v === "features" ? "cf-story-tail" : ""}`,
                 children: [
                   l.jsx(CfNotes, { c: n, update: o }),
                   l.jsxs("div", {

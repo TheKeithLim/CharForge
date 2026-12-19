@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Play sheet: portrait, story, resources
+- The portrait is bigger (124px on PC, 72px on phones, up from 32px). Tap it to add or change a photo.
+- A **Story ›** link beside the class line opens the story.
+- **Features** and **Story** are separate views on PC. The phone dock keeps five buttons: Features shows features with the story below.
+- Short rest and Long rest buttons are gone from Resources; **Rest ▾** at the top does both.
+- Phone: the small HP strip at the top of Resources is gone (the pinned strip already shows HP).
+- Resource names (Arcane Recovery, Channel Divinity…) show the feature's summary on hover or tap.
+- Diviners: Portent dice have number fields. Type the d20 you rolled (or tap Roll), then **Use** when you replace a roll. A long rest clears them.
+
 ### Play sheet
 - AC, hit points, Initiative, Speed and Proficiency numbers are a size larger (PC band and phone strip).
 - Phone: there was a second set of Amount / Damage / Heal under the pinned strip. Now the pinned strip is the one place for them, and it gains Temp HP. The band below keeps hit dice, the −5 … +5 steps and death saves.

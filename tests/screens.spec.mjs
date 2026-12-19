@@ -242,7 +242,7 @@ test("Notes comes before Personality traits", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
-  await view(page, "Traits & story");
+  await view(page, "Story");
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
   expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
 });
@@ -256,7 +256,7 @@ test("phone: the dock switches between the sheet's views", async ({ browser }) =
     ["Checks", ".cf-colchecks .cf-plates"],
     ["Spells", "#sec-spells"],
     ["Gear", "#sec-gear"],
-    ["Story", ".sheet-story"],
+    ["Features", "#sec-features"],
     ["Turn", ".cf-colact"],
   ]) {
     await dock.getByRole("tab", { name, exact: true }).click();
@@ -345,4 +345,75 @@ test("phone: one place for damage and healing, with Temp HP in the pinned strip"
   await page.locator(".cf-vctl").getByRole("button", { name: "Temp HP" }).click();
   await expect(page.locator(".cf-vitals .cf-vtemp")).toHaveText(" +4");
   await ctx.close();
+});
+
+test("Features and Story are separate views on PC; the phone's Features view also holds the story", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  await expect(page.locator("#sec-features")).toBeVisible();
+  await expect(page.locator(".sheet-story")).toBeHidden();
+  await view(page, "Story");
+  await expect(page.locator(".sheet-story")).toBeVisible();
+  await expect(page.locator("#sec-features")).toHaveCount(0);
+  // The Story link beside the name opens the story.
+  await view(page, "Turn");
+  await page.getByRole("button", { name: "Story ›" }).click();
+  await expect(page.locator(".sheet-story")).toBeVisible();
+  await page.close();
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph);
+  await go(ph, `#/sheet/${pid}`);
+  const dock = ph.locator(".cf-dock");
+  await expect(dock.getByRole("tab")).toHaveText([/Turn/, /Checks/, /Spells/, /Gear/, /Features/]);
+  await dock.getByRole("tab", { name: "Features", exact: true }).click();
+  await expect(ph.locator("#sec-features")).toBeVisible();
+  await expect(ph.locator(".sheet-story")).toBeVisible();
+});
+
+test("Play sheet: tap the portrait to upload one; no rest buttons or second HP strip duplicated", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await expect(page.locator(".cf-restbar")).toHaveCount(0);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".cf-head img.sheet-portrait")).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0].details.portrait);
+  expect(saved).toMatch(/^data:image\//);
+  await page.close();
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph);
+  await go(ph, `#/sheet/${pid}`);
+  await ph.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(ph.locator(".cf-colres .cf-hpmini")).toBeHidden();
+});
+
+test("Diviner: Portent keeps the rolled d20s until used or a long rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const id = await page.evaluate(() => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    cs[0].level = 3;
+    cs[0].subclassId = "divination";
+    localStorage.setItem(k, JSON.stringify(cs));
+    return cs[0].id;
+  });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  const row = page.locator(".cf-portent");
+  await expect(row.locator("input")).toHaveCount(2);
+  await row.locator("input").first().fill("17");
+  await row.locator("input").first().press("Enter");
+  await expect(row.locator(".cf-pd.set b")).toHaveText("17");
+  await row.getByRole("button", { name: "Use" }).click();
+  await expect(row.locator("input")).toHaveCount(1);
+  // Hover text on the resource name comes from the feature.
+  await page.locator(".cf-res .cf-resname .term-btn", { hasText: "Portent" }).hover();
+  await expect(page.locator(".cf-res .cf-resname .tip").last()).toContainText("roll two d20s");
 });

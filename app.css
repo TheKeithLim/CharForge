@@ -10286,3 +10286,161 @@ html:root .cf-play .cf-band .vt > span {
     font-size: 1.25rem;
   }
 }
+/* Phone: the pinned strip already shows AC and HP */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-colres > .cf-hpmini {
+    display: none;
+  }
+}
+/* Portent: the rolled d20s under the name, each with Use */
+html:root .cf-play .cf-res .resources li.cf-portent-li {
+  grid-template-columns: 1fr auto;
+}
+html:root .cf-play .cf-portent {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+html:root .cf-play .cf-pd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+}
+html:root .cf-play .cf-pd.set {
+  border-style: solid;
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-pd b {
+  font: 700 20px/1 var(--sans);
+  min-width: 1.4em;
+  text-align: center;
+}
+html:root .cf-play .cf-pd input {
+  width: 52px;
+  height: 30px;
+  padding: 0 6px;
+}
+html:root .cf-play .cf-pd .btn {
+  min-height: 30px;
+  padding: 0 10px;
+}
+/* Features view: on PC the story has its own tab; on phones it follows the features */
+@media (min-width: 721px) {
+  html:root .cf-play .cf-vstory .sheet-story.cf-story-tail {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-story-tail {
+    margin-top: 18px;
+  }
+}
+/* Portrait: larger, and tap to upload */
+html:root .cf-play .cf-portbtn {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  border-radius: 50%;
+  display: block;
+}
+html:root .cf-play .cf-head .sheet-portrait {
+  width: 124px;
+  height: 124px;
+}
+html:root .cf-play .cf-noport {
+  font-size: 54px;
+}
+html:root .cf-play .cf-portin {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+html:root .cf-play .cf-porthint {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  font: 700 11px var(--sans);
+  white-space: nowrap;
+  background: var(--azure);
+  color: var(--band);
+  border-radius: 10px;
+  padding: 2px 8px;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+html:root .cf-play .cf-portbtn:hover .cf-porthint,
+html:root .cf-play .cf-portbtn:focus-within .cf-porthint,
+html:root .cf-play .cf-portbtn.empty .cf-porthint {
+  opacity: 1;
+}
+html:root .cf-play .cf-portbtn:focus-within {
+  outline: 2px solid var(--azure);
+  outline-offset: 3px;
+}
+html:root .cf-play .cf-portbtn:hover .sheet-portrait {
+  filter: brightness(0.92);
+}
+html:root .cf-play .cf-porterr {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--gules);
+  white-space: nowrap;
+}
+html:root .cf-play .cf-storylink {
+  font: inherit;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-head .sheet-portrait {
+    width: 72px;
+    height: 72px;
+    font-size: 30px;
+  }
+  html:root .cf-play .cf-porthint {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+}
+@media (hover: none) {
+  /* Touch: always show the hint, since there's no hover */
+  html:root .cf-play .cf-porthint {
+    opacity: 1;
+  }
+}
+html:root .cf-play label.cf-portbtn,
+html:root body:has(.sheet) label.cf-portbtn {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  display: block;
+}
+html:root .cf-play .cf-porthint {
+  color: #fff;
+}
+@media screen {
+  html:root[data-theme="dark"] .cf-play .cf-porthint {
+    color: var(--band);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:root:not([data-theme]) .cf-play .cf-porthint {
+    color: var(--band);
+  }
+}
