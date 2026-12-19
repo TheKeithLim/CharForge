@@ -8731,11 +8731,11 @@ html:root .cf-play .cf-sub {
 }
 html:root .cf-play .cf-plates {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 html:root .cf-play .cf-plate {
-  width: 108px;
+  width: 94px;
   flex: none;
   display: block;
   text-align: left;
@@ -8746,7 +8746,7 @@ html:root .cf-play .cf-plate {
   border: 1px solid var(--line);
   border-left: 5px solid var(--t);
   border-radius: 3px 8px 8px 3px;
-  padding: 8px 10px;
+  padding: 6px 9px;
 }
 html:root .cf-play .cf-plate:hover {
   border-color: var(--t);
@@ -8757,7 +8757,7 @@ html:root .cf-play .cf-plate:focus-visible {
 }
 html:root .cf-play .cf-plate .h {
   display: block;
-  font: 700 13px var(--sans);
+  font: 700 12px var(--sans);
   color: var(--t);
 }
 html:root .cf-play .cf-plate .mr {
@@ -8767,19 +8767,19 @@ html:root .cf-play .cf-plate .mr {
   gap: 8px;
 }
 html:root .cf-play .cf-plate b {
-  font: 700 44px/1 var(--sans);
+  font: 700 38px/1 var(--sans);
   color: var(--ink);
   margin: 2px 0;
 }
 html:root .cf-play .cf-plate svg.cf-ic {
-  width: 32px;
-  height: 32px;
+  width: 27px;
+  height: 27px;
 }
 html:root .cf-play .cf-plate .sc {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 html:root .cf-play .cf-plate .sc em {
@@ -9868,4 +9868,34 @@ html:root .cf-play .cf-vstory .sheet-story #sec-notes {
   body:has(.cf-play) {
     padding-bottom: 130px;
   }
+}
+/* Play sheet resources column: the HP strip stays at the top, the panels scroll under it */
+html:root .cf-play .cf-resscroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+@media (min-width: 1181px) {
+  html:root .cf-play .cf-colres {
+    overflow: hidden;
+  }
+  html:root .cf-play .cf-colres > .cf-hpmini {
+    flex: none;
+  }
+  html:root .cf-play .cf-resscroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    scrollbar-width: thin;
+    padding: 0 2px 2px;
+    margin: 0 -2px;
+  }
+}
+/* Paper sheet: plain white pages, no parchment (it was a lot of ink) */
+html:root .print-view {
+  --pp-fill: transparent;
+}
+html:root .print-view .pp {
+  background: #fff;
 }

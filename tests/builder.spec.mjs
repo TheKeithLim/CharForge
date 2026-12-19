@@ -271,3 +271,28 @@ test("paper sheet page 1 matches the play sheet: skills by ability, save and ski
   await expect(bar).toHaveText("Cantrips");
   expect(await bar.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(255, 255, 255)");
 });
+
+test("paper sheet: white pages, A4 by default, no Save ink, Notes under Equipment", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".cf-starter", { hasText: "Life Cleric" }).click();
+  await page.waitForURL(/#\/build\//);
+  const id = (await storage(page, CHARS))[0].id;
+  // An old saved setting with Letter (saved before A4 was the default) gives way to A4.
+  await page.evaluate(() => localStorage.setItem("character-forge.print.v1", JSON.stringify({ paper: "letter", inkSave: true })));
+  await page.goto(`./#/print/${id}`);
+  await page.reload();
+  await expect(page.locator(".print-toolbar select").last()).toHaveValue("a4");
+  await expect(page.getByLabel(/Save ink/)).toHaveCount(0);
+  await expect(page.locator(".print-view")).not.toHaveClass(/ink-save/);
+  for (const pg of await page.locator("section.pp").all()) {
+    expect(await pg.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).backgroundImage])).toEqual(["rgb(255, 255, 255)", "none"]);
+  }
+  const cols = page.locator('section.pp[aria-label="Page 1"] .pp-grid3 > .pp-col');
+  await expect(cols.nth(2).locator("h3")).toContainText(["Equipment", "Notes"]);
+  await expect(cols.nth(1).locator("h3", { hasText: "Notes" })).toHaveCount(0);
+  await expect(cols.nth(2).locator(".pp-inv .pp-line")).toHaveCount(10);
+  // A picked paper size is kept.
+  await page.locator(".print-toolbar select").last().selectOption("letter");
+  await page.reload();
+  await expect(page.locator(".print-toolbar select").last()).toHaveValue("letter");
+});
