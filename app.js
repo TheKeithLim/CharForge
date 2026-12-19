@@ -35434,19 +35434,20 @@ function Nv({ name: n, max: o, used: u, onChange: c, rest: d, small: h = !1 }) {
       className: `slot-tiles ${h ? "small" : ""}`,
       role: "group",
       "aria-label": `${n}: ${u} used, ${o - u} available`,
+      // Available ones first, used ones at the end (box k from the right is the k-th used).
       children: Array.from({ length: o }, (y, N) => {
-        const x = N < u;
+        const x = N >= o - u;
         return l.jsx(
           "button",
           {
             type: "button",
-            className: `slot-tile ${x ? "used" : "open"} ${b === N ? "pop" : ""}`,
+            className: `slot-tile ${x ? "used" : "open"} ${b === o - 1 - N ? "pop" : ""}`,
             "aria-label": x
               ? `${n} box ${N + 1}: used. Click to undo`
               : `${n} box ${N + 1}: available. Click to mark it used`,
             title: x
               ? `Used. Clears after ${d}. Click to undo.`
-              : "Available. Click to fill it in when you use it.",
+              : "Available. Click it when you use it.",
             onClick: () => c(x ? u - 1 : u + 1),
             children: x && l.jsx("span", { "aria-hidden": !0, children: "✕" }),
           },
@@ -41826,61 +41827,9 @@ function CfSide({ m, c, setPlay, casters, setV }) {
         raf && cancelAnimationFrame(raf));
     };
   }, []);
-  return cfH(
-    "aside",
-    {
-      ref,
-      className: `cf-colres ${off ? "scrolled" : ""}`,
-      "aria-label": "Resources",
-    },
-    off && l.jsx(CfHpMini, { m, play, setPlay }),
-    cfH(
-      "div",
-      { className: "cf-resscroll" },
-    cfH(
-      "section",
-      { className: "cf-panel cf-res" },
-      l.jsx("h2", {
-        children: l.jsx($, { id: "resources", mark: !1, children: "Resources" }),
-      }),
-      hasSlots && l.jsx(vw, { d: m, play, setPlay }),
-      hasRes &&
-        cfH(
-          "div",
-          { className: "cf-uses" },
-          l.jsx("p", {
-            className: "small slot-head",
-            children: l.jsx("strong", { children: "Limited uses" }),
-          }),
-          l.jsx(bw, { d: m, play, setPlay }),
-        ),
-      !hasSlots &&
-        !hasRes &&
-        l.jsx("p", {
-          className: "muted small",
-          children:
-            "Nothing to track yet. Spell slots and limited-use features appear here.",
-        }),
-      cfH(
-        "div",
-        { className: "cf-restbar" },
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("short"),
-          title: "About an hour: spend hit dice, recharge some features",
-          children: "☾ Short rest",
-        }),
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("long"),
-          title: "A night's sleep: restore HP, slots and features",
-          children: "☀ Long rest",
-        }),
-      ),
-      (m.spellcastings.length > 0 || play.concentration) &&
-        l.jsx("p", {
+  // Concentration sits with Spellcasting; characters with no spellcasting see it in Resources only while concentrating.
+  const isCaster = m.spellcastings.length > 0,
+    conc = l.jsx("p", {
           className: `cf-conc ${play.concentration ? "on" : ""}`,
           children: play.concentration
             ? l.jsxs(l.Fragment, {
@@ -41903,8 +41852,18 @@ function CfSide({ m, c, setPlay, casters, setV }) {
                 ],
               })
             : "Concentrating on: nothing",
-        }),
-    ),
+        });
+  return cfH(
+    "aside",
+    {
+      ref,
+      className: `cf-colres ${off ? "scrolled" : ""}`,
+      "aria-label": "Resources",
+    },
+    off && l.jsx(CfHpMini, { m, play, setPlay }),
+    cfH(
+      "div",
+      { className: "cf-resscroll" },
     m.spellcastings.length > 0 &&
       cfH(
         "section",
@@ -41976,7 +41935,52 @@ function CfSide({ m, c, setPlay, casters, setV }) {
             }),
           );
         }),
+        conc,
       ),
+    cfH(
+      "section",
+      { className: "cf-panel cf-res" },
+      l.jsx("h2", {
+        children: l.jsx($, { id: "resources", mark: !1, children: "Resources" }),
+      }),
+      hasSlots && l.jsx(vw, { d: m, play, setPlay }),
+      hasRes &&
+        cfH(
+          "div",
+          { className: "cf-uses" },
+          l.jsx("p", {
+            className: "small slot-head",
+            children: l.jsx("strong", { children: "Limited uses" }),
+          }),
+          l.jsx(bw, { d: m, play, setPlay }),
+        ),
+      !hasSlots &&
+        !hasRes &&
+        l.jsx("p", {
+          className: "muted small",
+          children:
+            "Nothing to track yet. Spell slots and limited-use features appear here.",
+        }),
+      cfH(
+        "div",
+        { className: "cf-restbar" },
+        l.jsx("button", {
+          type: "button",
+          className: "btn",
+          onClick: () => cfAct("short"),
+          title: "About an hour: spend hit dice, recharge some features",
+          children: "☾ Short rest",
+        }),
+        l.jsx("button", {
+          type: "button",
+          className: "btn",
+          onClick: () => cfAct("long"),
+          title: "A night's sleep: restore HP, slots and features",
+          children: "☀ Long rest",
+        }),
+      ),
+      !isCaster && play.concentration && conc,
+    ),
     ),
   );
 }
@@ -42040,7 +42044,7 @@ function CfSlotMini({ m, play }) {
             { key: n, className: "grp" },
             l.jsx("span", { className: "lv", children: n }),
             ...Array.from({ length: Math.min(mx, 6) }, (_, i) =>
-              l.jsx("i", { className: i < mx - lf ? "used" : "" }, i),
+              l.jsx("i", { className: i >= lf ? "used" : "" }, i),
             ),
             l.jsx("span", { className: "lf", children: `${lf} left` }),
           ),
@@ -42225,8 +42229,8 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
               "aria-expanded": castOpen,
               onClick: togCast,
             },
-            l.jsx("span", { className: "chev", "aria-hidden": !0, children: castOpen ? "▾" : "▸" }),
             l.jsx("h3", { children: "Cast a Spell" }),
+            l.jsx("span", { className: "chev", "aria-hidden": !0, children: castOpen ? "▾" : "▸" }),
             l.jsx("span", { className: "hint", children: "your action" }),
           ),
           l.jsx(CfSlotMini, { m, play }),
@@ -42313,9 +42317,9 @@ function CfSg({ id, title, who, list, open0, children }) {
         "aria-expanded": op,
         onClick: () => setOp(!op),
       },
-      l.jsx("span", { className: "chev", "aria-hidden": !0, children: op ? "▾" : "▸" }),
       l.jsx("span", { className: "t", children: title }),
       l.jsx("span", { className: "n", children: list.length }),
+      l.jsx("span", { className: "chev", "aria-hidden": !0, children: op ? "▾" : "▸" }),
       l.jsx("span", {
         className: "who",
         children: op ? who : list.map((s) => s.name).join(", "),

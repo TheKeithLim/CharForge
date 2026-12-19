@@ -208,7 +208,10 @@ test("spell slots toggle by tapping, with no Use 1 / Undo buttons", async ({ pag
   const box = row.locator(".slot-tile").first();
   await box.click();
   await expect(row).toContainText("1 left");
-  await row.locator(".slot-tile").first().click();
+  // Available slots come first; the used one moves to the end, and tapping it undoes.
+  await expect(row.locator(".slot-tile").first()).toHaveClass(/open/);
+  await expect(row.locator(".slot-tile").last()).toHaveClass(/used/);
+  await row.locator(".slot-tile").last().click();
   await expect(row).toContainText("2 left");
 });
 
@@ -303,4 +306,24 @@ test("short window: the resources column keeps the HP strip and scrolls to Spell
   expect((await hp.boundingBox()).y).toBeGreaterThan(60);
   expect(errors).toEqual([]);
   await page.close();
+});
+
+test("Concentrating sits in Spellcasting; non-casters see it in Resources only while concentrating", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await expect(page.locator(".cf-sc .cf-conc")).toHaveText("Concentrating on: nothing");
+  await expect(page.locator(".cf-res .cf-conc")).toHaveCount(0);
+  const fid = await startHero(page, "Fighter");
+  await go(page, `#/sheet/${fid}`);
+  await expect(page.locator(".cf-conc")).toHaveCount(0);
+  await page.evaluate((fid) => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    const c = cs.find((x) => x.id === fid);
+    c.play = { ...(c.play || {}), concentration: "Potion of Growth" };
+    localStorage.setItem(k, JSON.stringify(cs));
+  }, fid);
+  await page.reload();
+  await expect(page.locator(".cf-res .cf-conc")).toContainText("Potion of Growth");
 });

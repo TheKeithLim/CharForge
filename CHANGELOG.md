@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Play sheet
+- The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
+- Open/close arrows (Cast a Spell, its groups, the help links) sit after the text instead of before it.
+- Spell names are as bold as attack and feature names.
+- "Concentrating on…" moved from Resources into the Spellcasting panel. Characters with no spellcasting only see it, in Resources, while they're concentrating (on a potion, say).
+- Spell slots and limited uses are blue lozenges on small raised keys instead of purple boxes, so they look like buttons. A filled lozenge is one you still have; a used one turns hollow on a dashed key and moves to the end of the row. Tap a filled one to spend it, a hollow one to undo. In the Resources column the count ("3 left · 1 used") sits under the keys.
+- Dark mode is quieter: skill and save numbers only keep an outline when you're proficient, ability stripes are thinner, section rules are fine lines, and Damage, Heal and Cast are tinted instead of solid pastel.
+- The six ability plates in the PC header are a size smaller again. Phone plates are unchanged.
+
 ### Paper sheet
 - Pages are plain white (no parchment), so the **Save ink** option is gone.
 - Paper defaults to **A4**. Letter is still in the Paper menu, and a size you pick is remembered.
