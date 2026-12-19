@@ -8566,6 +8566,34 @@ html:root .print-view .pp h2,
 html:root .print-view .pp h3 {
   color: var(--pp-ink);
 }
+/* …except the Full-text spell level bars, which are white on ink */
+html:root .print-view .pp h3.pp-st-level {
+  color: #fff;
+}
+html:root .print-view.ink-save .pp h3.pp-st-level {
+  color: var(--pp-ink);
+}
+/* Skills grouped by ability, and the bonus action / reaction list */
+html:root .print-view .pp .pp-skgrp {
+  display: block;
+  font: 700 6.8pt var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a5c4f;
+  margin: 4px 0 0;
+  border-bottom: 0.5px solid var(--pp-line);
+}
+html:root .print-view .pp .pp-skgrp:first-child {
+  margin-top: 0;
+}
+html:root .print-view .pp .pp-sknote {
+  margin: 3px 0 0;
+}
+html:root .print-view .pp .pp-turnacts li {
+  display: block;
+  font-size: 8pt;
+  margin: 2px 0;
+}
 /* Picked chips: azure, in both themes (an older dark rule gave them the field colour) */
 @media screen {
   html:root[data-theme="dark"] .chip.on {
@@ -8599,4 +8627,1245 @@ html:root .ability-table tr.primary {
 }
 html:root .rv-tile.key {
   border-top-color: var(--azure);
+}
+
+/* ==========================================================================
+   Play sheet (screen): plates header, view tabs, Turn layout, phone dock.
+   Breakpoints: > 1180px three columns; 721–1180px two; ≤ 720px phone views.
+   ========================================================================== */
+html:root .cf-play {
+  --cut: var(--paper);
+  --tint: 12%;
+  --on-fill: #fff;
+  font-variant-numeric: tabular-nums;
+}
+@media screen {
+  html:root[data-theme="dark"] .cf-play {
+    --on-fill: #141925;
+    --tint: 16%;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:root:not([data-theme]) .cf-play {
+    --on-fill: #141925;
+    --tint: 16%;
+  }
+}
+html:root .cf-play [data-ab="str"] { --t: var(--t-str); }
+html:root .cf-play [data-ab="dex"] { --t: var(--t-dex); }
+html:root .cf-play [data-ab="con"] { --t: var(--t-con); }
+html:root .cf-play [data-ab="int"] { --t: var(--t-int); }
+html:root .cf-play [data-ab="wis"] { --t: var(--t-wis); }
+html:root .cf-play [data-ab="cha"] { --t: var(--t-cha); }
+html:root .cf-play svg.cf-ic {
+  width: 15px;
+  height: 15px;
+  color: var(--t);
+  flex: none;
+  vertical-align: -2px;
+}
+html:root .cf-play .cf-panel {
+  background: var(--argent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+html:root .cf-play .cf-h2,
+html:root .cf-play .cf-panel h2 {
+  font: 700 1.2rem/1.2 var(--serif);
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+}
+html:root .cf-play h3.cf-sec {
+  font: 700 1.15rem var(--serif);
+  margin: 1rem 0 0.5rem;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+}
+
+/* ---- Header: portrait, name, plates ---- */
+html:root .cf-play .cf-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 6px 0 12px;
+  margin: 0;
+  border: 0;
+  flex-wrap: wrap;
+}
+html:root .cf-play .cf-head .sheet-portrait {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 3px solid var(--azure);
+  object-fit: cover;
+  flex: none;
+  margin: 0;
+}
+html:root .cf-play .cf-noport {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--azure);
+  font: 700 46px var(--serif);
+}
+html:root .cf-play .cf-head .sheet-title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+html:root .cf-play .cf-name {
+  font: 700 46px/1.05 var(--serif);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ink);
+}
+html:root .cf-play .cf-name.wrap {
+  white-space: normal;
+}
+html:root .cf-play .cf-sub {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+html:root .cf-play .cf-plates {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+html:root .cf-play .cf-plate {
+  width: 108px;
+  flex: none;
+  display: block;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--t);
+  border-radius: 3px 8px 8px 3px;
+  padding: 8px 10px;
+}
+html:root .cf-play .cf-plate:hover {
+  border-color: var(--t);
+}
+html:root .cf-play .cf-plate:focus-visible {
+  outline: 2px solid var(--t);
+  outline-offset: 2px;
+}
+html:root .cf-play .cf-plate .h {
+  display: block;
+  font: 700 13px var(--sans);
+  color: var(--t);
+}
+html:root .cf-play .cf-plate .mr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html:root .cf-play .cf-plate b {
+  font: 700 44px/1 var(--sans);
+  color: var(--ink);
+  margin: 2px 0;
+}
+html:root .cf-play .cf-plate svg.cf-ic {
+  width: 32px;
+  height: 32px;
+}
+html:root .cf-play .cf-plate .sc {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+html:root .cf-play .cf-plate .sc em {
+  font: normal 700 10.5px var(--sans);
+  color: var(--t);
+  border: 1px solid var(--t);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+html:root .cf-play .cf-colchecks .cf-plates,
+html:root .cf-play .cf-abh {
+  display: none;
+}
+
+/* ---- View tabs and play actions ---- */
+html:root .cf-play .cf-vbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 14px;
+}
+html:root .cf-play .cf-tabs {
+  display: flex;
+  gap: 2px;
+}
+html:root .cf-play .cf-vbar [role="tab"] {
+  border: 0;
+  background: none;
+  padding: 10px 16px 9px;
+  font: 600 1rem var(--sans);
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+html:root .cf-play .cf-vbar [role="tab"].on {
+  color: var(--ink);
+  border-bottom-color: var(--azure);
+}
+html:root .cf-play .cf-vbar [role="tab"] .ic {
+  font-size: 0.95em;
+}
+html:root .cf-play .cf-pacts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+html:root .cf-play .cf-vbar .cf-pacts {
+  margin-left: auto;
+  padding-bottom: 6px;
+}
+html:root .cf-play .cf-pacts .btn {
+  background: var(--argent);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  min-height: 36px;
+}
+html:root .cf-play .cf-pacts .cf-insp.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+html:root .cf-play .cf-pacts-ph,
+html:root .cf-play .cf-dock {
+  display: none;
+}
+
+/* ---- Vitals band ---- */
+html:root .cf-play .cf-band {
+  grid-area: band;
+  display: grid;
+  grid-template-columns: auto minmax(330px, auto) repeat(3, auto) 1fr;
+  background: var(--argent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+html:root .cf-play .cf-band .vt {
+  padding: 10px 18px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+html:root .cf-play .cf-band .vt:last-child {
+  border-right: 0;
+}
+html:root .cf-play .cf-band .vt > b,
+html:root .cf-play .cf-band .vt .big .val-btn,
+html:root .cf-play .cf-band .vt .big {
+  font: 700 1.9rem/1 var(--sans);
+  color: var(--ink);
+}
+html:root .cf-play .cf-band .vt > span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+html:root .cf-play .cf-band .cf-initb {
+  font: 700 1.9rem/1 var(--sans);
+  color: var(--ink);
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+html:root .cf-play .cf-band .cf-initb:hover {
+  color: var(--azure);
+}
+html:root .cf-play .cf-band .vt.hp {
+  position: relative;
+  align-items: stretch;
+  text-align: left;
+}
+html:root .cf-play .cf-band .hp-panel {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  min-height: 0;
+  text-align: left;
+}
+html:root .cf-play .cf-band .hp-panel > .box-lbl,
+html:root .cf-play .cf-band .cf-hp-steps {
+  display: none;
+}
+html:root .cf-play .cf-band .hp-now {
+  text-align: left;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.95rem;
+}
+html:root .cf-play .cf-band .hp-now .big-text {
+  font: 700 1.9rem/1 var(--sans);
+}
+html:root .cf-play .cf-band .hp-now .muted .val-btn,
+html:root .cf-play .cf-band .hp-now .muted .val {
+  font: 600 0.95rem var(--sans);
+}
+html:root .cf-play .cf-band .hp-bar {
+  height: 6px;
+  margin: 6px 0 8px;
+}
+html:root .cf-play .cf-band .hp-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+html:root .cf-play .cf-band .hp-controls input {
+  width: 80px;
+  min-height: 34px;
+}
+html:root .cf-play .cf-band .cf-hd {
+  position: absolute;
+  right: 18px;
+  top: 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+html:root .cf-play .cf-band .vt.cond {
+  align-items: flex-start;
+  text-align: left;
+  padding: 8px 14px;
+}
+html:root .cf-play .cf-band .vt.cond > * {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+/* ---- Turn layout ---- */
+html:root .cf-play .cf-turn {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) 300px;
+  grid-template-areas: "band band band" "checks act res";
+  gap: 16px 20px;
+  align-items: start;
+}
+html:root .cf-play .cf-colchecks {
+  grid-area: checks;
+  min-width: 0;
+}
+html:root .cf-play .cf-colact {
+  grid-area: act;
+  min-width: 0;
+}
+html:root .cf-play .cf-colres {
+  grid-area: res;
+  position: sticky;
+  top: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  html:root .cf-play .cf-turn {
+    grid-template-columns: 310px minmax(0, 1fr);
+    grid-template-areas: "band band" "checks act" "checks res";
+  }
+  html:root .cf-play .cf-colres {
+    position: static;
+  }
+  html:root .cf-play .cf-band {
+    grid-template-columns: auto minmax(300px, 1fr) repeat(3, auto);
+  }
+  html:root .cf-play .cf-band .vt.cond {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    border-right: 0;
+  }
+}
+
+/* ---- Checks column ---- */
+html:root .cf-play .cf-pas {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--argent);
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+html:root .cf-play .cf-pas b {
+  font-size: 18px;
+}
+html:root .cf-play .cf-pas .pl2 {
+  font: 700 12px var(--sans);
+  color: var(--muted);
+}
+html:root .cf-play .cf-saves {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+html:root .cf-play .cf-svc {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--argent);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  --cut: var(--argent);
+}
+html:root .cf-play .cf-svc.p {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--t) var(--tint), transparent),
+      color-mix(in srgb, var(--t) var(--tint), transparent)
+    ),
+    var(--paper);
+  border-color: color-mix(in srgb, var(--t) 40%, transparent);
+  --cut: color-mix(in srgb, var(--t) var(--tint), var(--paper));
+}
+html:root .cf-play .cf-svc:hover .rb {
+  border-color: var(--t);
+}
+html:root .cf-play .cf-svc .sab {
+  font: 700 12px var(--sans);
+  color: var(--t);
+  flex: 1;
+  text-align: left;
+}
+html:root .cf-play .rb {
+  min-width: 40px;
+  height: 25px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  border-radius: 5px;
+  font: 700 15px/23px var(--sans);
+  color: var(--ink);
+  text-align: center;
+  padding: 0 6px;
+  flex: none;
+  display: inline-block;
+  cursor: pointer;
+}
+html:root .cf-play .cf-svc .rb {
+  min-width: 34px;
+  height: 23px;
+  line-height: 21px;
+  font-size: 14px;
+}
+html:root .cf-play .cf-svc.p .rb,
+html:root .cf-play .rb.p {
+  border-color: var(--t);
+  color: var(--t);
+  border-width: 1.5px;
+}
+html:root .cf-play button.rb:hover {
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-note2 {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+html:root .cf-play .cf-grp {
+  border-left: 4px solid var(--t);
+  background: var(--argent);
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 7px;
+  padding: 5px 10px;
+}
+html:root .cf-play .cf-grp .hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+html:root .cf-play .cf-grp .nm2 {
+  font: 700 15.5px var(--serif);
+  color: var(--t);
+  flex: 1;
+}
+html:root .cf-play .cf-grp .nm2 .term {
+  color: inherit;
+}
+html:root .cf-play .cf-grpchk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+html:root .cf-play .cf-grp .lbl {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  width: 30px;
+}
+html:root .cf-play .cf-grp .rows {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+html:root .cf-play .cf-sk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  margin: 0;
+  border: 0;
+}
+html:root .cf-play .cf-sk .n {
+  flex: 1;
+  font-size: 15px;
+  min-width: 0;
+}
+html:root .cf-play .cf-sk .n small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+html:root .cf-play .cf-sk.p .n,
+html:root .cf-play .cf-sk.e .n {
+  font-weight: 700;
+}
+html:root .cf-play .cf-sk .rb {
+  margin-right: 36px;
+}
+html:root .cf-play .mk {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  flex: none;
+  display: inline-block;
+}
+html:root .cf-play .mk.p {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+html:root .cf-play .mk.h {
+  background: linear-gradient(90deg, var(--ink) 50%, transparent 50%);
+  border-color: var(--ink);
+}
+html:root .cf-play .mk.e {
+  background: var(--ink);
+  border-color: var(--ink);
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.85);
+}
+html:root .cf-play .cf-legend3 {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0 0;
+}
+html:root .cf-play .cf-legend3 > span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+html:root .cf-play .cf-skhelp {
+  margin-top: 8px;
+}
+
+/* ---- Actions in combat ---- */
+html:root .cf-play .cf-colact .cf-h2 {
+  margin-bottom: 2px;
+}
+html:root .cf-play .cf-sechd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 18px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--ink);
+}
+html:root .cf-play .cf-actsec:first-of-type .cf-sechd {
+  margin-top: 8px;
+}
+html:root .cf-play .cf-sechd h3,
+html:root .cf-play .cf-cs .hd h3 {
+  margin: 0;
+  font: 700 1.08rem var(--serif);
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+}
+html:root .cf-play .hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+html:root .cf-play .cf-cards,
+html:root .cf-play .cf-sg .rows,
+html:root .cf-play .cf-flatlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html:root .cf-play .cf-card {
+  background: var(--argent);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--azure);
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  margin: 6px 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+html:root .cf-play .cf-card.feat {
+  border-left-color: var(--ink-soft);
+}
+html:root .cf-play .cf-card.re {
+  border-left-color: var(--warn);
+}
+html:root .cf-play .cf-card .txt,
+html:root .cf-play .cf-sr .txt {
+  flex: 1;
+  min-width: 0;
+}
+html:root .cf-play .cf-card .nm,
+html:root .cf-play .cf-sr .nm {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+html:root .cf-play .cf-card .nm small,
+html:root .cf-play .cf-sr .nm small {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-left: 6px;
+}
+html:root .cf-play .cf-card .meta,
+html:root .cf-play .cf-sr .meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+html:root .cf-play .cf-card .do,
+html:root .cf-play .cf-sr .do {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+html:root .cf-play .cf-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font: 700 0.95rem var(--sans);
+  color: var(--ink);
+  min-width: 64px;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 34px;
+}
+html:root .cf-play .cf-roll:hover {
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-roll svg {
+  width: 14px;
+  height: 14px;
+}
+html:root .cf-play .cf-roll.cf-dmg {
+  color: var(--blood);
+}
+html:root .cf-play .cf-roll.cf-heal {
+  color: var(--ok);
+}
+html:root .cf-play .cf-roll.cf-flat {
+  cursor: default;
+  border-style: dashed;
+}
+html:root .cf-play .cf-cast {
+  background: var(--arcane);
+  color: var(--on-fill);
+  border: 1px solid var(--arcane);
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-weight: 700;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 34px;
+}
+html:root .cf-play .cf-cast:hover {
+  filter: brightness(1.08);
+  background: var(--arcane);
+  color: var(--on-fill);
+}
+html:root .cf-play .cf-cast.heal {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+html:root .cf-play .cf-cast small {
+  font-weight: 600;
+  opacity: 0.85;
+}
+html:root .cf-play .cf-ctag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--azure);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+html:root .cf-play .cf-cs {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  margin: 14px 0 4px;
+}
+html:root .cf-play .cf-cs.flat {
+  border: 0;
+  background: none;
+  margin: 0;
+}
+html:root .cf-play .cf-cs > .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+html:root .cf-play .cf-cs.open > .hd {
+  border-bottom: 1px solid var(--line);
+}
+html:root .cf-play .cf-cstog {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  flex: 1;
+  text-align: left;
+}
+html:root .cf-play .chev {
+  width: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+html:root .cf-play .cf-slotmini {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-left: auto;
+}
+html:root .cf-play .cf-slotmini .grp {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+html:root .cf-play .cf-slotmini i {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--arcane);
+  border-radius: 4px;
+  display: inline-block;
+}
+html:root .cf-play .cf-slotmini i.used {
+  background: var(--arcane);
+}
+html:root .cf-play .cf-slotmini .lf {
+  color: var(--arcane);
+  font-weight: 700;
+}
+html:root .cf-play .cf-castcls {
+  font: 700 0.85rem var(--sans);
+  color: var(--muted);
+  margin: 8px 12px 0;
+}
+html:root .cf-play .cf-sg {
+  border-top: 1px solid var(--line);
+}
+html:root .cf-play .cf-castwho:first-child .cf-sg:first-of-type {
+  border-top: 0;
+}
+html:root .cf-play .cf-sg .sh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font: 700 0.9rem var(--sans);
+  color: var(--ink-soft);
+  background: var(--argent);
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+html:root .cf-play .cf-sg.shut .sh {
+  background: none;
+}
+html:root .cf-play .cf-sg .sh .n {
+  color: var(--muted);
+}
+html:root .cf-play .cf-sg .sh .who {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+html:root .cf-play .cf-sg .rows {
+  padding: 0 12px 4px 36px;
+}
+html:root .cf-play .cf-sr {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+html:root .cf-play .cf-sg .rows .cf-sr:first-child {
+  border-top: 0;
+}
+html:root .cf-play .cf-sr.choosing {
+  flex-wrap: wrap;
+}
+html:root .cf-play .cf-sr .cast-choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+html:root .cf-play .cf-flatlist .cf-sr {
+  background: var(--argent);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--arcane);
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  margin: 6px 0;
+}
+html:root .cf-play .cf-empty {
+  font-size: 0.88rem;
+  color: var(--muted);
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  margin: 6px 0;
+}
+html:root .cf-play .cf-other {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+html:root .cf-play .cf-other summary {
+  cursor: pointer;
+}
+html:root .cf-play .cf-other .cf-all-acts-tog {
+  color: var(--azure);
+  text-decoration: underline;
+}
+html:root .cf-play .cf-other dl div {
+  margin: 6px 0;
+}
+html:root .cf-play .cf-other dt {
+  font-weight: 700;
+}
+html:root .cf-play .cf-other dd {
+  margin: 0;
+}
+html:root .cf-play .cf-atkhelp {
+  margin-top: 10px;
+}
+
+/* ---- Resources column ---- */
+html:root .cf-play .cf-res .slot-legend {
+  display: none;
+}
+html:root .cf-play .cf-res .slot-head {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+html:root .cf-play .cf-res .slot-rows,
+html:root .cf-play .cf-res .resources {
+  margin: 0;
+}
+html:root .cf-play .cf-res .resources li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+html:root .cf-play .cf-res .resources li > .muted {
+  grid-column: 1;
+}
+html:root .cf-play .cf-res .resources li > :nth-child(2) {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+}
+html:root .cf-play .cf-uses {
+  margin-top: 10px;
+}
+html:root .cf-play .cf-restbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+html:root .cf-play .cf-restbar .btn {
+  background: var(--argent);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+html:root .cf-play .cf-conc {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+html:root .cf-play .cf-conc.on {
+  border-style: solid;
+  border-color: var(--arcane);
+  color: var(--ink);
+}
+html:root .cf-play .cf-trio {
+  display: flex;
+  gap: 22px;
+  margin: 4px 0 8px;
+}
+html:root .cf-play .cf-trio > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+html:root .cf-play .cf-trio b,
+html:root .cf-play .cf-trio .big,
+html:root .cf-play .cf-trio .big .val-btn {
+  font: 700 1.6rem/1 var(--sans);
+  color: var(--ink);
+}
+html:root .cf-play .cf-trio .cf-rb.cf-big {
+  font: 700 1.6rem/1 var(--sans);
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+html:root .cf-play .cf-trio .cf-rb.cf-big:hover {
+  color: var(--azure);
+}
+html:root .cf-play .cf-trio span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+html:root .cf-play .cf-scline {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  margin: 0;
+}
+html:root .cf-play .cf-scone + .cf-scone {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+html:root .cf-play .cf-hpmini {
+  display: grid;
+  grid-template-columns: 60px 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+html:root .cf-play .cf-hpmini .hpm {
+  grid-column: 2 / -1;
+}
+html:root .cf-play .cf-hpmini .acm {
+  text-align: center;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+html:root .cf-play .cf-hpmini .acm b {
+  display: block;
+  font: 700 24px/1 var(--sans);
+}
+html:root .cf-play .cf-hpmini .acm span {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+html:root .cf-play .cf-hpmini .hpm {
+  flex: 1;
+  min-width: 70px;
+}
+html:root .cf-play .cf-hpmini .hpl b {
+  font: 700 22px/1 var(--sans);
+}
+html:root .cf-play .cf-hpmini .hpl span {
+  color: var(--muted);
+  font-size: 13px;
+}
+html:root .cf-play .cf-hpmini .hp-bar {
+  height: 6px;
+  margin-top: 5px;
+}
+html:root .cf-play .cf-hpmini input {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+}
+html:root .cf-play .cf-hpmini .btn {
+  padding: 6px 9px;
+}
+html:root .cf-play .cf-mmsg {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ---- Other views ---- */
+html:root .cf-play .cf-view {
+  display: grid;
+  gap: 16px;
+  max-width: 980px;
+}
+html:root .cf-play .cf-vstory .sheet-story {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+html:root .cf-play .cf-vstory .sheet-story .wide,
+html:root .cf-play .cf-vstory .sheet-story #sec-notes {
+  grid-column: 1 / -1;
+}
+
+/* ---- Topbar on the play sheet: the tab row holds these actions ---- */
+@media screen and (min-width: 721px) {
+  body:has(.cf-play) .topbar .cf-sheetbar {
+    display: none;
+  }
+  html:root .cf-play .cf-vitals,
+  html:root .cf-play .cf-vsentinel {
+    display: none;
+  }
+}
+
+/* ---- Phone ---- */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-head {
+    gap: 10px;
+    padding: 4px 0 8px;
+    flex-wrap: nowrap;
+  }
+  html:root .cf-play .cf-head .sheet-portrait {
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+    font-size: 16px;
+  }
+  html:root .cf-play .cf-name {
+    font-size: 1.35rem;
+  }
+  html:root .cf-play .cf-sub {
+    font-size: 0.85rem;
+    margin-top: 2px;
+  }
+  html:root .cf-play .cf-head .cf-plates,
+  html:root .cf-play .cf-vbar {
+    display: none;
+  }
+  html:root .cf-play .cf-colchecks .cf-plates {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+  html:root .cf-play .cf-colchecks .cf-plate {
+    width: auto;
+  }
+  html:root .cf-play .cf-abh {
+    display: block;
+  }
+  html:root .cf-play .cf-abh small {
+    font: 500 0.8rem var(--sans);
+    color: var(--muted);
+  }
+  html:root .cf-play .cf-turn {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  html:root .cf-play .cf-colchecks .cf-plate b {
+    font-size: 38px;
+  }
+  html:root .cf-play .cf-colchecks .cf-plate svg.cf-ic {
+    width: 28px;
+    height: 28px;
+  }
+  html:root .cf-play.cf-v-turn .cf-colchecks,
+  html:root .cf-play.cf-v-checks .cf-colact,
+  html:root .cf-play.cf-v-checks .cf-colres,
+  html:root .cf-play.cf-v-checks .cf-band,
+  html:root .cf-play.cf-v-checks .cf-pacts-ph {
+    display: none;
+  }
+  html:root .cf-play.cf-v-turn .cf-pacts-ph {
+    display: block;
+  }
+  html:root .cf-play .cf-pacts-ph .cf-pacts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  html:root .cf-play .cf-pacts-ph .cf-drop,
+  html:root .cf-play .cf-pacts-ph .cf-drop > .btn {
+    width: 100%;
+  }
+  html:root .cf-play .cf-colres {
+    position: static;
+  }
+  html:root .cf-play .cf-grpchk,
+  html:root .cf-play .cf-grp.noskills {
+    display: none;
+  }
+  html:root .cf-play .cf-sk .rb {
+    margin-right: 0;
+  }
+  html:root .cf-play .cf-band {
+    display: flex;
+    flex-direction: column;
+  }
+  html:root .cf-play .cf-band .vt {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  html:root .cf-play .cf-band .vt.ac,
+  html:root .cf-play .cf-band .cf-vtb,
+  html:root .cf-play .cf-band .vt:nth-child(4),
+  html:root .cf-play .cf-band .vt:nth-child(5) {
+    display: none;
+  }
+  html:root .cf-play .cf-band .vt.hp {
+    flex-direction: column;
+  }
+  html:root .cf-play .cf-band .hp-now,
+  html:root .cf-play .cf-band .hp-bar {
+    display: none;
+  }
+  html:root .cf-play .cf-band .cf-hd {
+    position: static;
+    order: -1;
+  }
+  html:root .cf-play .cf-band .cf-hd {
+    top: 10px;
+    right: 12px;
+  }
+  html:root .cf-play .cf-band .cf-hp-steps {
+    display: flex;
+  }
+  html:root .cf-play .cf-card,
+  html:root .cf-play .cf-sr {
+    flex-wrap: wrap;
+  }
+  html:root .cf-play .cf-sg .rows {
+    padding: 0 10px 4px 24px;
+  }
+  html:root .cf-play .cf-slotmini .lv {
+    display: none;
+  }
+  html:root .cf-play .cf-vstory .sheet-story {
+    grid-template-columns: 1fr;
+  }
+  html:root .cf-play .cf-dock .cf-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  html:root .cf-play .cf-dock {
+    display: block;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    background: var(--argent);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  html:root .cf-play .cf-dock button {
+    border: 0;
+    background: none;
+    font: 600 0.78rem var(--sans);
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 58px;
+    cursor: pointer;
+  }
+  html:root .cf-play .cf-dock button .ic {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+  html:root .cf-play .cf-dock button.on {
+    color: var(--azure);
+    box-shadow: inset 0 3px 0 var(--azure);
+  }
+  body:has(.cf-play) .roll-tray {
+    bottom: calc(58px + env(safe-area-inset-bottom)) !important;
+  }
+  body:has(.cf-play) {
+    padding-bottom: 130px;
+  }
 }

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Play sheet redesigned
+- **Header:** a large portrait and name (the name shrinks to fit, then wraps), with race, class and level, background and alignment under it. On wide screens the six abilities sit at the right as plates: the full ability name in its colour, the modifier large with a simple icon (arm, arrow, heart, book, eye, mask), and the score. Tap a plate to roll that ability check. Your class's key abilities get a small "Key" tag.
+- **Views:** Turn, Spells, Gear and Traits & story, as tabs under the header (the last view is remembered). Inspiration, Rest, Level up and a ⋯ menu (Edit in builder, Print, Export) sit at the right of the tabs.
+- **Combat band:** Armor Class, hit points (amount, Damage, Heal, Temp HP, hit dice left), Initiative (tap to roll), Speed, Proficiency and Conditions in one row.
+- **Turn view, three columns.** Left: passive scores, saving throws as six chips (proficient ones tinted) with racial save notes such as Fey Ancestry, and skills grouped by ability with a check button for each ability. Skill notes show where they matter, such as Stealth disadvantage from chain mail. Middle: Actions in combat, split into Attack, Cast a Spell, Bonus Action and Reaction, then the other actions (Dash, Dodge…) with All actions to open the full list. Right: resources (spell slots, limited uses, Short and Long rest, what you're concentrating on) and a spellcasting summary (save DC, spell attack, prepared count, link to the spell list). This column stays in view as you scroll; once the combat band scrolls away, a small AC and HP strip with Damage and Heal appears at its top.
+- **Cast a Spell** opens and closes (open for full casters, closed for Paladins and Rangers, then remembered). Its heading shows your slots. Spells are grouped into Damage, Healing & buffs, Debuffs & control and Utility; Damage and Healing start open, and a closed group lists its spells. Concentration spells are tagged C. Cantrips roll straight away; slot spells have a Cast button that asks which slot to use, with Undo, as before. Bonus-action and reaction spells (Healing Word, Shield) are listed under Bonus Action and Reaction.
+- Homebrew spells have a new **Kind of spell** field that picks their Cast a Spell group; left blank, healing spells go under Healing, spells with dice under Damage, and the rest under Utility.
+- **Phone:** the header stays small. A dock at the bottom switches between Turn, Checks, Spells, Gear and Story, with the dice bar just above it. The AC and HP strip stays pinned at the top. Turn starts with Inspiration, Rest and Level up; Checks has the ability plates in a 3 × 2 grid, passive scores, saving throws and the grouped skills (no check buttons and no empty Constitution group).
+- Works in light and dark mode.
+- The Traits & story view heading reads **Features and traits**, as on paper.
+
+### Paper sheet matches the Play sheet
+- Page 1 has a new **Bonus actions & reactions** panel: class features (Cunning Action, Second Wind, Uncanny Dodge…), bonus-action and reaction spells (up to six, marked C for concentration), and Opportunity attack.
+- Racial save notes (Dwarven Resilience, Fey Ancestry, Brave) are printed under the saving throws, and skill notes such as "Disadvantage: chain mail" next to Stealth.
+- Skills are grouped by ability, in the Play sheet's order, instead of A–Z with an ability tag.
+- "Limited-use features" is now **Limited uses**, as on the Play sheet.
+- Page 1 Notes fills the space that is left, so page 1 stays one page.
+- Fixed: on the Full-text spell pages, the spell level bars printed dark text on the dark bar.
+
 ### New look: Heraldry
 - One colour system across the app. Light mode: cool stone background, off-white panels, near-black ink, deep blue for actions and links. Dark mode: the same scheme at night, navy with brighter blue. The old cream-and-gold palette is gone from the screens. The paper sheet keeps its parchment look and prints exactly as before.
 - Each ability has its own heraldic colour (Strength red, Dexterity green, Constitution orange, Intelligence blue, Wisdom purple, Charisma gold). It's used on the ability shields, the sheet's ability boxes (a coloured left edge and modifier) and the review page's ability tiles. All of them pass 4.5:1 contrast in both themes.

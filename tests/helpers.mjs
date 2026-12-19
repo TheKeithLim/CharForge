@@ -73,3 +73,9 @@ export function contrastFailures(page) {
     return [...new Set(out)];
   });
 }
+
+// Opens a view of the play sheet: the tab row on wide screens, the dock on phones.
+export async function view(page, name) {
+  const bar = page.locator(".cf-vbar:visible, .cf-dock:visible").first();
+  await bar.getByRole("tab", { name: new RegExp(name) }).click();
+}

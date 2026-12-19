@@ -1,7 +1,7 @@
 // Full rules text from the SRD 5.1 (CC-BY-4.0): spells, features, traits, conditions.
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { trackErrors, startHero, go } from "./helpers.mjs";
+import { trackErrors, startHero, go, view } from "./helpers.mjs";
 
 const srd = JSON.parse(readFileSync(new URL("../srd.json", import.meta.url), "utf8"));
 
@@ -29,7 +29,7 @@ test("sheet features expand to the full SRD text, with the CC-BY credit", async 
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Life Cleric");
   await go(page, `#/sheet/${id}`);
-  await page.getByRole("tab", { name: "Features" }).click();
+  await view(page, "Traits & story");
   const li = page.locator("#sec-features ul.features > li", { has: page.locator("strong", { hasText: /^Disciple of Life$/ }) });
   const det = li.locator("details.cf-srd");
   await expect(det).toBeVisible();
@@ -50,7 +50,7 @@ test("features outside the SRD say so", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  await page.getByRole("tab", { name: "Features" }).click();
+  await view(page, "Traits & story");
   const li = page.locator("#sec-features ul.features > li", { has: page.locator("strong", { hasText: /^Military Rank$/ }) });
   await expect(li.locator(".cf-nosrd")).toHaveText("Not in the SRD: summary only.");
   // the chosen fighting style's text is included with Fighting Style
@@ -63,6 +63,7 @@ test("a spell row's ▾ opens the full text below it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Life Cleric");
   await go(page, `#/sheet/${id}`);
+  await view(page, "Spells");
   const row = page.locator("#sec-spells .spell-row", { hasText: /^Bless/ });
   await expect(row.locator(".spell-name .spell-link")).toBeHidden();
   const tog = row.getByRole("button", { name: "Show full rules text of Bless" });
