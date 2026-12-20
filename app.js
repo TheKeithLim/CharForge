@@ -42554,7 +42554,24 @@ function CfJump({ v, groups = [] }) {
     ),
   });
 }
-function CfPortrait({ c, update }) {
+// The portrait, large, beside the features (PC) or at the top of them (phone).
+function CfHeroCard({ c, update, sub }) {
+  return l.jsxs("aside", {
+    className: "cf-herocard no-print",
+    "aria-label": "Portrait",
+    children: [
+      l.jsx(CfPortrait, { c, update, big: !0 }),
+      l.jsxs("div", {
+        className: "cf-hc-txt",
+        children: [
+          l.jsx("p", { className: "cf-hc-name", children: c.name || "Unnamed hero" }),
+          l.jsx("p", { className: "cf-hc-sub", children: sub.slice(0, 3).join(" · ") }),
+        ],
+      }),
+    ],
+  });
+}
+function CfPortrait({ c, update, big }) {
   const [err, setErr] = Z.useState(""),
     has = !!c.details.portrait,
     pick = async (e) => {
@@ -42573,17 +42590,17 @@ function CfPortrait({ c, update }) {
       }
     };
   return l.jsxs("label", {
-    className: `cf-portbtn no-print-hint ${has ? "" : "empty"}`,
+    className: `cf-portbtn no-print-hint ${has ? "" : "empty"} ${big ? "cf-portbig" : ""}`,
     title: has ? "Tap to change the portrait" : "Tap to add a portrait",
     children: [
       has
         ? l.jsx("img", {
-            className: "sheet-portrait",
+            className: big ? "cf-bigport" : "sheet-portrait",
             src: c.details.portrait,
             alt: `Portrait of ${c.name || "your hero"}`,
           })
         : l.jsx("span", {
-            className: "sheet-portrait cf-noport",
+            className: big ? "cf-bigport cf-noport" : "sheet-portrait cf-noport",
             "aria-hidden": !0,
             children: (c.name || "?").trim().charAt(0).toUpperCase(),
           }),
@@ -43214,6 +43231,7 @@ function Ow({
         l.jsxs("div", {
           className: `cf-view cf-vstory cf-vv-${v}`,
           children: [
+              v === "features" && l.jsx(CfHeroCard, { c: n, update: o, sub }),
               l.jsx(CfJump, { v, groups: cfFeatGroups(m) }),
               v === "features" && l.jsxs("div", {
                 id: "sec-features",

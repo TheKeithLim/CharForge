@@ -434,7 +434,7 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await jump.getByRole("button", { name: "Backstory" }).click();
   await expect(ph.locator("#sec-back")).toBeInViewport();
   // A portrait that's set shows no label; an empty one still says Add photo.
-  await expect(ph.locator(".cf-porthint")).toHaveText("Add photo");
+  await expect(ph.locator(".cf-head .cf-porthint")).toHaveText("Add photo");
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
     "base64",
@@ -442,6 +442,9 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await ph.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
   await expect(ph.locator(".cf-head img.sheet-portrait")).toBeVisible();
   await expect(ph.locator(".cf-porthint")).toHaveCount(0);
+  // In Features the header portrait grows.
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  expect(await ph.locator(".cf-head img.sheet-portrait").evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThanOrEqual(120);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Turn", exact: true }).click();
   await expect(ph.locator(".cf-res li", { hasText: "Arcane Recovery" })).toContainText("Once a day, after a short rest");
 });
@@ -470,4 +473,27 @@ test("phone: the quick links pin under the HP strip and the section lands below 
   expect(jt).toBeLessThanOrEqual(vb);
   expect(jb).toBeGreaterThan(vb);
   expect(ht).toBeGreaterThanOrEqual(jb);
+});
+
+test("PC Features view: a large portrait sits beside the features and can be changed there", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  const card = page.getByRole("complementary", { name: "Portrait" });
+  await expect(card).toContainText("Add photo");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await card.locator("input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  const img = card.locator("img.cf-bigport");
+  await expect(img).toBeVisible();
+  const [cb, fb] = await page.evaluate(() => [
+    document.querySelector(".cf-herocard").getBoundingClientRect(),
+    document.querySelector("#sec-features").getBoundingClientRect(),
+  ].map((r) => ({ l: r.left, r: r.right, w: r.width })));
+  expect(cb.l).toBeGreaterThan(fb.r);
+  expect(cb.w).toBeGreaterThanOrEqual(240);
+  await expect(page.locator(".cf-head img.sheet-portrait")).toBeVisible();
 });

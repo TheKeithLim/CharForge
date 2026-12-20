@@ -10580,3 +10580,82 @@ html:root .cf-play .cf-fgroup > h4 {
     scroll-margin-top: calc(var(--cf-vitals-h, 0px) + 60px);
   }
 }
+
+/* ---- Large portrait in the Features view ---- */
+html:root .cf-play .cf-herocard {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+}
+html:root .cf-play label.cf-portbtn.cf-portbig {
+  border-radius: 14px;
+  width: 100%;
+  max-width: 260px;
+}
+html:root .cf-play .cf-bigport {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 0 var(--line), 0 10px 24px -14px rgba(20, 24, 34, 0.45);
+  background: var(--field);
+}
+html:root .cf-play .cf-bigport.cf-noport {
+  font-size: 84px;
+  border-style: dashed;
+  box-shadow: none;
+}
+html:root .cf-play .cf-portbig .cf-porthint {
+  bottom: 12px;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+html:root .cf-play .cf-portbig:focus-within {
+  outline: 2px solid var(--azure);
+  outline-offset: 3px;
+}
+html:root .cf-play .cf-hc-name {
+  margin: 0;
+  font: 700 22px/1.15 Spectral, serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html:root .cf-play .cf-hc-sub {
+  margin: 2px 0 0;
+  font: 500 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--muted);
+}
+@media (min-width: 721px) {
+  /* PC: the portrait gets its own column beside the features and stays in view */
+  html:root .cf-play .cf-vstory.cf-vv-features {
+    max-width: 1260px;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 16px 28px;
+  }
+  html:root .cf-play .cf-vv-features > * {
+    grid-column: 1;
+  }
+  html:root .cf-play .cf-vv-features > .cf-herocard {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    position: sticky;
+    /* clear the sticky top bar */
+    top: 92px;
+  }
+}
+@media (max-width: 720px) {
+  /* Phone: the header sits right above, so its portrait grows instead of a second copy */
+  html:root .cf-play .cf-herocard {
+    display: none;
+  }
+  html:root .cf-play.cf-v-features .cf-head .sheet-portrait {
+    width: 132px;
+    height: 132px;
+    font-size: 54px;
+  }
+}
