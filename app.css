@@ -10516,17 +10516,17 @@ html:root .cf-play .cf-jumpbtn:focus-visible {
   outline: 2px solid var(--azure);
   outline-offset: 2px;
 }
-html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
   scroll-margin-top: 16px;
 }
 @media (min-width: 721px) {
   /* PC Features view has no story below, so no links to it */
-  html:root .cf-play .cf-jump-features {
+  html:root .cf-play .cf-jumpv-features .cf-jump-s {
     display: none;
   }
 }
 @media (max-width: 720px) {
-  html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+  html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
     scroll-margin-top: 84px;
   }
 }
@@ -10546,3 +10546,116 @@ html:root .cf-play .cf-tabs .ic-turn { color: var(--gules); }
 html:root .cf-play .cf-tabs .ic-checks { color: var(--azure); }
 html:root .cf-play .cf-tabs .ic-spells { color: var(--arcane); }
 html:root .cf-play .cf-tabs .ic-story { color: var(--vert); }
+
+/* Drawn view icons */
+html:root .cf-play .cf-tabs .ic { display: inline-flex; line-height: 1; }
+html:root .cf-play .cf-tabs .ic svg { width: 1.15em; height: 1.15em; }
+html:root .cf-play .cf-dock button .ic svg { width: 1.5rem; height: 1.5rem; }
+html:root .cf-play .cf-tabs .ic-gear { color: var(--t-con); }
+html:root .cf-play .cf-tabs .ic-features { color: var(--t-cha); }
+
+/* Feature groups */
+html:root .cf-play .cf-fgroup + .cf-fgroup { margin-top: 18px; }
+html:root .cf-play .cf-fgroup > h4 {
+  font: 700 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--muted);
+  margin: 10px 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Phone: the quick links pin just below the pinned HP strip */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-jump {
+    position: sticky;
+    /* Tuck under the strip's rounded bottom so nothing shows through its corners */
+    top: calc(var(--cf-vitals-h, 0px) - 14px);
+    z-index: 49;
+    margin: 0 -12px;
+    padding: 22px 12px 8px;
+    background: var(--parchment);
+    border-bottom: 1px solid var(--line);
+  }
+  html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+    scroll-margin-top: calc(var(--cf-vitals-h, 0px) + 60px);
+  }
+}
+
+/* ---- Large portrait in the Features view ---- */
+html:root .cf-play .cf-herocard {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+}
+html:root .cf-play label.cf-portbtn.cf-portbig {
+  border-radius: 14px;
+  width: 100%;
+  max-width: 260px;
+}
+html:root .cf-play .cf-bigport {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 0 var(--line), 0 10px 24px -14px rgba(20, 24, 34, 0.45);
+  background: var(--field);
+}
+html:root .cf-play .cf-bigport.cf-noport {
+  font-size: 84px;
+  border-style: dashed;
+  box-shadow: none;
+}
+html:root .cf-play .cf-portbig .cf-porthint {
+  bottom: 12px;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+html:root .cf-play .cf-portbig:focus-within {
+  outline: 2px solid var(--azure);
+  outline-offset: 3px;
+}
+html:root .cf-play .cf-hc-name {
+  margin: 0;
+  font: 700 22px/1.15 Spectral, serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html:root .cf-play .cf-hc-sub {
+  margin: 2px 0 0;
+  font: 500 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--muted);
+}
+@media (min-width: 721px) {
+  /* PC: the portrait gets its own column beside the features and stays in view */
+  html:root .cf-play .cf-vstory.cf-vv-features {
+    max-width: 1260px;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 16px 28px;
+  }
+  html:root .cf-play .cf-vv-features > * {
+    grid-column: 1;
+  }
+  html:root .cf-play .cf-vv-features > .cf-herocard {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    position: sticky;
+    /* clear the sticky top bar */
+    top: 92px;
+  }
+}
+@media (max-width: 720px) {
+  /* Phone: the header sits right above, so its portrait grows instead of a second copy */
+  html:root .cf-play .cf-herocard {
+    display: none;
+  }
+  html:root .cf-play.cf-v-features .cf-head .sheet-portrait {
+    width: 132px;
+    height: 132px;
+    font-size: 54px;
+  }
+}

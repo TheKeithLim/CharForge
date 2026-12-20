@@ -426,11 +426,15 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await go(ph, `#/sheet/${id}`);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
   const jump = ph.getByRole("navigation", { name: "Jump to section" });
-  await expect(jump.getByRole("button")).toHaveText(["Features", "Notes", "Personality", "Appearance", "Backstory"]);
+  await expect(jump.getByRole("button")).toHaveText(["Class features", "Racial traits", "Background", "Notes", "Personality", "Appearance", "Backstory"]);
+  await expect(ph.locator("#sec-f-race h4")).toHaveText("Racial traits");
+  await expect(ph.locator("#sec-f-race")).toContainText("Fey Ancestry");
+  await expect(ph.locator("#sec-f-bg")).toContainText("Researcher");
+  await expect(ph.locator(".cf-dock .ic svg")).toHaveCount(5);
   await jump.getByRole("button", { name: "Backstory" }).click();
   await expect(ph.locator("#sec-back")).toBeInViewport();
   // A portrait that's set shows no label; an empty one still says Add photo.
-  await expect(ph.locator(".cf-porthint")).toHaveText("Add photo");
+  await expect(ph.locator(".cf-head .cf-porthint")).toHaveText("Add photo");
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
     "base64",
@@ -438,6 +442,58 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await ph.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
   await expect(ph.locator(".cf-head img.sheet-portrait")).toBeVisible();
   await expect(ph.locator(".cf-porthint")).toHaveCount(0);
+  // In Features the header portrait grows.
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  expect(await ph.locator(".cf-head img.sheet-portrait").evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThanOrEqual(120);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Turn", exact: true }).click();
   await expect(ph.locator(".cf-res li", { hasText: "Arcane Recovery" })).toContainText("Once a day, after a short rest");
+});
+
+test("PC Features view: quick links only to the feature groups", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  const jump = page.getByRole("navigation", { name: "Jump to section" });
+  await expect(jump.getByRole("button").filter({ visible: true })).toHaveText(["Class features", "Racial traits", "Background"]);
+  await expect(page.locator(".cf-vbar .ic svg")).toHaveCount(5);
+});
+
+test("phone: the quick links pin under the HP strip and the section lands below them", async ({ browser }) => {
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${id}`);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  await ph.getByRole("navigation", { name: "Jump to section" }).getByRole("button", { name: "Racial traits" }).click();
+  await ph.waitForTimeout(800);
+  const [vb, jt, jb, ht] = await ph.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return [r(".cf-vitals").bottom, r(".cf-jump").top, r(".cf-jump").bottom, r("#sec-f-race h4").top];
+  });
+  expect(jt).toBeLessThanOrEqual(vb);
+  expect(jb).toBeGreaterThan(vb);
+  expect(ht).toBeGreaterThanOrEqual(jb);
+});
+
+test("PC Features view: a large portrait sits beside the features and can be changed there", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  const card = page.getByRole("complementary", { name: "Portrait" });
+  await expect(card).toContainText("Add photo");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await card.locator("input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  const img = card.locator("img.cf-bigport");
+  await expect(img).toBeVisible();
+  const [cb, fb] = await page.evaluate(() => [
+    document.querySelector(".cf-herocard").getBoundingClientRect(),
+    document.querySelector("#sec-features").getBoundingClientRect(),
+  ].map((r) => ({ l: r.left, r: r.right, w: r.width })));
+  expect(cb.l).toBeGreaterThan(fb.r);
+  expect(cb.w).toBeGreaterThanOrEqual(240);
+  await expect(page.locator(".cf-head img.sheet-portrait")).toBeVisible();
 });
