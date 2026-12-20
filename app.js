@@ -20038,6 +20038,7 @@ const N1 = [
             name: "Arcane Recovery",
             max: { fixed: 1 },
             reset: "long",
+            when: "Once a day, after a short rest",
           },
         },
         {
@@ -25338,6 +25339,29 @@ function ea({
 const rv = (n) => n.currentTarget.focus();
 function Jn(n) {
   const o = n.currentTarget.querySelector(":scope > .tip");
+  // Inside a scrolling panel (the Play sheet's Resources column) a tip would be clipped:
+  // place it on the screen instead, under (or over) the term.
+  if (o && o.closest(".cf-resscroll")) {
+    const t = n.currentTarget;
+    o.style.position = "fixed";
+    o.style.marginLeft = "0px";
+    o.style.visibility = "hidden";
+    requestAnimationFrame(() => {
+      const br = t.getBoundingClientRect(),
+        u = o.getBoundingClientRect(),
+        c = 8,
+        tray = document.querySelector(".roll-tray"),
+        floor = tray ? tray.getBoundingClientRect().top : window.innerHeight,
+        below = br.bottom + 6 + u.height <= floor - c;
+      o.style.left = `${Math.max(c, Math.min(br.left, window.innerWidth - u.width - c))}px`;
+      o.style.top = `${below ? br.bottom + 6 : Math.max(c, br.top - u.height - 6)}px`;
+      o.style.right = "auto";
+      o.style.bottom = "auto";
+      o.style.transform = "none";
+      o.style.visibility = "";
+    });
+    return;
+  }
   o &&
     ((o.style.marginLeft = "0px"),
     requestAnimationFrame(() => {
@@ -27046,6 +27070,7 @@ function hl(n, o = ia()) {
         name: w.name,
         max: sj(w, he, U),
         reset: ze,
+        when: w.when,
         die: ye,
         source: X,
       });
@@ -28295,7 +28320,7 @@ function gj({ c: n, d: o, tips: u }) {
               l.jsxs("div", {
                 className: "pp-panel",
                 children: [
-                  l.jsx("h3", { children: "Proficiencies & languages" }),
+                  l.jsx("h3", { children: "Proficiencies and languages" }),
                   l.jsxs("p", {
                     children: [
                       l.jsx("b", { children: "Armor:" }),
@@ -35142,6 +35167,7 @@ function fw(n, o, u = ia()) {
       hitDiceUsed: d,
       slotsUsed: [],
       used: {},
+      portent: [],
       deathSaves: { success: 0, fail: 0 },
       concentration: null,
     },
@@ -35446,8 +35472,8 @@ function Nv({ name: n, max: o, used: u, onChange: c, rest: d, small: h = !1 }) {
               ? `${n} box ${N + 1}: used. Click to undo`
               : `${n} box ${N + 1}: available. Click to mark it used`,
             title: x
-              ? `Used. Clears after ${d}. Click to undo.`
-              : "Available. Click it when you use it.",
+              ? `${n}: used. Comes back after ${d}. Tap to undo.`
+              : `${n}: available. Tap it when you use it.`,
             onClick: () => c(x ? u - 1 : u + 1),
             children: x && l.jsx("span", { "aria-hidden": !0, children: "✕" }),
           },
@@ -35551,21 +35577,122 @@ function vw({ d: n, play: o, setPlay: u }) {
     ],
   });
 }
+// The feature a limited-use resource comes from, for its hover text.
+const cfResFeat = (m, r) =>
+  [...m.features, ...m.traits].find(
+    (f) => f.name === r.name || r.name.startsWith(f.name + " ") || f.name.startsWith(r.name),
+  );
+// Diviner's Portent: write down (or roll) the d20s after a long rest, then use them one by one.
+function CfPortent({ c, play, setPlay, left }) {
+  const vals = Array.from({ length: left }, (_, i) => play.portent?.[i] ?? null),
+    set = (i, v) =>
+      setPlay((q) => {
+        const a = Array.from({ length: left }, (_, k) => q.portent?.[k] ?? null);
+        a[i] = v;
+        return { ...q, portent: a };
+      }),
+    use = (i) =>
+      setPlay((q) => {
+        const a = Array.from({ length: left }, (_, k) => q.portent?.[k] ?? null);
+        a.splice(i, 1);
+        return { ...oc(q, c.name, c.max - left + 1), portent: a };
+      });
+  return l.jsxs("div", {
+    className: "cf-portent",
+    role: "group",
+    "aria-label": `Portent: ${left} of ${c.max} left`,
+    children: [
+      ...vals.map((v, i) =>
+        l.jsx(
+          "div",
+          {
+            className: `cf-pd ${v ? "set" : ""}`,
+            children:
+              v
+                ? [
+                    l.jsx("b", { "aria-label": `Portent die ${i + 1}: ${v}`, children: v }, "v"),
+                    l.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        className: "btn small",
+                        title: `Use the ${v}: replace one attack, save or check you can see`,
+                        onClick: () => use(i),
+                        children: "Use",
+                      },
+                      "u",
+                    ),
+                  ]
+                : [
+                    l.jsx(
+                      "input",
+                      {
+                        type: "number",
+                        min: 1,
+                        max: 20,
+                        inputMode: "numeric",
+                        placeholder: "d20",
+                        "aria-label": `Portent die ${i + 1}: what you rolled`,
+                        onKeyDown: (e) => {
+                          if (e.key !== "Enter") return;
+                          const n = Math.round(Number(e.currentTarget.value));
+                          n >= 1 && n <= 20 && set(i, n);
+                        },
+                        onBlur: (e) => {
+                          const n = Math.round(Number(e.currentTarget.value));
+                          n >= 1 && n <= 20 && set(i, n);
+                        },
+                      },
+                      "i",
+                    ),
+                    l.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        className: "btn small ghost",
+                        title: "Roll a d20 for this Portent die",
+                        onClick: () => set(i, 1 + Math.floor(Math.random() * 20)),
+                        children: "Roll",
+                      },
+                      "r",
+                    ),
+                  ],
+          },
+          i,
+        ),
+      ),
+      left === 0 &&
+        l.jsx("span", { className: "muted small", children: "All used. Roll new ones after a long rest." }),
+    ],
+  });
+}
 function bw({ d: n, play: o, setPlay: u }) {
   return l.jsx("ul", {
     className: "resources",
     children: n.resources
       .filter((c) => !kv(c.name))
       .map((c) => {
-        const d = Rm(o, c.name, c.max);
+        const d = Rm(o, c.name, c.max),
+          f = cfResFeat(n, c),
+          nm = [c.name, c.die ? ` (${c.die})` : ""];
         return l.jsxs(
           "li",
           {
+            className: c.name === "Portent dice" ? "cf-portent-li" : void 0,
             children: [
-              l.jsxs("span", {
-                children: [c.name, c.die ? ` (${c.die})` : ""],
+              l.jsx("span", {
+                className: "cf-resname",
+                children: f?.summary
+                  ? l.jsx($, {
+                      entry: { title: f.name, text: f.summary, page: f.page },
+                      mark: !1,
+                      children: nm,
+                    })
+                  : nm,
               }),
-              c.max > 10
+              c.name === "Portent dice"
+                ? l.jsx(CfPortent, { c, play: o, setPlay: u, left: d })
+                : c.max > 10
                 ? l.jsx(jm, {
                     max: c.max,
                     left: d,
@@ -35577,16 +35704,18 @@ function bw({ d: n, play: o, setPlay: u }) {
                     name: c.name,
                     max: c.max,
                     used: c.max - d,
-                    rest:
-                      c.reset === "short"
+                    rest: c.when
+                      ? "your next long rest"
+                      : c.reset === "short"
                         ? "a short or long rest"
                         : "a long rest",
                     onChange: (h) => u((m) => oc(m, c.name, h)),
                   }),
               l.jsx("span", {
                 className: "muted small",
-                children:
-                  c.reset === "short"
+                children: c.when
+                  ? c.when
+                  : c.reset === "short"
                     ? l.jsx($, {
                         id: "shortRest",
                         mark: !1,
@@ -38848,7 +38977,7 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
     N = Number(v),
     go = (f) => {
       if (!(N > 0)) {
-        setMsg("Type a number first, then tap Damage or Heal.");
+        setMsg("Type a number first, then tap Damage, Heal or Temp HP.");
         return;
       }
       const D = f(o);
@@ -38970,6 +39099,13 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
                 className: "btn small ok",
                 onClick: () => go((D) => jv(D, N, mx)),
                 children: "Heal",
+              }),
+              l.jsx("button", {
+                type: "button",
+                className: "btn small ghost cf-vtempb",
+                title: "Temporary hit points: they're lost first and don't stack",
+                onClick: () => go((D) => uw(D, N)),
+                children: "Temp HP",
               }),
             ],
           }),
@@ -41265,8 +41401,8 @@ const cfBuffSpells = new Set(
   ),
   cfSpellCats = [
     ["dmg", "Damage", "enemies"],
-    ["buff", "Healing & buffs", "you and allies"],
-    ["ctl", "Debuffs & control", "enemies"],
+    ["buff", "Healing and buffs", "you and allies"],
+    ["ctl", "Debuffs and control", "enemies"],
     ["util", "Utility", ""],
   ];
 function cfSpellCat(s) {
@@ -41391,27 +41527,6 @@ function CfChecks({ m, c, heads }) {
   return cfH(
     "div",
     { className: "cf-checks" },
-    cfH(
-      "div",
-      { className: "cf-pas", "aria-label": "Passive scores" },
-      l.jsx("span", {
-        className: "pl2",
-        children: l.jsx($, { id: "passive", mark: !1, children: "Passive" }),
-      }),
-      ...[
-        ["perception", "Perception"],
-        ["investigation", "Investigation"],
-        ["insight", "Insight"],
-      ].map(([k, t]) =>
-        cfH(
-          "span",
-          { key: k, title: cfTitleOf(`Passive ${t}`, m.passives[k]).replace(" Tap to roll.", "") },
-          l.jsx("b", { children: m.passives[k].value }),
-          " ",
-          t,
-        ),
-      ),
-    ),
     l.jsx("h3", {
       className: "cf-sec",
       children: l.jsx($, { id: "savingThrow", children: "Saving throws" }),
@@ -41438,6 +41553,27 @@ function CfChecks({ m, c, heads }) {
     }),
     saveNotes.length > 0 &&
       l.jsx("p", { className: "cf-note2", children: saveNotes.join(" ") }),
+    cfH(
+      "div",
+      { className: "cf-pas", "aria-label": "Passive scores" },
+      l.jsx("span", {
+        className: "pl2",
+        children: l.jsx($, { id: "passive", mark: !1, children: "Passive" }),
+      }),
+      ...[
+        ["perception", "Perception"],
+        ["investigation", "Investigation"],
+        ["insight", "Insight"],
+      ].map(([k, t]) =>
+        cfH(
+          "span",
+          { key: k, title: cfTitleOf(`Passive ${t}`, m.passives[k]).replace(" Tap to roll.", "") },
+          l.jsx("b", { children: m.passives[k].value }),
+          " ",
+          t,
+        ),
+      ),
+    ),
     l.jsx("h3", {
       id: "sec-skills",
       className: "cf-sec",
@@ -41667,14 +41803,17 @@ const cfViews = [
   ["checks", "Checks", "◆"],
   ["spells", "Spells", "✦"],
   ["gear", "Gear", "🎒"],
-  ["story", "Traits & story", "✎", "Story"],
+  ["features", "Features", "📜"],
+  ["story", "Story", "✎"],
 ];
+// Phones have room for five dock buttons: Features there also shows the story below it.
 // PC: tabs under the header. Phone: the same views in a dock at the bottom.
 function CfViewTabs({ v, setV, sp, dock, children }) {
   const list = cfViews.filter(
-    ([k]) => (k !== "spells" || sp) && (dock || k !== "checks"),
+    ([k]) => (k !== "spells" || sp) && (dock || k !== "checks") && (!dock || k !== "story"),
   );
-  const on = (k) => v === k || (!dock && k === "turn" && v === "checks");
+  const on = (k) =>
+    v === k || (!dock && k === "turn" && v === "checks") || (dock && k === "features" && v === "story");
   return cfH(
     "nav",
     { className: `${dock ? "cf-dock" : "cf-vbar"} no-print`, "aria-label": "Sheet views" },
@@ -41694,7 +41833,7 @@ function CfViewTabs({ v, setV, sp, dock, children }) {
               (setV(k), window.scrollTo({ top: 0 }));
             },
           },
-          l.jsx("span", { className: "ic", "aria-hidden": !0, children: ic }),
+          l.jsx("span", { className: `ic ic-${k}`, "aria-hidden": !0, children: ic }),
           l.jsx("span", { className: "t", children: dock && short ? short : t }),
         ),
       ),
@@ -41961,24 +42100,6 @@ function CfSide({ m, c, setPlay, casters, setV }) {
           children:
             "Nothing to track yet. Spell slots and limited-use features appear here.",
         }),
-      cfH(
-        "div",
-        { className: "cf-restbar" },
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("short"),
-          title: "About an hour: spend hit dice, recharge some features",
-          children: "☾ Short rest",
-        }),
-        l.jsx("button", {
-          type: "button",
-          className: "btn",
-          onClick: () => cfAct("long"),
-          title: "A night's sleep: restore HP, slots and features",
-          children: "☀ Long rest",
-        }),
-      ),
       !isCaster && play.concentration && conc,
     ),
     ),
@@ -42163,7 +42284,6 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
   return cfH(
     "section",
     { id: "sec-combat", className: "cf-colact", "aria-label": "Actions in combat" },
-    l.jsx("h2", { className: "cf-h2", children: "Actions in combat" }),
     m.attacksPerAction > 1 &&
       l.jsxs("p", {
         className: "small cf-xatk",
@@ -42229,7 +42349,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
               "aria-expanded": castOpen,
               onClick: togCast,
             },
-            l.jsx("h3", { children: "Cast a Spell" }),
+            l.jsx("h3", { children: "Cast a spell" }),
             l.jsx("span", { className: "chev", "aria-hidden": !0, children: castOpen ? "▾" : "▸" }),
             l.jsx("span", { className: "hint", children: "your action" }),
           ),
@@ -42240,7 +42360,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
     cfH(
       "section",
       { className: "cf-actsec act-bonus" },
-      l.jsx(CfSecHd, { id: "bonus", label: "Bonus Action" }),
+      l.jsx(CfSecHd, { id: "bonus", label: "Bonus action" }),
       bonusN > 0 && cfH("ul", { className: "cf-cards" }, ...fcards("bonus")),
       !bonusN &&
         !bonusSp &&
@@ -42361,6 +42481,78 @@ function CfName({ text }) {
     return () => removeEventListener("resize", fit);
   }, [text]);
   return l.jsx("h1", { ref: r, className: "cf-name", children: text });
+}
+// Play sheet portrait: tap it to upload a new one (stored and synced like the builder's).
+// Quick links to the sections of the Features / Story views.
+function CfJump({ v }) {
+  const links = [
+    ...(v === "features" ? [["sec-features", "Features"]] : []),
+    ["sec-notes", "Notes"],
+    ["sec-story", "Personality"],
+    ["sec-appear", "Appearance"],
+    ["sec-back", "Backstory"],
+  ];
+  return l.jsx("nav", {
+    className: `cf-jump no-print cf-jump-${v}`,
+    "aria-label": "Jump to section",
+    children: links.map(([id, t]) =>
+      l.jsx(
+        "button",
+        {
+          type: "button",
+          className: "cf-jumpbtn",
+          onClick: () => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+          children: t,
+        },
+        id,
+      ),
+    ),
+  });
+}
+function CfPortrait({ c, update }) {
+  const [err, setErr] = Z.useState(""),
+    has = !!c.details.portrait,
+    pick = async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      if (!/^image\//.test(f.type)) {
+        setErr("That file isn't a picture.");
+        return;
+      }
+      try {
+        const data = await Zj(f);
+        (update((T) => ({ details: { ...T.details, portrait: data } })), setErr(""));
+      } catch {
+        setErr("Couldn't read that picture. Try another one.");
+      }
+    };
+  return l.jsxs("label", {
+    className: `cf-portbtn no-print-hint ${has ? "" : "empty"}`,
+    title: has ? "Tap to change the portrait" : "Tap to add a portrait",
+    children: [
+      has
+        ? l.jsx("img", {
+            className: "sheet-portrait",
+            src: c.details.portrait,
+            alt: `Portrait of ${c.name || "your hero"}`,
+          })
+        : l.jsx("span", {
+            className: "sheet-portrait cf-noport",
+            "aria-hidden": !0,
+            children: (c.name || "?").trim().charAt(0).toUpperCase(),
+          }),
+      !has && l.jsx("span", { className: "cf-porthint", "aria-hidden": !0, children: "Add photo" }),
+      l.jsx("input", {
+        type: "file",
+        accept: "image/*",
+        className: "cf-portin",
+        "aria-label": has ? "Change portrait" : "Add a portrait",
+        onChange: pick,
+      }),
+      err && l.jsx("span", { className: "cf-porterr", role: "alert", children: err }),
+    ],
+  });
 }
 function Rw(n) {
   return l.jsx(ow, { children: l.jsx(Ow, { ...n }) });
@@ -42560,22 +42752,26 @@ function Ow({
       l.jsxs("header", {
         className: "sheet-head cf-head",
         children: [
-          n.details.portrait
-            ? l.jsx("img", {
-                className: "sheet-portrait",
-                src: n.details.portrait,
-                alt: `Portrait of ${n.name}`,
-              })
-            : l.jsx("span", {
-                className: "sheet-portrait cf-noport",
-                "aria-hidden": !0,
-                children: (n.name || "?").trim().charAt(0).toUpperCase(),
-              }),
+          l.jsx(CfPortrait, { c: n, update: o }),
           l.jsxs("div", {
             className: "sheet-title",
             children: [
               l.jsx(CfName, { text: n.name || "Unnamed hero" }),
-              l.jsx("p", { className: "cf-sub", children: sub.join(" · ") }),
+              l.jsxs("p", {
+                className: "cf-sub",
+                children: [
+                  sub.join(" · "),
+                  " · ",
+                  l.jsx("button", {
+                    type: "button",
+                    className: "link cf-storylink no-print",
+                    onClick: () => {
+                      (setV("story"), window.scrollTo({ top: 0 }));
+                    },
+                    children: "Story ›",
+                  }),
+                ],
+              }),
             ],
           }),
           l.jsx(CfPlates, { m }),
@@ -42890,7 +43086,7 @@ function Ow({
               l.jsxs("div", {
                 className: "box cf-t-features",
                 children: [
-                  l.jsx("h3", { children: "Proficiencies & languages" }),
+                  l.jsx("h3", { children: "Proficiencies and languages" }),
                   l.jsxs("p", {
                     className: "small",
                     children: [
@@ -42969,11 +43165,12 @@ function Ow({
               }),
           ],
         }),
-      v === "story" &&
+      (v === "story" || v === "features") &&
         l.jsxs("div", {
-          className: "cf-view cf-vstory",
+          className: `cf-view cf-vstory cf-vv-${v}`,
           children: [
-              l.jsxs("div", {
+              l.jsx(CfJump, { v }),
+              v === "features" && l.jsxs("div", {
                 id: "sec-features",
                 className: "box cf-t-features",
                 children: [
@@ -43045,59 +43242,39 @@ function Ow({
                 ],
               }),
               l.jsxs("div", {
-                className: "sheet-story",
+                className: `sheet-story ${v === "features" ? "cf-story-tail" : ""}`,
                 children: [
                   l.jsx(CfNotes, { c: n, update: o }),
                   l.jsxs("div", {
                     id: "sec-story",
-                    className: "box",
+                    className: "box wide cf-persona",
                     children: [
-                      l.jsx("h3", { children: "Personality traits" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "traits",
-                        ph: "How does your character act? e.g. I quote scripture at the worst moments.",
+                      l.jsx("h3", { children: "Personality" }),
+                      l.jsx("div", {
+                        className: "cf-persona-grid",
+                        children: [
+                          ["traits", "Traits", "How does your character act? e.g. I quote scripture at the worst moments."],
+                          ["ideals", "Ideals", "What do they believe in?"],
+                          ["bonds", "Bonds", "Who or what do they care about?"],
+                          ["flaws", "Flaws", "What gets them into trouble?"],
+                        ].map(([k, t, ph]) =>
+                          l.jsxs(
+                            "div",
+                            {
+                              className: "cf-persona-item",
+                              children: [
+                                l.jsx("h4", { children: t }),
+                                l.jsx(CfStory, { c: n, update: o, k, ph }),
+                              ],
+                            },
+                            k,
+                          ),
+                        ),
                       }),
                     ],
                   }),
                   l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Ideals" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "ideals",
-                        ph: "What do they believe in?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Bonds" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "bonds",
-                        ph: "Who or what do they care about?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
-                    className: "box",
-                    children: [
-                      l.jsx("h3", { children: "Flaws" }),
-                      l.jsx(CfStory, {
-                        c: n,
-                        update: o,
-                        k: "flaws",
-                        ph: "What gets them into trouble?",
-                      }),
-                    ],
-                  }),
-                  l.jsxs("div", {
+                    id: "sec-appear",
                     className: "box wide",
                     children: [
                       l.jsx("h3", { children: "Appearance" }),
@@ -43123,6 +43300,7 @@ function Ow({
                     ],
                   }),
                   l.jsxs("div", {
+                    id: "sec-back",
                     className: "box wide",
                     children: [
                       l.jsx("h3", { children: "Backstory" }),

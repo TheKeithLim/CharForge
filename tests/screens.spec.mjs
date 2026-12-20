@@ -149,11 +149,11 @@ test("conditions list opens and closes with a clearly named toggle", async ({ pa
   await expect(more).toBeVisible();
 });
 
-test("Actions are split into Attack, Bonus Action and Reaction, and All actions expands the full list", async ({ page }) => {
+test("Actions are split into Attack, Bonus action and Reaction, and All actions expands the full list", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  expect(await page.locator(".cf-colact .cf-sechd h3").allInnerTexts()).toEqual(["Attack", "Bonus Action", "Reaction"]);
+  expect(await page.locator(".cf-colact .cf-sechd h3").allInnerTexts()).toEqual(["Attack", "Bonus action", "Reaction"]);
   await expect(page.locator(".act-bonus")).toContainText("Second Wind");
   await expect(page.locator(".act-reaction")).toContainText("Opportunity attack");
   const all = page.locator(".cf-other");
@@ -238,13 +238,15 @@ test("every spell has the same Cast button, on the spell's own line", async ({ p
   }
 });
 
-test("Notes comes before Personality traits", async ({ page }) => {
+test("Notes comes before Personality, which groups traits, ideals, bonds and flaws", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const id = await startHero(page);
   await go(page, `#/sheet/${id}`);
-  await view(page, "Traits & story");
+  await view(page, "Story");
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
-  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality traits"]);
+  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality"]);
+  await expect(page.locator(".cf-persona h4")).toHaveText(["Traits", "Ideals", "Bonds", "Flaws"]);
+  await expect(page.locator(".cf-colact h2")).toHaveCount(0);
 });
 
 test("phone: the dock switches between the sheet's views", async ({ browser }) => {
@@ -256,7 +258,7 @@ test("phone: the dock switches between the sheet's views", async ({ browser }) =
     ["Checks", ".cf-colchecks .cf-plates"],
     ["Spells", "#sec-spells"],
     ["Gear", "#sec-gear"],
-    ["Story", ".sheet-story"],
+    ["Features", "#sec-features"],
     ["Turn", ".cf-colact"],
   ]) {
     await dock.getByRole("tab", { name, exact: true }).click();
@@ -326,4 +328,116 @@ test("Concentrating sits in Spellcasting; non-casters see it in Resources only w
   }, fid);
   await page.reload();
   await expect(page.locator(".cf-res .cf-conc")).toContainText("Potion of Growth");
+});
+
+test("phone: one place for damage and healing, with Temp HP in the pinned strip", async ({ browser }) => {
+  const ctx = await browser.newContext(PHONE);
+  const page = await ctx.newPage();
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  const visible = async (name) => {
+    let n = 0;
+    for (const b of await page.getByRole("button", { name, exact: true }).all()) if (await b.isVisible()) n++;
+    return n;
+  };
+  expect(await visible("Damage")).toBe(1);
+  expect(await visible("Heal")).toBe(1);
+  expect(await visible("Temp HP")).toBe(1);
+  await page.locator(".cf-vctl input").fill("4");
+  await page.locator(".cf-vctl").getByRole("button", { name: "Temp HP" }).click();
+  await expect(page.locator(".cf-vitals .cf-vtemp")).toHaveText(" +4");
+  await ctx.close();
+});
+
+test("Features and Story are separate views on PC; the phone's Features view also holds the story", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  await expect(page.locator("#sec-features")).toBeVisible();
+  await expect(page.locator(".sheet-story")).toBeHidden();
+  await view(page, "Story");
+  await expect(page.locator(".sheet-story")).toBeVisible();
+  await expect(page.locator("#sec-features")).toHaveCount(0);
+  // The Story link beside the name opens the story.
+  await view(page, "Turn");
+  await page.getByRole("button", { name: "Story ›" }).click();
+  await expect(page.locator(".sheet-story")).toBeVisible();
+  await page.close();
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph);
+  await go(ph, `#/sheet/${pid}`);
+  const dock = ph.locator(".cf-dock");
+  await expect(dock.getByRole("tab")).toHaveText([/Turn/, /Checks/, /Spells/, /Gear/, /Features/]);
+  await dock.getByRole("tab", { name: "Features", exact: true }).click();
+  await expect(ph.locator("#sec-features")).toBeVisible();
+  await expect(ph.locator(".sheet-story")).toBeVisible();
+});
+
+test("Play sheet: tap the portrait to upload one; no rest buttons or second HP strip duplicated", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  await expect(page.locator(".cf-restbar")).toHaveCount(0);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".cf-head img.sheet-portrait")).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0].details.portrait);
+  expect(saved).toMatch(/^data:image\//);
+  await page.close();
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph);
+  await go(ph, `#/sheet/${pid}`);
+  await ph.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(ph.locator(".cf-colres .cf-hpmini")).toBeHidden();
+});
+
+test("Diviner: Portent keeps the rolled d20s until used or a long rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const id = await page.evaluate(() => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    cs[0].level = 3;
+    cs[0].subclassId = "divination";
+    localStorage.setItem(k, JSON.stringify(cs));
+    return cs[0].id;
+  });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  const row = page.locator(".cf-portent");
+  await expect(row.locator("input")).toHaveCount(2);
+  await row.locator("input").first().fill("17");
+  await row.locator("input").first().press("Enter");
+  await expect(row.locator(".cf-pd.set b")).toHaveText("17");
+  await row.getByRole("button", { name: "Use" }).click();
+  await expect(row.locator("input")).toHaveCount(1);
+  // Hover text on the resource name comes from the feature.
+  await page.locator(".cf-res .cf-resname .term-btn", { hasText: "Portent" }).hover();
+  await expect(page.locator(".cf-res .cf-resname .tip").last()).toContainText("roll two d20s");
+});
+
+test("quick links jump to sections; the portrait shows no Change label; Arcane Recovery says when it comes back", async ({ browser }) => {
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${id}`);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  const jump = ph.getByRole("navigation", { name: "Jump to section" });
+  await expect(jump.getByRole("button")).toHaveText(["Features", "Notes", "Personality", "Appearance", "Backstory"]);
+  await jump.getByRole("button", { name: "Backstory" }).click();
+  await expect(ph.locator("#sec-back")).toBeInViewport();
+  // A portrait that's set shows no label; an empty one still says Add photo.
+  await expect(ph.locator(".cf-porthint")).toHaveText("Add photo");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await ph.locator(".cf-head input[type=file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(ph.locator(".cf-head img.sheet-portrait")).toBeVisible();
+  await expect(ph.locator(".cf-porthint")).toHaveCount(0);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Turn", exact: true }).click();
+  await expect(ph.locator(".cf-res li", { hasText: "Arcane Recovery" })).toContainText("Once a day, after a short rest");
 });

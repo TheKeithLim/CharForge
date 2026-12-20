@@ -29,7 +29,7 @@ test("sheet features expand to the full SRD text, with the CC-BY credit", async 
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Life Cleric");
   await go(page, `#/sheet/${id}`);
-  await view(page, "Traits & story");
+  await view(page, "Features");
   const li = page.locator("#sec-features ul.features > li", { has: page.locator("strong", { hasText: /^Disciple of Life$/ }) });
   const det = li.locator("details.cf-srd");
   await expect(det).toBeVisible();
@@ -50,7 +50,7 @@ test("features outside the SRD say so", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Champion Fighter");
   await go(page, `#/sheet/${id}`);
-  await view(page, "Traits & story");
+  await view(page, "Features");
   const li = page.locator("#sec-features ul.features > li", { has: page.locator("strong", { hasText: /^Military Rank$/ }) });
   await expect(li.locator(".cf-nosrd")).toHaveText("Not in the SRD: summary only.");
   // the chosen fighting style's text is included with Fighting Style

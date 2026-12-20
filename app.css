@@ -10237,3 +10237,312 @@ html:root .cf-play .spell-name .term-btn {
 html:root .cf-play summary:has(.cf-all-acts-tog)::after {
   content: none;
 }
+/* Passive scores sit between the saving throws and the skills (they come from skills) */
+html:root .cf-play .cf-checks > .cf-pas {
+  margin-top: 12px;
+}
+/* Phone: keep them first, right under the ability plates */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-checks {
+    display: flex;
+    flex-direction: column;
+  }
+  html:root .cf-play .cf-checks > .cf-pas {
+    order: -1;
+    margin-top: 0;
+  }
+}
+/* Combat band numbers a size larger (AC, HP, Initiative, Speed, Proficiency) */
+html:root .cf-play .cf-band .vt > b,
+html:root .cf-play .cf-band .vt .big .val-btn,
+html:root .cf-play .cf-band .vt .big,
+html:root .cf-play .cf-band .cf-initb,
+html:root .cf-play .cf-band .hp-now .big-text {
+  font-size: 2.3rem;
+}
+html:root .cf-play .cf-band .vt > span {
+  font-size: 0.85rem;
+}
+@media (max-width: 720px) {
+  /* Phone strip numbers a size larger */
+  html:root .cf-play .cf-vtile strong,
+  html:root .cf-vitals .cf-vtile strong {
+    font-size: 24px;
+  }
+  /* One place for damage and healing on phones: the pinned strip (with Temp HP).
+     The band below keeps hit dice, the quick -5 … +5 steps and death saves. */
+  html:root .cf-play .cf-band .hp-controls,
+  html:root .cf-play .cf-band .hp-msg {
+    display: none;
+  }
+  html:root .cf-vctl .cf-vtempb {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-vitals.stuck .cf-vtile strong,
+  html:root .cf-play .cf-vitals.stuck .cf-vtile strong {
+    font-size: 1.25rem;
+  }
+}
+/* Phone: the pinned strip already shows AC and HP */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-colres > .cf-hpmini {
+    display: none;
+  }
+}
+/* Portent: the rolled d20s under the name, each with Use */
+html:root .cf-play .cf-res .resources li.cf-portent-li {
+  grid-template-columns: 1fr auto;
+}
+html:root .cf-play .cf-portent {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+html:root .cf-play .cf-pd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+}
+html:root .cf-play .cf-pd.set {
+  border-style: solid;
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-pd b {
+  font: 700 20px/1 var(--sans);
+  min-width: 1.4em;
+  text-align: center;
+}
+html:root .cf-play .cf-pd input {
+  width: 52px;
+  height: 30px;
+  padding: 0 6px;
+}
+html:root .cf-play .cf-pd .btn {
+  min-height: 30px;
+  padding: 0 10px;
+}
+/* Features view: on PC the story has its own tab; on phones it follows the features */
+@media (min-width: 721px) {
+  html:root .cf-play .cf-vstory .sheet-story.cf-story-tail {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-story-tail {
+    margin-top: 18px;
+  }
+}
+/* Portrait: larger, and tap to upload */
+html:root .cf-play .cf-portbtn {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  border-radius: 50%;
+  display: block;
+}
+html:root .cf-play .cf-head .sheet-portrait {
+  width: 124px;
+  height: 124px;
+}
+html:root .cf-play .cf-noport {
+  font-size: 54px;
+}
+html:root .cf-play .cf-portin {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+html:root .cf-play .cf-porthint {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  font: 700 11px var(--sans);
+  white-space: nowrap;
+  background: var(--azure);
+  color: var(--band);
+  border-radius: 10px;
+  padding: 2px 8px;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+html:root .cf-play .cf-portbtn:hover .cf-porthint,
+html:root .cf-play .cf-portbtn:focus-within .cf-porthint,
+html:root .cf-play .cf-portbtn.empty .cf-porthint {
+  opacity: 1;
+}
+html:root .cf-play .cf-portbtn:focus-within {
+  outline: 2px solid var(--azure);
+  outline-offset: 3px;
+}
+html:root .cf-play .cf-portbtn:hover .sheet-portrait {
+  filter: brightness(0.92);
+}
+html:root .cf-play .cf-porterr {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--gules);
+  white-space: nowrap;
+}
+html:root .cf-play .cf-storylink {
+  font: inherit;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-head .sheet-portrait {
+    width: 72px;
+    height: 72px;
+    font-size: 30px;
+  }
+  html:root .cf-play .cf-porthint {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+}
+@media (hover: none) {
+  /* Touch: always show the hint, since there's no hover */
+  html:root .cf-play .cf-porthint {
+    opacity: 1;
+  }
+}
+html:root .cf-play label.cf-portbtn,
+html:root body:has(.sheet) label.cf-portbtn {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  display: block;
+}
+html:root .cf-play .cf-porthint {
+  color: #fff;
+}
+@media screen {
+  html:root[data-theme="dark"] .cf-play .cf-porthint {
+    color: var(--band);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html:root:not([data-theme]) .cf-play .cf-porthint {
+    color: var(--band);
+  }
+}
+
+/* ---- Play sheet headings: one section size, one small-label style ---- */
+html:root .cf-play h3.cf-sec,
+html:root .cf-play .cf-sechd h3,
+html:root .cf-play .cf-cstog h3,
+html:root .cf-play .cf-panel > h2,
+html:root .cf-play section > h3,
+html:root .cf-play .cf-vgear h3,
+html:root .cf-play .cf-vstory h3,
+html:root .cf-play .cf-vspells h3 {
+  font: 700 20px/1.2 Spectral, serif !important;
+  letter-spacing: 0;
+}
+html:root .cf-play :is(h2, h3, .slot-head) .term-btn {
+  text-decoration: none !important;
+}
+html:root .cf-play .sh .t,
+html:root .cf-play .cf-vgear h4,
+html:root .cf-play .cf-persona h4 {
+  font: 700 14px "Barlow Semi Condensed", sans-serif !important;
+  color: var(--ink) !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html:root .cf-play .slot-head,
+html:root .cf-play .slot-head strong,
+html:root .cf-play .cf-pas .lbl,
+html:root .cf-play .cf-pas > span:first-child {
+  font: 600 12.5px "Barlow Semi Condensed", sans-serif !important;
+  color: var(--muted) !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Personality: traits, ideals, bonds and flaws under one heading */
+html:root .cf-play .cf-persona-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+html:root .cf-play .cf-persona h4 {
+  margin: 0 0 4px;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-persona-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Quick links to sections in Features / Story */
+html:root .cf-play .cf-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+html:root .cf-play .cf-jumpbtn {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  color: var(--azure);
+  cursor: pointer;
+}
+html:root .cf-play .cf-jumpbtn:hover {
+  border-color: var(--azure);
+}
+html:root .cf-play .cf-jumpbtn:focus-visible {
+  outline: 2px solid var(--azure);
+  outline-offset: 2px;
+}
+html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+  scroll-margin-top: 16px;
+}
+@media (min-width: 721px) {
+  /* PC Features view has no story below, so no links to it */
+  html:root .cf-play .cf-jump-features {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+    scroll-margin-top: 84px;
+  }
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-jump {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html:root .cf-play .cf-jumpbtn {
+    flex: none;
+  }
+}
+
+/* View tab icons: the plain glyphs get a colour like the emoji ones */
+html:root .cf-play .cf-tabs .ic-turn { color: var(--gules); }
+html:root .cf-play .cf-tabs .ic-checks { color: var(--azure); }
+html:root .cf-play .cf-tabs .ic-spells { color: var(--arcane); }
+html:root .cf-play .cf-tabs .ic-story { color: var(--vert); }
