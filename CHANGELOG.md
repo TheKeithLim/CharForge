@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Play sheet
+- View tabs and the phone dock use drawn line icons (swords, d20, sparkle, backpack, scroll, quill), each in its own colour, so they look the same on every phone and computer instead of mixing emoji with text symbols.
+- Features are grouped: **Class features**, **Racial traits**, **Background**, **Feats**. The quick links at the top jump to each group (on phones, followed by Notes, Personality, Appearance, Backstory).
+
 ### Play sheet: portrait, story, resources
 - The portrait is bigger (124px on PC, 72px on phones, up from 32px). Tap it to add or change a photo.
 - A **Story ›** link beside the class line opens the story.

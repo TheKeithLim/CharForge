@@ -41806,6 +41806,29 @@ const cfViews = [
   ["features", "Features", "📜"],
   ["story", "Story", "✎"],
 ];
+// Simple line icons for the views, drawn in one style so every device shows the same thing.
+const cfIconPaths = {
+  turn: "M4 4l11.5 11.5M12.5 17.5l5-5M16 16l3.5 3.5M20 4L8.5 15.5M6.5 12.5l5 5M8 16l-3.5 3.5",
+  checks: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v6M4 7.5L12 9l8-1.5M12 9l-5 8h10z",
+  spells: "M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM18.5 15.5c.2 1.6.8 2.2 2.5 2.5-1.7.3-2.3.9-2.5 2.5-.2-1.6-.8-2.2-2.5-2.5 1.7-.3 2.3-.9 2.5-2.5z",
+  gear: "M9 6V4.5h6V6M6 9a3 3 0 013-3h6a3 3 0 013 3v10a2 2 0 01-2 2H8a2 2 0 01-2-2zM6 13h12M10 13v3h4v-3",
+  features: "M7 4h11a2 2 0 012 2v1h-4M7 4a2 2 0 00-2 2v12a2 2 0 002 2h9a2 2 0 002-2V7M7 4a2 2 0 012 2v12M12 10h3M12 13h3M12 16h2",
+  story: "M20 4c-6 1-10 5-12 11l-1 4 4-1c6-2 10-6 9-14zM7 19l5-5M14 6l4 4",
+};
+const CfIcon = ({ k }) =>
+  l.jsx("svg", {
+    viewBox: "0 0 24 24",
+    width: "1em",
+    height: "1em",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": !0,
+    focusable: "false",
+    children: l.jsx("path", { d: cfIconPaths[k] }),
+  });
 // Phones have room for five dock buttons: Features there also shows the story below it.
 // PC: tabs under the header. Phone: the same views in a dock at the bottom.
 function CfViewTabs({ v, setV, sp, dock, children }) {
@@ -41833,7 +41856,7 @@ function CfViewTabs({ v, setV, sp, dock, children }) {
               (setV(k), window.scrollTo({ top: 0 }));
             },
           },
-          l.jsx("span", { className: `ic ic-${k}`, "aria-hidden": !0, children: ic }),
+          l.jsx("span", { className: `ic ic-${k}`, "aria-hidden": !0, children: l.jsx(CfIcon, { k }) }),
           l.jsx("span", { className: "t", children: dock && short ? short : t }),
         ),
       ),
@@ -42484,23 +42507,34 @@ function CfName({ text }) {
 }
 // Play sheet portrait: tap it to upload a new one (stored and synced like the builder's).
 // Quick links to the sections of the Features / Story views.
-function CfJump({ v }) {
+// Features, grouped by where they come from.
+function cfFeatGroups(m) {
+  const isFeat = (g) => g.cfId || / \(feat\)$/.test(g.name);
+  const groups = [
+    ["class", "Class features", m.features.filter((g) => !isFeat(g))],
+    ["race", "Racial traits", m.traits.filter((g) => !isFeat(g) && !/ background$/.test(g.source ?? ""))],
+    ["bg", "Background", m.traits.filter((g) => / background$/.test(g.source ?? ""))],
+    ["feats", "Feats", [...m.features, ...m.traits].filter(isFeat)],
+  ];
+  return groups.filter(([, , items]) => items.length);
+}
+function CfJump({ v, groups = [] }) {
   const links = [
-    ...(v === "features" ? [["sec-features", "Features"]] : []),
-    ["sec-notes", "Notes"],
-    ["sec-story", "Personality"],
-    ["sec-appear", "Appearance"],
-    ["sec-back", "Backstory"],
+    ...(v === "features" ? groups.map(([id, t]) => [`sec-f-${id}`, t, "f"]) : []),
+    ["sec-notes", "Notes", "s"],
+    ["sec-story", "Personality", "s"],
+    ["sec-appear", "Appearance", "s"],
+    ["sec-back", "Backstory", "s"],
   ];
   return l.jsx("nav", {
-    className: `cf-jump no-print cf-jump-${v}`,
+    className: `cf-jump no-print cf-jumpv-${v}`,
     "aria-label": "Jump to section",
-    children: links.map(([id, t]) =>
+    children: links.map(([id, t, kind]) =>
       l.jsx(
         "button",
         {
           type: "button",
-          className: "cf-jumpbtn",
+          className: `cf-jumpbtn cf-jump-${kind}`,
           onClick: () => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" }),
           children: t,
         },
@@ -43169,7 +43203,7 @@ function Ow({
         l.jsxs("div", {
           className: `cf-view cf-vstory cf-vv-${v}`,
           children: [
-              l.jsx(CfJump, { v }),
+              l.jsx(CfJump, { v, groups: cfFeatGroups(m) }),
               v === "features" && l.jsxs("div", {
                 id: "sec-features",
                 className: "box cf-t-features",
@@ -43180,9 +43214,17 @@ function Ow({
                       children: "Features and traits",
                     }),
                   }),
+                  ...cfFeatGroups(m).map(([gid, gt, items]) =>
+                    l.jsxs(
+                      "div",
+                      {
+                        id: `sec-f-${gid}`,
+                        className: "cf-fgroup",
+                        children: [
+                          l.jsx("h4", { children: gt }),
                   l.jsx("ul", {
                     className: "features",
-                    children: [...m.features, ...m.traits].map((g, T) =>
+                    children: items.map((g, T) =>
                       l.jsxs(
                         "li",
                         {
@@ -43238,6 +43280,11 @@ function Ow({
                       ),
                     ),
                   }),
+                        ],
+                      },
+                      gid,
+                    ),
+                  ),
                   l.jsx(CfFeats, { c: n, update: o }),
                 ],
               }),

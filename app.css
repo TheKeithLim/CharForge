@@ -10516,17 +10516,17 @@ html:root .cf-play .cf-jumpbtn:focus-visible {
   outline: 2px solid var(--azure);
   outline-offset: 2px;
 }
-html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
   scroll-margin-top: 16px;
 }
 @media (min-width: 721px) {
   /* PC Features view has no story below, so no links to it */
-  html:root .cf-play .cf-jump-features {
+  html:root .cf-play .cf-jumpv-features .cf-jump-s {
     display: none;
   }
 }
 @media (max-width: 720px) {
-  html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+  html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
     scroll-margin-top: 84px;
   }
 }
@@ -10546,3 +10546,20 @@ html:root .cf-play .cf-tabs .ic-turn { color: var(--gules); }
 html:root .cf-play .cf-tabs .ic-checks { color: var(--azure); }
 html:root .cf-play .cf-tabs .ic-spells { color: var(--arcane); }
 html:root .cf-play .cf-tabs .ic-story { color: var(--vert); }
+
+/* Drawn view icons */
+html:root .cf-play .cf-tabs .ic { display: inline-flex; line-height: 1; }
+html:root .cf-play .cf-tabs .ic svg { width: 1.15em; height: 1.15em; }
+html:root .cf-play .cf-dock button .ic svg { width: 1.5rem; height: 1.5rem; }
+html:root .cf-play .cf-tabs .ic-gear { color: var(--t-con); }
+html:root .cf-play .cf-tabs .ic-features { color: var(--t-cha); }
+
+/* Feature groups */
+html:root .cf-play .cf-fgroup + .cf-fgroup { margin-top: 18px; }
+html:root .cf-play .cf-fgroup > h4 {
+  font: 700 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--muted);
+  margin: 10px 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}

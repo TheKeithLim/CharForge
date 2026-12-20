@@ -426,7 +426,11 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await go(ph, `#/sheet/${id}`);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
   const jump = ph.getByRole("navigation", { name: "Jump to section" });
-  await expect(jump.getByRole("button")).toHaveText(["Features", "Notes", "Personality", "Appearance", "Backstory"]);
+  await expect(jump.getByRole("button")).toHaveText(["Class features", "Racial traits", "Background", "Notes", "Personality", "Appearance", "Backstory"]);
+  await expect(ph.locator("#sec-f-race h4")).toHaveText("Racial traits");
+  await expect(ph.locator("#sec-f-race")).toContainText("Fey Ancestry");
+  await expect(ph.locator("#sec-f-bg")).toContainText("Researcher");
+  await expect(ph.locator(".cf-dock .ic svg")).toHaveCount(5);
   await jump.getByRole("button", { name: "Backstory" }).click();
   await expect(ph.locator("#sec-back")).toBeInViewport();
   // A portrait that's set shows no label; an empty one still says Add photo.
@@ -440,4 +444,14 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await expect(ph.locator(".cf-porthint")).toHaveCount(0);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Turn", exact: true }).click();
   await expect(ph.locator(".cf-res li", { hasText: "Arcane Recovery" })).toContainText("Once a day, after a short rest");
+});
+
+test("PC Features view: quick links only to the feature groups", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  await view(page, "Features");
+  const jump = page.getByRole("navigation", { name: "Jump to section" });
+  await expect(jump.getByRole("button").filter({ visible: true })).toHaveText(["Class features", "Racial traits", "Background"]);
+  await expect(page.locator(".cf-vbar .ic svg")).toHaveCount(5);
 });
