@@ -38985,6 +38985,16 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
     },
     pct = mx > 0 ? Math.round((cur / mx) * 100) : 0,
     sg = (x) => (x >= 0 ? `+${x}` : `${x}`);
+  const vbox = Z.useRef(null);
+  // Tell the page how tall the pinned strip is, so the quick links can pin just below it.
+  Z.useEffect(() => {
+    const el = vbox.current;
+    if (!el || typeof ResizeObserver > "u") return;
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => root.setProperty("--cf-vitals-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => (ro.disconnect(), root.removeProperty("--cf-vitals-h"));
+  }, []);
   Z.useEffect(() => {
     const el = sentinel.current;
     if (!el || typeof IntersectionObserver > "u") return;
@@ -39003,6 +39013,7 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
         "aria-hidden": !0,
       }),
       l.jsxs("div", {
+        ref: vbox,
         className: `cf-vitals no-print ${cur === 0 ? "down" : ""} ${stuck ? "stuck" : ""} ${open ? "open" : ""}`,
         "aria-label": "Quick combat numbers",
         children: [

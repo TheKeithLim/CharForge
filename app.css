@@ -10563,3 +10563,20 @@ html:root .cf-play .cf-fgroup > h4 {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
+
+/* Phone: the quick links pin just below the pinned HP strip */
+@media (max-width: 720px) {
+  html:root .cf-play .cf-jump {
+    position: sticky;
+    /* Tuck under the strip's rounded bottom so nothing shows through its corners */
+    top: calc(var(--cf-vitals-h, 0px) - 14px);
+    z-index: 49;
+    margin: 0 -12px;
+    padding: 22px 12px 8px;
+    background: var(--parchment);
+    border-bottom: 1px solid var(--line);
+  }
+  html:root .cf-play :is(.cf-fgroup, #sec-features, #sec-notes, #sec-story, #sec-appear, #sec-back) {
+    scroll-margin-top: calc(var(--cf-vitals-h, 0px) + 60px);
+  }
+}

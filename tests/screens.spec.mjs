@@ -455,3 +455,19 @@ test("PC Features view: quick links only to the feature groups", async ({ page }
   await expect(jump.getByRole("button").filter({ visible: true })).toHaveText(["Class features", "Racial traits", "Background"]);
   await expect(page.locator(".cf-vbar .ic svg")).toHaveCount(5);
 });
+
+test("phone: the quick links pin under the HP strip and the section lands below them", async ({ browser }) => {
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const id = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${id}`);
+  await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
+  await ph.getByRole("navigation", { name: "Jump to section" }).getByRole("button", { name: "Racial traits" }).click();
+  await ph.waitForTimeout(800);
+  const [vb, jt, jb, ht] = await ph.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return [r(".cf-vitals").bottom, r(".cf-jump").top, r(".cf-jump").bottom, r("#sec-f-race h4").top];
+  });
+  expect(jt).toBeLessThanOrEqual(vb);
+  expect(jb).toBeGreaterThan(vb);
+  expect(ht).toBeGreaterThanOrEqual(jb);
+});

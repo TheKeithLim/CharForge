@@ -4,6 +4,7 @@
 
 ### Play sheet
 - View tabs and the phone dock use drawn line icons (swords, d20, sparkle, backpack, scroll, quill), each in its own colour, so they look the same on every phone and computer instead of mixing emoji with text symbols.
+- Phone: the quick-link bar in Features stays pinned just below the HP strip while you scroll.
 - Features are grouped: **Class features**, **Racial traits**, **Background**, **Feats**. The quick links at the top jump to each group (on phones, followed by Notes, Personality, Appearance, Backstory).
 
 ### Play sheet: portrait, story, resources
