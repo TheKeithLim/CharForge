@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Portraits
+- New uploads are stored at up to 600px on the longest side (was 360px), so the large portrait in Features is sharp on high-density screens. Portraits already uploaded stay at 360px until you upload them again.
+- A transparent picture that would be too big for the cloud (Safari saves those as PNG) is shrunk until it fits.
+
 ### Play sheet
 - View tabs and the phone dock use drawn line icons (swords, d20, sparkle, backpack, scroll, quill), each in its own colour, so they look the same on every phone and computer instead of mixing emoji with text symbols.
 - Features view shows the portrait large: on PC in its own column beside the features (260px, stays in view as you scroll, tap to change); on phones the header portrait grows to 132px instead of adding a second copy.
