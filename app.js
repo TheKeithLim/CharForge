@@ -41833,7 +41833,7 @@ function CfViewTabs({ v, setV, sp, dock, children }) {
               (setV(k), window.scrollTo({ top: 0 }));
             },
           },
-          l.jsx("span", { className: "ic", "aria-hidden": !0, children: ic }),
+          l.jsx("span", { className: `ic ic-${k}`, "aria-hidden": !0, children: ic }),
           l.jsx("span", { className: "t", children: dock && short ? short : t }),
         ),
       ),

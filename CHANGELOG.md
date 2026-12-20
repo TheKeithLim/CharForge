@@ -9,6 +9,7 @@
 - Short rest and Long rest buttons are gone from Resources; **Rest ▾** at the top does both.
 - Phone: the small HP strip at the top of Resources is gone (the pinned strip already shows HP).
 - Resource names (Arcane Recovery, Channel Divinity…) show the feature's summary on hover or tap.
+- View tab and dock icons for Turn, Checks, Spells and Story have colour (red, blue, purple, green) to match the emoji ones.
 - Quick links at the top of Features and Story (Features, Notes, Personality, Appearance, Backstory) jump to each section.
 - Headings: one section size, sentence case ("Cast a spell", "Bonus action"), "and" instead of "&", no dotted underline on headings. "Actions in combat" is gone (the section names say it). Traits, ideals, bonds and flaws sit together under **Personality**.
 - The portrait no longer says "Change"; an empty one still says "Add photo".

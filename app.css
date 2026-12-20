@@ -10540,3 +10540,9 @@ html:root .cf-play :is(#sec-features, #sec-notes, #sec-story, #sec-appear, #sec-
     flex: none;
   }
 }
+
+/* View tab icons: the plain glyphs get a colour like the emoji ones */
+html:root .cf-play .cf-tabs .ic-turn { color: var(--gules); }
+html:root .cf-play .cf-tabs .ic-checks { color: var(--azure); }
+html:root .cf-play .cf-tabs .ic-spells { color: var(--arcane); }
+html:root .cf-play .cf-tabs .ic-story { color: var(--vert); }
