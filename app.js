@@ -33332,7 +33332,10 @@ function Wj(n) {
     ],
   });
 }
-async function Zj(n, o = 360) {
+// Portraits are stored at most 600px on their longest side (sharp at the 260px
+// Features column on high-density screens). A PNG that comes out too big for the
+// cloud's 400 KB limit is redone smaller.
+async function Zj(n, o = 600) {
   const u = URL.createObjectURL(n);
   try {
     const c = await new Promise((m, b) => {
@@ -33359,8 +33362,10 @@ async function Zj(n, o = 360) {
           } catch {}
         if (!a) return h.toDataURL("image/jpeg", 0.82);
         const w = h.toDataURL("image/webp", 0.85);
-        return w.startsWith("data:image/webp") ? w : h.toDataURL("image/png");
-      })()
+        if (w.startsWith("data:image/webp")) return w;
+        const png = h.toDataURL("image/png");
+        return png.length > 380000 && o > 240 ? null : png;
+      })() ?? (await Zj(n, Math.round(o * 0.75)))
     );
   } finally {
     URL.revokeObjectURL(u);

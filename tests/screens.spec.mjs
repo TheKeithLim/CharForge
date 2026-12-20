@@ -497,3 +497,54 @@ test("PC Features view: a large portrait sits beside the features and can be cha
   expect(cb.w).toBeGreaterThanOrEqual(240);
   await expect(page.locator(".cf-head img.sheet-portrait")).toBeVisible();
 });
+
+test("portraits are stored at most 600px on their longest side, small enough for the cloud", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page);
+  await go(page, `#/sheet/${id}`);
+  // A noisy 1200×1600 photo-like JPEG, and a transparent noisy PNG (the worst case).
+  const make = (type) =>
+    page.evaluate((type) => {
+      const c = document.createElement("canvas");
+      (c.width = 1200), (c.height = 1600);
+      const g = c.getContext("2d"), im = g.createImageData(1200, 1600);
+      for (let i = 0; i < im.data.length; i += 4) {
+        const y = i / 4 / 1200;
+        im.data[i] = (y / 6 + Math.random() * 60) | 0;
+        im.data[i + 1] = (120 + Math.random() * 60) | 0;
+        im.data[i + 2] = (200 - y / 10 + Math.random() * 40) | 0;
+        im.data[i + 3] = type === "image/png" ? (128 + Math.random() * 127) | 0 : 255;
+      }
+      g.putImageData(im, 0, 0);
+      return c.toDataURL(type, 0.95).split(",")[1];
+    }, type);
+  for (const [type, name, noWebp] of [
+    ["image/jpeg", "photo.jpg"],
+    ["image/png", "cut-out.png"],
+    ["image/png", "cut-out-2.png", true],
+  ]) {
+    // Safari can't write WebP: canvas hands back PNG instead.
+    if (noWebp)
+      await page.evaluate(() => {
+        const orig = HTMLCanvasElement.prototype.toDataURL;
+        HTMLCanvasElement.prototype.toDataURL = function (t, q) {
+          return orig.call(this, t === "image/webp" ? "image/png" : t, q);
+        };
+      });
+    const buffer = Buffer.from(await make(type), "base64");
+    const stored = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0].details.portrait ?? "");
+    const before = await stored();
+    await page.locator(".cf-head input[type=file]").setInputFiles({ name, mimeType: type, buffer });
+    await expect.poll(stored).not.toBe(before);
+    const info = await page.evaluate(async () => {
+      const src = JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0].details.portrait;
+      const im = new Image();
+      await new Promise((r) => ((im.onload = r), (im.src = src)));
+      return { w: im.naturalWidth, h: im.naturalHeight, len: src.length };
+    });
+    expect(Math.max(info.w, info.h)).toBeLessThanOrEqual(600);
+    expect(info.len).toBeLessThanOrEqual(400000);
+    if (type === "image/jpeg") expect(info.h).toBe(600);
+  }
+});
