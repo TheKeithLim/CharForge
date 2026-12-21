@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Online profiles
+- Lower caps: 100 portraits (was 400) and 200 history copies a day (was 1,500), with a new limit of 60 a day for any one profile, so one profile saving over and over can't use up the day's backups for everyone. Run the updated `supabase/schema.sql` in Supabase to apply them.
+
 ### Portraits
 - New uploads are stored at up to 600px on the longest side (was 360px), so the large portrait in Features is sharp on high-density screens. Portraits already uploaded stay at 360px until you upload them again.
 - A transparent picture that would be too big for the cloud (Safari saves those as PNG) is shrunk until it fits.

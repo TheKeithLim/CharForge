@@ -66,6 +66,7 @@ create table if not exists public.cf_versions (
 );
 create index if not exists cf_versions_hero on public.cf_versions (hero_id, created_at desc);
 create index if not exists cf_versions_day on public.cf_versions (created_at);
+create index if not exists cf_versions_profile_day on public.cf_versions (profile_id, created_at);
 
 create table if not exists public.cf_portraits (
   hash text primary key check (hash ~ '^[0-9a-f]{64}$'),
@@ -92,8 +93,9 @@ revoke all on sequence public.cf_versions_id_seq from anon, authenticated, publi
 
 create or replace function public.cf_limits() returns json
 language sql immutable as $$
-  select json_build_object('profiles', 100, 'heroes_per_profile', 30, 'portraits', 400,
-                           'versions_per_day', 1500, 'saves_per_minute', 600);
+  select json_build_object('profiles', 100, 'heroes_per_profile', 30, 'portraits', 100,
+                           'versions_per_day', 200, 'versions_per_profile_day', 60,
+                           'saves_per_minute', 600);
 $$;
 
 -- Count a write against the site-wide limit per minute.
@@ -119,13 +121,19 @@ begin
   return p_profile;
 end $$;
 
--- Add a copy to a character's history, unless today's site-wide allowance is used up.
+-- Add a copy to a character's history, unless today's allowance is used up: site-wide,
+-- or for this profile (so one profile saving over and over can't use up everyone's).
 create or replace function public.cf_keep(p_id text, p_profile uuid, p_data jsonb, p_deleted boolean,
                                           p_at timestamptz, p_kind text) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if (select count(*) from public.cf_versions where created_at > now() - interval '1 day')
      >= (public.cf_limits()->>'versions_per_day')::int then
+    return;
+  end if;
+  if (select count(*) from public.cf_versions
+       where profile_id = p_profile and created_at > now() - interval '1 day')
+     >= (public.cf_limits()->>'versions_per_profile_day')::int then
     return;
   end if;
   insert into public.cf_versions (hero_id, profile_id, data, deleted, saved_at, kind)

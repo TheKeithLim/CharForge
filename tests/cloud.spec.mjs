@@ -290,3 +290,27 @@ test("the website's key can't read tables or run maintenance", async () => {
   const r = await rpc("cf_save", { p_profile: "00000000-0000-0000-0000-000000000000", p_id: "x", p_base_rev: 0, p_data: {} });
   expect(r.body.message).toBe("cf:no-profile");
 });
+
+test("history copies are capped per day: site-wide, and per profile so one can't use them all", async () => {
+  // In a transaction that's rolled back, so other tests don't see the extra copies.
+  const out = execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-tAq"], {
+    input: `begin;
+      delete from cf_versions;
+      insert into cf_profiles (id, name) values
+        ('00000000-0000-0000-0000-0000000000a1', 'T-cap-a'), ('00000000-0000-0000-0000-0000000000a2', 'T-cap-b');
+      select count(*) from (select cf_keep('h-a', '00000000-0000-0000-0000-0000000000a1', '{}'::jsonb, false, now(), 'conflict')
+        from generate_series(1, 80)) x;
+      select count(*) from cf_versions where profile_id = '00000000-0000-0000-0000-0000000000a1';
+      select count(*) from (select cf_keep('h-b', '00000000-0000-0000-0000-0000000000a2', '{}'::jsonb, false, now(), 'auto')
+        from generate_series(1, 10)) x;
+      select count(*) from cf_versions where profile_id = '00000000-0000-0000-0000-0000000000a2';
+      rollback;`,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
+  // The flooding profile stops at 60; another profile still gets its copies.
+  expect(out).toEqual(["80", "60", "10", "10"]);
+  const lim = JSON.parse(sql("select cf_limits()"));
+  expect(lim).toMatchObject({ versions_per_day: 200, versions_per_profile_day: 60, portraits: 100 });
+});
