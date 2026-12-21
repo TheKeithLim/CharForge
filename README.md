@@ -116,8 +116,8 @@ last 30 days are kept, then one a day, then one a week after 6 months.
 database only lets it call the `cf_*` functions, never read the tables or run
 maintenance. Never put the service_role / secret key in the site. Caps across
 the project: 100 profiles (deleted ones count until they're gone for good), 30
-heroes a profile, 64 KB a hero, 400 portraits, 1,500 history copies a day and
-600 saves a minute. Normal use stays far inside the free tier's 500 MB (a hero
+heroes a profile, 64 KB a hero, 100 portraits, 200 history copies a day (60 for
+any one profile) and 600 saves a minute. Normal use stays far inside the free tier's 500 MB (a hero
 is a few KB), but nothing without passwords can stop someone determined from
 filling the caps; if that happens, delete the junk in the Table Editor. Free Supabase projects pause after about a week unused; un-pause yours
 in the dashboard (heroes keep working on each device meanwhile).
