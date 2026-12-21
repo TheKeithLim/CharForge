@@ -35231,7 +35231,85 @@ function jm({ max: n, left: o, onChange: u, label: c }) {
         }),
       });
 }
-function pw({ d: n, play: o, setPlay: u }) {
+// Change the maximum HP by hand (Aid, Tough, a house rule…). Stored as the
+// maxHp override, the same one the builder's Manual overrides uses.
+function CfMaxHpEdit({ c, update, max, long }) {
+  const [open, setOpen] = Z.useState(!1),
+    [val, setVal] = Z.useState(""),
+    [err, setErr] = Z.useState(""),
+    over = c.overrides?.maxHp != null,
+    calc = Z.useMemo(() => {
+      if (!open) return null;
+      const { maxHp: _x, ...rest } = c.overrides ?? {};
+      return hl({ ...c, overrides: rest }).maxHp.value;
+    }, [open, c]),
+    set = (v) =>
+      update((T) => {
+        const ov = { ...T.overrides };
+        v == null ? delete ov.maxHp : (ov.maxHp = v);
+        const hp = T.play?.hp;
+        // Full stays full; otherwise current HP can't go above the new maximum.
+        const nhp = hp == null || hp >= max ? null : v == null ? hp : Math.min(hp, v);
+        return { overrides: ov, play: { ...T.play, hp: nhp } };
+      }),
+    save = () => {
+      const v = Math.floor(Number(val));
+      if (!(v >= 1 && v <= 999)) {
+        setErr("Enter a whole number from 1 to 999.");
+        return;
+      }
+      (set(v === calc ? null : v), setOpen(!1), setErr(""));
+    };
+  if (!open)
+    return l.jsx("button", {
+      type: "button",
+      className: "link cf-maxhp-btn no-print",
+      "aria-label": "Change maximum HP",
+      onClick: () => (setVal(String(max)), setErr(""), setOpen(!0)),
+      children: [long ? `Max HP ${max} · Edit` : "Edit", over ? " ⚑" : ""],
+    });
+  return l.jsxs("div", {
+    className: "cf-maxhp no-print",
+    role: "group",
+    "aria-label": "Change maximum HP",
+    children: [
+      l.jsxs("label", {
+        children: [
+          "Max HP ",
+          l.jsx("input", {
+            type: "number",
+            inputMode: "numeric",
+            min: 1,
+            max: 999,
+            value: val,
+            autoFocus: !0,
+            onChange: (e) => setVal(e.target.value),
+            onKeyDown: (e) => (e.key === "Enter" ? save() : e.key === "Escape" && setOpen(!1)),
+          }),
+        ],
+      }),
+      l.jsx("button", { type: "button", className: "btn small primary", onClick: save, children: "Save" }),
+      over &&
+        l.jsxs("button", {
+          type: "button",
+          className: "btn small",
+          onClick: () => (set(null), setOpen(!1)),
+          children: ["Use calculated (", calc, ")"],
+        }),
+      l.jsx("button", { type: "button", className: "btn small ghost", onClick: () => setOpen(!1), children: "Cancel" }),
+      l.jsxs("p", {
+        className: "muted small",
+        children: [
+          "Calculated from hit dice and Constitution: ",
+          calc,
+          ". Change it for things like Aid, the Tough feat or a house rule.",
+        ],
+      }),
+      err && l.jsx("p", { className: "cf-porterr", role: "alert", children: err }),
+    ],
+  });
+}
+function pw({ d: n, play: o, setPlay: u, c: ch, update: up }) {
   const c = pr(),
     [d, h] = Z.useState(""),
     [m, b] = Z.useState(""),
@@ -35272,6 +35350,7 @@ function pw({ d: n, play: o, setPlay: u }) {
               " max",
             ],
           }),
+          ch && up && l.jsx(CfMaxHpEdit, { c: ch, update: up, max: p }),
           o.temp > 0 &&
             l.jsx("span", {
               className: "temp-badge",
@@ -35283,6 +35362,8 @@ function pw({ d: n, play: o, setPlay: u }) {
             }),
         ],
       }),
+      // Phones hide the line above (the pinned strip shows HP), so the button sits here too.
+      ch && up && l.jsx("div", { className: "cf-maxhp-ph", children: l.jsx(CfMaxHpEdit, { c: ch, update: up, max: p, long: !0 }) }),
       l.jsx("div", {
         className: "hp-bar",
         "aria-hidden": !0,
@@ -41681,7 +41762,7 @@ function CfChecks({ m, c, heads }) {
   );
 }
 // The band under the header: AC, HP, initiative, speed, proficiency, conditions.
-function CfBand({ m, play, setPlay }) {
+function CfBand({ m, play, setPlay, c, update }) {
   const d = pr(),
     hd = rc(play, m.level);
   return cfH(
@@ -41703,7 +41784,7 @@ function CfBand({ m, play, setPlay }) {
     cfH(
       "div",
       { className: "vt hp" },
-      l.jsx(pw, { d: m, play, setPlay }),
+      l.jsx(pw, { d: m, play, setPlay, c, update }),
       l.jsx("span", {
         className: "cf-hd",
         title: "Hit dice: spend them on a short rest to heal",
@@ -42867,7 +42948,7 @@ function Ow({
               className: "cf-pacts-ph",
               children: l.jsx(CfPlayActs, { c: n }),
             }),
-            l.jsx(CfBand, { m, play: n.play, setPlay: j }),
+            l.jsx(CfBand, { m, play: n.play, setPlay: j, c: n, update: o }),
             l.jsxs("div", {
               id: "sec-stats",
               className: "cf-colchecks",

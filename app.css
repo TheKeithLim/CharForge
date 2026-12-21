@@ -10659,3 +10659,44 @@ html:root .cf-play .cf-hc-sub {
     font-size: 54px;
   }
 }
+
+/* Change max HP by hand */
+html:root .cf-play .cf-maxhp-btn {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  margin-left: 6px;
+}
+html:root .cf-play .cf-maxhp {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+}
+html:root .cf-play .cf-maxhp label {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html:root .cf-play .cf-maxhp input {
+  width: 64px;
+}
+html:root .cf-play .cf-maxhp p {
+  flex-basis: 100%;
+  margin: 0;
+}
+html:root .cf-play .cf-maxhp-ph {
+  display: none;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-band .cf-maxhp-ph {
+    display: block;
+    order: 5;
+    width: 100%;
+  }
+}

@@ -548,3 +548,45 @@ test("portraits are stored at most 600px on their longest side, small enough for
     if (type === "image/jpeg") expect(info.h).toBe(600);
   }
 });
+
+test("max HP can be changed on the Play sheet, and set back to the calculated value", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0]);
+  const edit = page.getByRole("button", { name: "Change maximum HP" }).filter({ visible: true });
+  const box = page.getByRole("group", { name: "Change maximum HP" });
+  // Nonsense is refused.
+  await edit.click();
+  await box.locator("input").fill("0");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(box.getByRole("alert")).toContainText("1 to 999");
+  // Raising it while at full keeps you at full.
+  await box.locator("input").fill("15");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("15 / 15");
+  expect((await saved()).overrides.maxHp).toBe(15);
+  expect((await saved()).play.hp).toBe(null);
+  // Hurt to 10, then lower the maximum to 6: current HP can't sit above it.
+  await page.locator(".cf-band .hp-controls input").fill("5");
+  await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("10 / 15");
+  await edit.click();
+  await box.locator("input").fill("6");
+  await box.locator("input").press("Enter");
+  await expect(page.locator(".cf-band .hp-now")).toContainText("6 / 6");
+  // Back to the calculated value: the override goes away.
+  await edit.click();
+  await box.getByRole("button", { name: /Use calculated \(8\)/ }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("/ 8");
+  expect((await saved()).overrides.maxHp).toBeUndefined();
+  await page.close();
+  // Phone: the button sits in the band below the pinned strip.
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${pid}`);
+  await ph.getByRole("button", { name: "Change maximum HP" }).filter({ visible: true }).click();
+  await ph.getByRole("group", { name: "Change maximum HP" }).locator("input").fill("12");
+  await ph.getByRole("group", { name: "Change maximum HP" }).getByRole("button", { name: "Save" }).click();
+  await expect(ph.locator(".cf-vitals .cf-vhp")).toContainText("12/12");
+});

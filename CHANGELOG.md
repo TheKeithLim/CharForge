@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Play sheet
+- **Edit** beside max HP changes your maximum by hand (Aid, the Tough feat, a house rule). It's flagged ⚑ like other overrides, shows the calculated value, and **Use calculated** puts it back. At full HP you stay at full; otherwise current HP can't sit above the new maximum. On phones it's in the band under the pinned strip.
+
 ### Paper sheet
 - Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
 
