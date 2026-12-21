@@ -15133,7 +15133,7 @@ const N1 = [
             {
               name: "Drow Magic",
               summary:
-                "You know Dancing Lights. At 3rd level, cast Faerie Fire once per long rest (Charisma).",
+                "You know Dancing Lights. At 3rd level, cast Faerie Fire once per long rest; at 5th, Darkness once per long rest. Charisma is the casting ability.",
               page: 24,
             },
             {
@@ -16203,6 +16203,7 @@ const N1 = [
           name: "Divine Intervention",
           max: { fixed: 1 },
           reset: "long",
+          when: "Long rest; 7 days after it works",
         },
       },
       {
@@ -17507,6 +17508,7 @@ const N1 = [
           name: "Benign Transposition",
           max: { fixed: 1 },
           reset: "long",
+          when: "Long rest, or after you cast a conjuration spell of 1st level or higher",
         },
       },
       {
@@ -18512,7 +18514,12 @@ const N1 = [
           page: 66,
           summary:
             "Action: turn into a beast you have seen (CR 1/4, no flying or swimming speed at 2nd level).",
-          resource: { name: "Wild Shape", max: { fixed: 2 }, reset: "short" },
+          // Archdruid (20th level): unlimited.
+          resource: {
+            name: "Wild Shape",
+            max: { byLevel: $a([[2, 2], [20, 99]]) },
+            reset: "short",
+          },
         },
         {
           id: "druid-circle",
@@ -19776,6 +19783,7 @@ const N1 = [
                 name: "Tides of Chaos",
                 max: { fixed: 1 },
                 reset: "long",
+                when: "Long rest, or after a Wild Magic Surge",
               },
             },
           ],
@@ -28286,7 +28294,9 @@ function gj({ c: n, d: o, tips: u }) {
                               l.jsxs("span", {
                                 children: [d.name, d.die ? ` (${d.die})` : ""],
                               }),
-                              d.max <= 12
+                              d.max >= 99
+                                ? l.jsx("span", { className: "pp-small", children: "Unlimited" })
+                                : d.max <= 12
                                 ? l.jsx(Yn, { n: d.max })
                                 : l.jsxs("span", {
                                     className: "pp-small",
@@ -35045,11 +35055,14 @@ function Ry(n, o, u) {
     c === 0 && h > 0)
   )
     ((b.deathSaves = {
-      ...n.deathSaves,
+      // Damage ends being stable: death saves start again.
+      success: n.deathSaves.success >= 3 ? 0 : n.deathSaves.success,
       fail: Math.min(3, n.deathSaves.fail + 1),
     }),
       (y +=
-        " You were already at 0 HP, so that counts as a failed death save."));
+        n.deathSaves.success >= 3
+          ? " You were stable, but damage at 0 HP means you're dying again: that's a failed death save, and you roll death saves again."
+          : " You were already at 0 HP, so that counts as a failed death save."));
   else if (m === 0) {
     const N = h - c;
     y +=
@@ -35152,6 +35165,11 @@ function hw(n, o) {
     c = [];
   for (const d of o.resources)
     d.reset === "short" && u[d.name] && (delete u[d.name], c.push(d.name));
+  // Sorcerous Restoration (sorcerer 20): 4 sorcery points back on a short rest.
+  if (u["Sorcery Points"] && o.L.classes.some((k) => k.cls.id === "sorcerer" && k.level >= 20)) {
+    const back = Math.min(4, u["Sorcery Points"]);
+    (u["Sorcery Points"] -= back), c.push(`${back} sorcery point${back > 1 ? "s" : ""}`);
+  }
   return {
     play: { ...n, used: u },
     message: c.length
@@ -35160,6 +35178,14 @@ function hw(n, o) {
   };
 }
 function fw(n, o, u = ia()) {
+  // The rules: you need at least 1 HP when a long rest starts to get anything from it.
+  if (n.hp === 0)
+    return {
+      play: n,
+      message:
+        "You're at 0 HP: a long rest needs at least 1 HP to do anything. Heal first (or ask your DM).",
+    };
+  const ex = Number(n.exhaustion) || 0;
   const c =
       u.longRestHitDice === "all"
         ? o.level
@@ -35177,8 +35203,9 @@ function fw(n, o, u = ia()) {
       portent: [],
       deathSaves: { success: 0, fail: 0 },
       concentration: null,
+      exhaustion: Math.max(0, ex - 1),
     },
-    message: `Long rest finished. HP full, spell slots and features restored${h ? `, ${h} hit ${h === 1 ? "die" : "dice"} back` : ""}. Temporary HP are gone.`,
+    message: `Long rest finished. HP full, spell slots and features restored${h ? `, ${h} hit ${h === 1 ? "die" : "dice"} back` : ""}${ex ? ", one level of exhaustion gone (if you ate and drank)" : ""}. Temporary HP are gone.`,
   };
 }
 const kv = (n) => n.startsWith("Pact slots"),
@@ -35780,6 +35807,8 @@ function bw({ d: n, play: o, setPlay: u }) {
               }),
               c.name === "Portent dice"
                 ? l.jsx(CfPortent, { c, play: o, setPlay: u, left: d })
+                : c.max >= 99
+                ? l.jsx("span", { className: "cf-unlim", children: "Unlimited" })
                 : c.max > 10
                 ? l.jsx(jm, {
                     max: c.max,
@@ -36072,7 +36101,7 @@ function ww({ c: n, update: o, onClose: u }) {
     (F &&
       (_.max > F.max || _.die !== F.die) &&
       I.push(
-        `${_.name}: ${F.max}${F.die ? ` (${F.die})` : ""} → ${_.max}${_.die ? ` (${_.die})` : ""}.`,
+        `${_.name}: ${F.max}${F.die ? ` (${F.die})` : ""} → ${_.max >= 99 ? "unlimited" : _.max}${_.die ? ` (${_.die})` : ""}.`,
       ),
       F &&
         F.reset !== _.reset &&
@@ -36419,29 +36448,48 @@ function ww({ c: n, update: o, onClose: u }) {
               q,
               " ",
               Pe(j.mods.con),
-              " CON.",
+              " CON. Roll your own die and type it in, or let the app roll once.",
               " ",
-              l.jsxs("button", {
-                type: "button",
-                className: "btn small",
-                onClick: () => m(qs(q)),
+              l.jsxs("span", {
+                className: "cf-lvroll",
                 children: [
-                  l.jsx(Ot, { sides: q }),
-                  " ",
-                  h ? "Reroll" : "Roll",
-                  " d",
-                  q,
+                  l.jsxs("label", {
+                    children: [
+                      "Rolled ",
+                      l.jsx("input", {
+                        type: "number",
+                        inputMode: "numeric",
+                        min: 1,
+                        max: q,
+                        value: h ?? "",
+                        "aria-label": `Your d${q} roll`,
+                        onChange: (e) => {
+                          const v = Math.floor(Number(e.target.value));
+                          m(v >= 1 && v <= q ? v : null);
+                        },
+                      }),
+                    ],
+                  }),
+                  // One app roll: after that, change it only by typing (your table's call).
+                  !h &&
+                    l.jsxs("button", {
+                      type: "button",
+                      className: "btn small",
+                      onClick: () => m(qs(q)),
+                      children: [l.jsx(Ot, { sides: q }), " Roll d", q, " for me"],
+                    }),
                 ],
               }),
               " ",
               h &&
                 l.jsxs("strong", {
-                  children: ["Rolled ", h, ": +", ee, " max HP."],
+                  children: ["+", ee, " max HP."],
                 }),
-              l.jsx("span", {
-                className: "muted small",
-                children: " (Your DM may not allow rerolls.)",
-              }),
+              !h &&
+                l.jsxs("span", {
+                  className: "muted small",
+                  children: [" Enter a number from 1 to ", q, "."],
+                }),
             ],
           })
         : l.jsxs("p", {

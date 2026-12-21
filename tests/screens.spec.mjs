@@ -590,3 +590,112 @@ test("max HP can be changed on the Play sheet, and set back to the calculated va
   await ph.getByRole("group", { name: "Change maximum HP" }).getByRole("button", { name: "Save" }).click();
   await expect(ph.locator(".cf-vitals .cf-vhp")).toContainText("12/12");
 });
+
+test("level up with rolled HP: type a real die roll, or let the app roll once", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await page.evaluate(() => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    cs[0].hpMethod = "rolled";
+    localStorage.setItem(k, JSON.stringify(cs));
+  });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await page.getByRole("button", { name: /Level up/ }).first().click();
+  const dlg = page.getByRole("dialog");
+  const finish = dlg.getByRole("button", { name: /^Level up: Wizard/ });
+  const box = dlg.getByLabel("Your d6 roll");
+  await expect(finish).toBeDisabled();
+  // Out of range doesn't count.
+  await box.fill("9");
+  await expect(finish).toBeDisabled();
+  // A real die: 4 + 2 CON = +6.
+  await box.fill("4");
+  await expect(dlg).toContainText("+6 max HP.");
+  await expect(dlg.getByRole("button", { name: /Roll d6 for me/ })).toHaveCount(0);
+  await finish.click();
+  const c = await page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0]);
+  expect(c.level).toBe(2);
+  expect(c.hpRolls[0]).toBe(4);
+  // The app's roll fills the box once; there's no reroll button.
+  await dlg.getByRole("button", { name: "Later" }).click();
+  await page.getByRole("button", { name: /Level up/ }).first().click();
+  await dlg.getByRole("button", { name: /Roll d6 for me/ }).click();
+  await expect(dlg.getByLabel("Your d6 roll")).toHaveValue(/^[1-6]$/);
+  await expect(dlg.getByRole("button", { name: /Roll d6|Reroll/ })).toHaveCount(0);
+});
+
+test("rests and 0 HP follow the rules: exhaustion, stable then hit, long rest needs 1 HP", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page);
+  const K = "character-forge.characters.v1";
+  const setPlay = (play) =>
+    page.evaluate(
+      ([K, play]) => {
+        const cs = JSON.parse(localStorage.getItem(K));
+        cs[0].play = { ...cs[0].play, ...play };
+        localStorage.setItem(K, JSON.stringify(cs));
+      },
+      [K, play],
+    );
+  const play = () => page.evaluate((K) => JSON.parse(localStorage.getItem(K))[0].play, K);
+  const longRest = async () => {
+    await page.getByRole("button", { name: "Take a short or long rest" }).click();
+    await page.getByRole("menuitem", { name: /Long rest/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Finish long rest/ }).click();
+  };
+  // A long rest takes off one level of exhaustion.
+  await setPlay({ exhaustion: 2 });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await longRest();
+  await expect.poll(async () => (await play()).exhaustion).toBe(1);
+  // Stable at 0 HP, then hit: dying again.
+  await setPlay({ hp: 0, deathSaves: { success: 3, fail: 0 } });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await page.locator(".cf-band .hp-controls input").fill("1");
+  await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  await expect.poll(async () => (await play()).deathSaves).toEqual({ success: 0, fail: 1 });
+  // At 0 HP a long rest does nothing.
+  await longRest();
+  const p = await play();
+  expect(p.hp).toBe(0);
+  expect(p.exhaustion).toBe(1);
+});
+
+test("level 20: Rage and Archdruid Wild Shape are unlimited; Sorcerous Restoration on a short rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page);
+  const K = "character-forge.characters.v1";
+  const ids = await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    const mk = (cls, sub, extra = {}) => {
+      const h = JSON.parse(JSON.stringify(cs[0]));
+      Object.assign(h, { id: `t-${cls}`, name: `T ${cls}`, classId: cls, subclassId: sub, level: 20, choices: {}, equipment: {} }, extra);
+      h.spells = { cantrips: [], known: [], prepared: [] };
+      return h;
+    };
+    const s = mk("sorcerer", "draconic");
+    s.play = { ...s.play, used: { "Sorcery Points": 6 } };
+    cs.push(mk("barbarian", "berserker"), mk("druid", "moon"), s);
+    localStorage.setItem(K, JSON.stringify(cs));
+    return cs.slice(1).map((c) => c.id);
+  }, K);
+  await page.reload();
+  for (const [id, name] of [["t-barbarian", "Rage"], ["t-druid", "Wild Shape"]]) {
+    await go(page, `#/sheet/${id}`);
+    await expect(page.locator(".cf-res li", { hasText: name })).toContainText("Unlimited");
+    await go(page, `#/print/${id}`);
+    await expect(page.locator(".pp-res", { hasText: name })).toContainText("Unlimited");
+  }
+  await go(page, `#/sheet/t-sorcerer`);
+  await page.getByRole("button", { name: "Take a short or long rest" }).click();
+  await page.getByRole("menuitem", { name: /Short rest/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Finish short rest/ }).click();
+  await expect
+    .poll(() => page.evaluate((K) => JSON.parse(localStorage.getItem(K)).find((c) => c.id === "t-sorcerer").play.used["Sorcery Points"], K))
+    .toBe(2);
+  expect(ids).toHaveLength(3);
+});

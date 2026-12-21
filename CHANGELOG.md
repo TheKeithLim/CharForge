@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### QA pass (phase 1)
+- Swept every class and subclass at levels 1, 3, 6, 11, 17 and 20 (240 characters) on the Play sheet (PC and phone) and the printed sheet; checked every limited-use resource against the Player's Handbook; checked numbers by hand on ten characters and four multiclass ones.
+- Phone: the Features quick-link bar made the page 2px wider than the screen.
+- Level 20: Rage and Archdruid Wild Shape show **Unlimited** (Rage showed 99/99; Wild Shape stayed at 2). Sorcerous Restoration gives back 4 sorcery points on a short rest.
+- Divine Intervention, Tides of Chaos and Benign Transposition say when they really come back. Drow Magic's summary includes Darkness at 5th level.
+- Long rest takes off a level of exhaustion, and does nothing at 0 HP (the rules need at least 1 HP). A stable character who takes damage is dying again.
+- Level up with rolled HP: type the roll from your own die, or let the app roll once (no more unlimited rerolls).
+
 ### Play sheet
 - **Edit** beside max HP changes your maximum by hand (Aid, the Tough feat, a house rule). It's flagged ⚑ like other overrides, shows the calculated value, and **Use calculated** puts it back. At full HP you stay at full; otherwise current HP can't sit above the new maximum. On phones it's in the band under the pinned strip.
 

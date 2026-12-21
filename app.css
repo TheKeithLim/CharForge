@@ -10571,8 +10571,9 @@ html:root .cf-play .cf-fgroup > h4 {
     /* Tuck under the strip's rounded bottom so nothing shows through its corners */
     top: calc(var(--cf-vitals-h, 0px) - 14px);
     z-index: 49;
-    margin: 0 -12px;
-    padding: 22px 12px 8px;
+    /* Reach the screen edges: the page has 0.6rem side padding on phones */
+    margin: 0 -0.6rem;
+    padding: 22px 0.6rem 8px;
     background: var(--parchment);
     border-bottom: 1px solid var(--line);
   }
@@ -10699,4 +10700,25 @@ html:root .cf-play .cf-maxhp-ph {
     order: 5;
     width: 100%;
   }
+}
+
+/* Level up: type a real die roll, or let the app roll once */
+.cf-lvroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cf-lvroll label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.cf-lvroll input {
+  width: 64px;
+}
+html:root .cf-play .cf-unlim {
+  font: 700 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--azure);
 }
