@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Once-per-day features
+- **Arcane Ward** (School of Abjuration): Resources has a ward pool. **Create ward** once per long rest (max HP = 2 × wizard level + INT). Damage comes off the ward first, then temporary HP, then HP; a ward at 0 HP stays up. Buttons restore 2 × spell level when you cast an abjuration spell. From wizard 6, **Ward takes hit** spends the ward on an ally's damage (Projected Ward) without touching your HP. The HP panels show the ward's HP; a long rest ends it. The printed sheet has a line for it.
+- **Drow Magic** and **Infernal Legacy**: Faerie Fire (3rd level), Hellish Rebuke as a 2nd-level spell (3rd level) and Darkness (5th level) each have a once-per-long-rest box in Resources, and a card under Attack or Reaction with **Cast** (no slot), the Charisma save DC and damage. Works for characters who can't otherwise cast spells. The printed sheet lists them under Limited uses.
+
 ### QA pass (phase 1)
 - Swept every class and subclass at levels 1, 3, 6, 11, 17 and 20 (240 characters) on the Play sheet (PC and phone) and the printed sheet; checked every limited-use resource against the Player's Handbook; checked numbers by hand on ten characters and four multiclass ones.
 - Phone: the Features quick-link bar made the page 2px wider than the screen.

@@ -10722,3 +10722,47 @@ html:root .cf-play .cf-unlim {
   font: 700 14px "Barlow Semi Condensed", sans-serif;
   color: var(--azure);
 }
+
+/* ---- Arcane Ward pool (Resources) ---- */
+html:root .cf-play .cf-ward {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--azure);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+}
+html:root .cf-play .cf-ward-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+html:root .cf-play .cf-ward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+html:root .cf-play .cf-ward-re .btn {
+  min-width: 2.6rem;
+  padding-inline: 6px;
+}
+html:root .cf-play .cf-ward-in {
+  width: 84px;
+}
+html:root .cf-play .cf-ward-badge {
+  color: var(--azure);
+}
+html:root .cf-play .cf-ward-msg {
+  margin: 0;
+  color: var(--muted);
+}
+html:root .cf-play .cf-used {
+  opacity: 0.6;
+}
+html:root .cf-vward {
+  color: var(--azure);
+}

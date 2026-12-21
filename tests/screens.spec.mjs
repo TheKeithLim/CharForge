@@ -699,3 +699,93 @@ test("level 20: Rage and Archdruid Wild Shape are unlimited; Sorcerous Restorati
     .toBe(2);
   expect(ids).toHaveLength(3);
 });
+
+test("Arcane Ward: create once, absorbs damage first, recharges, Projected Ward, gone after a long rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const K = "character-forge.characters.v1";
+  await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    Object.assign(cs[0], { id: "t-abj", subclassId: "abjuration", level: 6 });
+    localStorage.setItem(K, JSON.stringify(cs));
+  }, K);
+  await page.reload();
+  await go(page, "#/sheet/t-abj");
+  const play = () => page.evaluate((K) => JSON.parse(localStorage.getItem(K))[0].play ?? {}, K);
+  const ward = page.getByRole("group", { name: "Arcane Ward" });
+  await expect(ward).toContainText("Not created yet");
+  const max = Number((await ward.innerText()).match(/Max (\d+)/)[1]);
+  await ward.getByRole("button", { name: "Create ward" }).click();
+  await expect.poll(async () => (await play()).ward).toBe(max);
+  const dmg = async (n) => {
+    await page.locator(".cf-band .hp-controls input").fill(String(n));
+    await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  };
+  // The ward takes the whole hit; HP stays full.
+  await dmg(5);
+  await expect.poll(async () => (await play()).ward).toBe(max - 5);
+  const full = (await play()).hp;
+  await expect(page.locator(".cf-band")).toContainText(`${full}`);
+  // More than the ward has: the rest goes to HP, and the ward stays up at 0.
+  await dmg(max - 5 + 3);
+  await expect.poll(async () => (await play()).ward).toBe(0);
+  expect((await play()).hp).toBe(full - 3);
+  await expect(ward).toContainText("still up");
+  // A 2nd-level abjuration spell restores 4.
+  await ward.getByRole("button", { name: /2nd-level abjuration spell/ }).click();
+  await expect.poll(async () => (await play()).ward).toBe(4);
+  // Projected Ward: damage to an ally comes off the ward, never your HP.
+  const hpBefore = (await play()).hp;
+  await ward.getByLabel(/Projected Ward/).fill("10");
+  await ward.getByRole("button", { name: "Ward takes hit" }).click();
+  await expect.poll(async () => (await play()).ward).toBe(0);
+  await expect(ward).toContainText("6 left over goes to your ally");
+  expect((await play()).hp).toBe(hpBefore);
+  // A long rest clears it, ready to create again.
+  await page.getByRole("button", { name: "Take a short or long rest" }).click();
+  await page.getByRole("menuitem", { name: /Long rest/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Finish long rest/ }).click();
+  await expect(ward).toContainText("Not created yet");
+  await go(page, "#/print/t-abj");
+  await expect(page.locator(".pp-res", { hasText: "Arcane Ward HP" })).toContainText(`/ ${max}`);
+});
+
+test("Drow Magic and Infernal Legacy: once-per-long-rest spells with no slot", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const K = "character-forge.characters.v1";
+  await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    const mk = (id, extra) => {
+      const h = JSON.parse(JSON.stringify(cs[0]));
+      Object.assign(h, { id, name: id, choices: {}, equipment: {} }, extra);
+      h.spells = { cantrips: [], known: [], prepared: [] };
+      return h;
+    };
+    cs.push(
+      mk("t-drow", { raceId: "elf", subraceId: "drow", classId: "fighter", subclassId: "champion", level: 5 }),
+      mk("t-tief", { raceId: "tiefling", subraceId: null, classId: "fighter", subclassId: "champion", level: 3 }),
+    );
+    localStorage.setItem(K, JSON.stringify(cs));
+  }, K);
+  await page.reload();
+  const used = (id) =>
+    page.evaluate(([K, id]) => JSON.parse(localStorage.getItem(K)).find((c) => c.id === id).play ?? {}, [K, id]);
+  // Drow fighter 5: both spells, tracked in Resources, cast from the action cards.
+  await go(page, "#/sheet/t-drow");
+  await expect(page.locator(".cf-res li", { hasText: "Faerie Fire (Drow Magic)" })).toHaveCount(1);
+  await expect(page.locator(".cf-res li", { hasText: "Darkness (Drow Magic)" })).toHaveCount(1);
+  const ff = page.locator("#sec-combat .cf-card", { hasText: "Faerie Fire" });
+  await expect(ff).toContainText("DEX DC");
+  await ff.getByRole("button", { name: /Cast Faerie Fire/ }).click();
+  await expect.poll(async () => (await used("t-drow")).used?.["Faerie Fire (Drow Magic)"]).toBe(1);
+  expect((await used("t-drow")).concentration).toBe("Faerie Fire");
+  await expect(ff).toContainText("Used");
+  // Tiefling fighter 3: Hellish Rebuke as a 2nd-level spell (3d10), no Darkness yet.
+  await go(page, "#/sheet/t-tief");
+  const hr = page.locator("#sec-combat .act-reaction .cf-card", { hasText: "Hellish Rebuke" });
+  await expect(hr).toContainText("3d10");
+  await expect(page.locator(".cf-res li", { hasText: "Darkness (Infernal Legacy)" })).toHaveCount(0);
+  await go(page, "#/print/t-tief");
+  await expect(page.locator(".pp-res", { hasText: "Hellish Rebuke (Infernal Legacy)" })).toHaveCount(1);
+});
