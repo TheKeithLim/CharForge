@@ -28293,10 +28293,7 @@ function gj({ c: n, d: o, tips: u }) {
                                     children: ["____ / ", d.max],
                                   }),
                               l.jsx("i", {
-                                children:
-                                  d.reset === "short"
-                                    ? "short rest"
-                                    : "long rest",
+                                children: cfResetText(d),
                               }),
                             ],
                           },
@@ -33335,6 +33332,11 @@ function Wj(n) {
 // Portraits are stored at most 600px on their longest side (sharp at the 260px
 // Features column on high-density screens). A PNG that comes out too big for the
 // cloud's 400 KB limit is redone smaller.
+// When a limited use comes back, in words ("short rest", or a feature's own timing).
+function cfResetText(r) {
+  if (r.when) return r.when.charAt(0).toLowerCase() + r.when.slice(1);
+  return r.reset === "short" ? "short rest" : "long rest";
+}
 async function Zj(n, o = 600) {
   const u = URL.createObjectURL(n);
   try {
@@ -36702,7 +36704,7 @@ function Nw({ d: n, casters: o }) {
       note:
         c.summary.replace(/^(bonus action|reaction|action)[:,]?\s*/i, "") +
         (h
-          ? ` (uses: ${h.max}${h.reset === "short" ? ", short rest" : ", long rest"})`
+          ? ` (uses: ${h.max}, ${cfResetText(h)})`
           : ""),
     });
   }
@@ -42232,7 +42234,7 @@ function cfActFeats(m) {
       meta:
         f.summary.replace(/^(bonus action|reaction|action)[:,]?\s*/i, "") +
         (r
-          ? ` (uses: ${r.max}${r.reset === "short" ? ", short rest" : ", long rest"})`
+          ? ` (uses: ${r.max}, ${cfResetText(r)})`
           : ""),
     });
   }

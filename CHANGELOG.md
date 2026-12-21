@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Paper sheet
+- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
+
 ### Online profiles
 - Lower caps: 100 portraits (was 400) and 200 history copies a day (was 1,500), with a new limit of 60 a day for any one profile, so one profile saving over and over can't use up the day's backups for everyone. Run the updated `supabase/schema.sql` in Supabase to apply them.
 
@@ -100,6 +103,9 @@
 - **Your choices:** below the skills, everything the player picked: spells by level (cantrips, then each level with its slots; extra spellbook spells on one line; spells from race or subclass tagged with where they came from; at most 8 per level, then "+N more"), feats with what was picked inside them, class options such as Fighting Style, and languages and tools with their source. Each row has a Change link to its builder step. Automatic racial traits and class features are only counted, since the sheet lists them.
 - The summary panel on the right is hidden on this step, since the card replaces it.
 - One way forward: the last button is "▶ Play", shaped like the header's Play (dark in light mode, gold in dark mode). The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
+
+### Paper sheet
+- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
 
 ### Online profiles
 - The ☁ header button opens a menu: every profile, the one in use ticked, each with its hero count. Pick one to switch this device to it, or "Manage profiles…" for the Profiles page. A browser with heroes but no profile asks before adding them to the profile you pick.
