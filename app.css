@@ -1138,11 +1138,13 @@ textarea {
 }
 .tabs {
   display: flex;
-  gap: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0 0.3rem;
   border-bottom: 1px solid var(--line);
   margin-top: 0.75rem;
 }
 .tabs button {
+  white-space: nowrap;
   border: 0;
   background: none;
   padding: 0.5rem 0.8rem;
@@ -10765,4 +10767,18 @@ html:root .cf-play .cf-used {
 }
 html:root .cf-vward {
   color: var(--azure);
+}
+
+/* Phones: spell-level tabs (up to 10) wrap instead of widening the page. */
+@media (max-width: 560px) {
+  .tabs button {
+    padding: 0.45rem 0.55rem;
+  }
+}
+.cf-pick-rule {
+  margin: 0.5rem 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: 4px;
 }

@@ -25727,7 +25727,10 @@ function pm({ issues: n, onGo: o }) {
                   l.jsx("button", {
                     type: "button",
                     className: "link",
-                    onClick: () => o(u.step),
+                    onClick: () => (
+                      (cfSpellFocus = u.cls ? { cls: u.cls, cantrip: /Cantrip/.test(u.message) } : null),
+                      o(u.step)
+                    ),
                     children: "Fix",
                   }),
               ],
@@ -29064,6 +29067,15 @@ function Em() {
       "Character Forge · summaries are the app’s own; full rules text comes from the SRD 5.1 (CC-BY-4.0). Page numbers refer to the Player’s Handbook (2014).",
   });
 }
+// A readable name for a stored pick id (skill, item, spell); camelCase ids are split as a fallback.
+const cfIdName = (id) =>
+  Ie[id]?.name ??
+  Jl(id)?.name ??
+  $n[id]?.name ??
+  String(id)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
 function Dm(n, o, u = ia()) {
   const c = [],
     d = (g, T) => c.push({ step: g, severity: "error", message: T }),
@@ -29226,7 +29238,7 @@ function Dm(n, o, u = ia()) {
         step: g.step,
         severity: "error",
         target: q,
-        message: `${g.spec.label}: ${T.join(", ")} is no longer available (now granted elsewhere or not allowed). Pick again.`,
+        message: `${g.spec.label}: ${T.map(cfIdName).join(", ")} ${T.length > 1 ? "are" : "is"} no longer available (now granted elsewhere or not allowed). Pick again.`,
       });
     else if (!Nm(g)) {
       const ee = Math.min(g.spec.choose, g.options.length);
@@ -29261,6 +29273,7 @@ function Dm(n, o, u = ia()) {
       c.push({
         step: "spells",
         ...T,
+        cls: g.classId,
         message: k.length > 1 ? `${g.className}: ${T.message}` : T.message,
       });
   if (
@@ -32734,10 +32747,16 @@ function vv({ s: n }) {
     ],
   });
 }
+// Set by a review Fix button: which caster's spells to open (multiclass), and whether at Cantrips.
+let cfSpellFocus = null;
 function Qj(n) {
   const { c: o, d: u, update: c, guided: d } = n,
     h = Z.useMemo(() => ai(o, u), [o, u]),
-    [m, b] = Z.useState(0),
+    [cfF] = Z.useState(() => {
+      const f = cfSpellFocus;
+      return (cfSpellFocus = null), f;
+    }),
+    [m, b] = Z.useState(() => Math.max(0, cfF ? h.findIndex((x) => x.classId === cfF.cls) : 0)),
     p = h[Math.min(m, h.length - 1)] ?? null,
     [y, N] = Z.useState(0),
     [x, j] = Z.useState("");
@@ -32792,6 +32811,24 @@ function Qj(n) {
         I.name.toLowerCase().includes(x.toLowerCase()) ||
         I.summary.toLowerCase().includes(x.toLowerCase()),
     );
+  const cfOffC = p.cantrips.filter((I) => !ic(p, I)).length,
+    cfOffS = p.known.filter((I) => !ic(p, I)).length,
+    cfOffUsed = cfOffS + Math.max(0, cfOffC - p.tomeCantrips),
+    cfOffRoom = cfOffUsed < p.anyClassAllowance,
+    cfOffRoomC = cfOffC < p.tomeCantrips || cfOffRoom,
+    cfSchoolUsed = p.schoolLimit
+      ? p.known.filter((I) => !p.schoolLimit.schools.includes(I.school)).length
+      : 0,
+    cfSchoolFull = !!p.schoolLimit && cfSchoolUsed >= p.schoolLimit.freePicks,
+    cfOffNote = [
+      p.anyClassAllowance > 0 &&
+        `Spells from other classes' lists: ${Math.min(cfOffUsed, p.anyClassAllowance)} of ${p.anyClassAllowance} used${cfOffRoom ? "" : " (the rest are locked)"}.`,
+      p.schoolLimit &&
+        A > 0 &&
+        `${p.schoolLimit.schools.join(" or ")} spells only, except ${p.schoolLimit.freePicks} from any school: ${Math.min(cfSchoolUsed, p.schoolLimit.freePicks)} of ${p.schoolLimit.freePicks} used${cfSchoolFull ? " (other schools are locked)" : ""}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   return (
     ae.sort(
       (I, me) =>
@@ -32985,14 +33022,22 @@ function Qj(n) {
             }),
           ],
         }),
+        cfOffNote &&
+          l.jsx("p", { className: "small cf-pick-rule", role: "note", children: cfOffNote }),
         l.jsxs("ul", {
           className: "spell-pick",
           children: [
             ae.map((I) => {
               const me = D.has(I.id) || (A === 0 && k.has(I.id)),
                 oe = me || T(ee, I.id),
-                be = W !== void 0 && U >= W,
-                Fe = !ic(p, I);
+                Fe = !ic(p, I),
+                // Off-list picks (Magical Secrets, Pact of the Tome) and the Eldritch Knight /
+                // Arcane Trickster school rule: block a new pick once the allowance is used.
+                cfBlock =
+                  !oe &&
+                  ((Fe && !(A === 0 ? cfOffRoomC : cfOffRoom)) ||
+                    (cfSchoolFull && A > 0 && !p.schoolLimit.schools.includes(I.school))),
+                be = (W !== void 0 && U >= W) || cfBlock;
               return l.jsxs(
                 "li",
                 {

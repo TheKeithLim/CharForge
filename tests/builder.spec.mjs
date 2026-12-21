@@ -296,3 +296,74 @@ test("paper sheet: white pages, A4 by default, no Save ink, Notes under Equipmen
   await page.reload();
   await expect(page.locator(".print-toolbar select").last()).toHaveValue("letter");
 });
+
+// QA phase 2 (builder) regressions.
+const patchHero = (page, patch) =>
+  page.evaluate(
+    ([K, patch]) => {
+      const cs = JSON.parse(localStorage.getItem(K));
+      Object.assign(cs[0], patch);
+      localStorage.setItem(K, JSON.stringify(cs));
+      return cs[0].id;
+    },
+    [CHARS, patch],
+  );
+
+test("a pick that's no longer allowed is named, not shown as its internal id", async ({ page }) => {
+  await startHero(page, "Thief Rogue");
+  const id = await patchHero(page, {
+    backgroundId: "criminal",
+    choices: { "rogue-skills": ["stealth", "deception", "acrobatics", "perception"] },
+  });
+  await page.reload();
+  await go(page, `#/build/${id}/review`);
+  await expect(page.locator("main .issues")).toContainText("Rogue skills: Stealth, Deception are no longer available");
+  await expect(page.locator("main .issues")).not.toContainText("stealth, deception");
+});
+
+test("review Fix for a second class's spells opens that class's spell list", async ({ page }) => {
+  await startHero(page, "Evocation Wizard");
+  const id = await patchHero(page, { multiclass: [{ classId: "cleric", subclassId: "life", level: 1, hpRolls: [] }] });
+  await page.reload();
+  await go(page, `#/build/${id}/review`);
+  await page.locator("main .issues li", { hasText: "Cleric: Cantrips" }).getByRole("button", { name: "Fix" }).click();
+  await expect(page.getByRole("tablist", { name: "Caster class" }).getByRole("tab", { selected: true })).toHaveText("Cleric spells");
+});
+
+test("Magical Secrets: spells from other lists lock once the allowance is used", async ({ page }) => {
+  await startHero(page, "Evocation Wizard");
+  const id = await patchHero(page, {
+    classId: "bard", subclassId: "valor", level: 11, choices: {},
+    spells: { cantrips: [], known: ["fireball", "counterspell"], prepared: [] },
+  });
+  await page.reload();
+  await go(page, `#/build/${id}/spells`);
+  await page.getByRole("tablist", { name: "Spell level" }).getByRole("tab", { name: "3rd level" }).click();
+  await expect(page.locator(".cf-pick-rule")).toHaveText(/2 of 2 used \(the rest are locked\)/);
+  await expect(page.locator("li:has(.tag.other) input[aria-label^='Choose ']:not([disabled])")).toHaveCount(0);
+  await expect(page.locator("li:not(:has(.tag.other)) input[aria-label^='Choose ']:not([disabled])").first()).toBeVisible();
+  // Removing one frees a pick again.
+  await page.getByLabel("Remove Fireball").uncheck();
+  await expect(page.locator("li:has(.tag.other) input[aria-label^='Choose ']:not([disabled])").first()).toBeVisible();
+});
+
+test("Arcane Trickster: other schools lock after the free pick", async ({ page }) => {
+  await startHero(page, "Thief Rogue");
+  const id = await patchHero(page, { subclassId: "arcane-trickster", level: 3, spells: { cantrips: [], known: ["magic-missile"], prepared: [] } });
+  await page.reload();
+  await go(page, `#/build/${id}/spells`);
+  await page.getByRole("tablist", { name: "Spell level" }).getByRole("tab", { name: "1st level" }).click();
+  await expect(page.locator(".cf-pick-rule")).toHaveText(/Enchantment or Illusion spells only, except 1 from any school: 1 of 1 used/);
+  await expect(page.getByLabel("Choose Shield")).toBeDisabled();
+  await expect(page.getByLabel("Choose Charm Person")).toBeEnabled();
+});
+
+test("phone: a high-level caster's spell level tabs wrap instead of widening the page", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await startHero(page, "Evocation Wizard");
+  const id = await patchHero(page, { level: 17, choices: {} });
+  await page.reload();
+  await go(page, `#/build/${id}/spells`);
+  await expect(page.getByRole("tablist", { name: "Spell level" }).getByRole("tab")).toHaveCount(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

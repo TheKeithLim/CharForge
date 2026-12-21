@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### QA pass (phase 2: builder)
+- Built 288 heroes through the builder's own screens (every race and subrace with every class, levels 1–20, standard array and point buy, all 13 backgrounds), plus every subclass, then checked each finished hero's Play sheet and printed sheet. Also tested changing class, race and level after making picks, overlapping skills, point buy limits, rolling scores, starting gold, multiclassing, and every step on a phone.
+- Spell picker: once Magical Secrets (or Pact of the Tome) picks are used up, spells from other classes' lists are locked, and a note shows how many are used. Before, you could pick any number and only the review page complained.
+- Spell picker: Eldritch Knights and Arcane Tricksters see the school rule as they pick (Abjuration/Evocation or Enchantment/Illusion, plus the free picks), and other schools lock once the free picks are used.
+- Review: **Fix** on a second class's spell issue opens that class's spell list, not the first class's.
+- Review: a pick that's no longer allowed is named ("Stealth, Deception"), not shown as its internal id ("animalHandling").
+- Phone: casters with many spell levels no longer make the Spells step wider than the screen; the level tabs wrap.
+
 ### Once-per-day features
 - **Arcane Ward** (School of Abjuration): Resources has a ward pool. **Create ward** once per long rest (max HP = 2 × wizard level + INT). Damage comes off the ward first, then temporary HP, then HP; a ward at 0 HP stays up. Buttons restore 2 × spell level when you cast an abjuration spell. From wizard 6, **Ward takes hit** spends the ward on an ally's damage (Projected Ward) without touching your HP. The HP panels show the ward's HP; a long rest ends it. The printed sheet has a line for it.
 - **Drow Magic** and **Infernal Legacy**: Faerie Fire (3rd level), Hellish Rebuke as a 2nd-level spell (3rd level) and Darkness (5th level) each have a once-per-long-rest box in Resources, and a card under Attack or Reaction with **Cast** (no slot), the Charisma save DC and damage. Works for characters who can't otherwise cast spells. The printed sheet lists them under Limited uses.
