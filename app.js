@@ -15133,8 +15133,12 @@ const N1 = [
             {
               name: "Drow Magic",
               summary:
-                "You know Dancing Lights. At 3rd level, cast Faerie Fire once per long rest (Charisma).",
+                "You know Dancing Lights. At 3rd level, cast Faerie Fire once per long rest; at 5th, Darkness once per long rest. Charisma is the casting ability.",
               page: 24,
+              spells: [
+                { name: "Faerie Fire", minLevel: 3 },
+                { name: "Darkness", minLevel: 5 },
+              ],
             },
             {
               name: "Drow Weapon Training",
@@ -15512,6 +15516,10 @@ const N1 = [
           summary:
             "You know Thaumaturgy. At 3rd level, cast Hellish Rebuke (as 2nd level) once per long rest; at 5th, Darkness. Charisma is the casting ability.",
           page: 43,
+          spells: [
+            { name: "Hellish Rebuke", minLevel: 3, slot: 2 },
+            { name: "Darkness", minLevel: 5 },
+          ],
         },
       ],
       grants: { languages: ["Common", "Infernal"], cantrips: ["Thaumaturgy"] },
@@ -16203,6 +16211,7 @@ const N1 = [
           name: "Divine Intervention",
           max: { fixed: 1 },
           reset: "long",
+          when: "Long rest; 7 days after it works",
         },
       },
       {
@@ -17507,6 +17516,7 @@ const N1 = [
           name: "Benign Transposition",
           max: { fixed: 1 },
           reset: "long",
+          when: "Long rest, or after you cast a conjuration spell of 1st level or higher",
         },
       },
       {
@@ -18512,7 +18522,12 @@ const N1 = [
           page: 66,
           summary:
             "Action: turn into a beast you have seen (CR 1/4, no flying or swimming speed at 2nd level).",
-          resource: { name: "Wild Shape", max: { fixed: 2 }, reset: "short" },
+          // Archdruid (20th level): unlimited.
+          resource: {
+            name: "Wild Shape",
+            max: { byLevel: $a([[2, 2], [20, 99]]) },
+            reset: "short",
+          },
         },
         {
           id: "druid-circle",
@@ -19776,6 +19791,7 @@ const N1 = [
                 name: "Tides of Chaos",
                 max: { fixed: 1 },
                 reset: "long",
+                when: "Long rest, or after a Wild Magic Surge",
               },
             },
           ],
@@ -25711,7 +25727,10 @@ function pm({ issues: n, onGo: o }) {
                   l.jsx("button", {
                     type: "button",
                     className: "link",
-                    onClick: () => o(u.step),
+                    onClick: () => (
+                      (cfSpellFocus = u.cls ? { cls: u.cls, cantrip: /Cantrip/.test(u.message) } : null),
+                      o(u.step)
+                    ),
                     children: "Fix",
                   }),
               ],
@@ -27080,6 +27099,28 @@ function hl(n, o = ia()) {
     w.feat.resource && Ks(w.feat.resource, `${w.feat.name} feat`);
   for (const w of [...(c?.traits ?? []), ...(d?.traits ?? [])])
     w.resource && (w.minLevel ?? 1) <= b && Ks(w.resource, c.name);
+  // Racial spells cast once per long rest without a slot (Drow Magic, Infernal Legacy).
+  const cfRaceSpells = [];
+  for (const [r, w] of [
+    ...(c?.traits ?? []).map((t) => [c, t]),
+    ...(d?.traits ?? []).map((t) => [d, t]),
+  ])
+    for (const sp of w.spells ?? []) {
+      const s0 = nr[sp.name];
+      if (!s0 || sp.minLevel > b) continue;
+      const key = `${sp.name} (${w.name})`;
+      Ks({ name: key, max: { fixed: 1 }, reset: "long" }, r.name);
+      cfRaceSpells.push({ key, spell: s0, slot: sp.slot ?? s0.level, trait: w.name, ability: "cha" });
+    }
+  // Arcane Ward (School of Abjuration): HP = 2 x wizard level + INT modifier.
+  const cfWardF = C.find((w) => w.id === "arcane-ward"),
+    cfWard = cfWardF
+      ? {
+          max: Math.max(1, 2 * cfWardF.classLevel + U.int),
+          wizLevel: cfWardF.classLevel,
+          projected: C.some((w) => w.id === "projected-ward"),
+        }
+      : null;
   ba &&
     ss.push({
       name: `Pact slots (level ${ba.level})`,
@@ -27237,6 +27278,8 @@ function hl(n, o = ia()) {
     spellcasting: gc,
     cantrips: j.cantrips,
     resources: ss,
+    raceSpells: cfRaceSpells,
+    ward: cfWard,
     features: Zt,
     traits: wl,
     profs: j,
@@ -28270,14 +28313,33 @@ function gj({ c: n, d: o, tips: u }) {
                   }),
                 ],
               }),
-              o.resources.length > 0 &&
+              (o.resources.length > 0 || o.ward) &&
                 l.jsxs("div", {
                   className: "pp-panel",
                   children: [
                     l.jsx("h3", { children: "Limited uses" }),
                     l.jsx("ul", {
                       className: "pp-list",
-                      children: o.resources.map((d) =>
+                      children: [
+                        o.ward &&
+                          l.jsxs(
+                            "li",
+                            {
+                              className: "pp-res",
+                              children: [
+                                l.jsx("span", { children: "Arcane Ward HP" }),
+                                l.jsxs("span", {
+                                  className: "pp-small",
+                                  children: ["____ / ", o.ward.max],
+                                }),
+                                l.jsx("i", {
+                                  children: "create once per long rest; abjuration spells restore 2 × spell level",
+                                }),
+                              ],
+                            },
+                            "cf-ward",
+                          ),
+                        ...o.resources.map((d) =>
                         l.jsxs(
                           "li",
                           {
@@ -28286,23 +28348,23 @@ function gj({ c: n, d: o, tips: u }) {
                               l.jsxs("span", {
                                 children: [d.name, d.die ? ` (${d.die})` : ""],
                               }),
-                              d.max <= 12
+                              d.max >= 99
+                                ? l.jsx("span", { className: "pp-small", children: "Unlimited" })
+                                : d.max <= 12
                                 ? l.jsx(Yn, { n: d.max })
                                 : l.jsxs("span", {
                                     className: "pp-small",
                                     children: ["____ / ", d.max],
                                   }),
                               l.jsx("i", {
-                                children:
-                                  d.reset === "short"
-                                    ? "short rest"
-                                    : "long rest",
+                                children: cfResetText(d),
                               }),
                             ],
                           },
                           d.name,
                         ),
                       ),
+                      ],
                     }),
                     l.jsx(Pl, {
                       show: u,
@@ -29005,6 +29067,15 @@ function Em() {
       "Character Forge · summaries are the app’s own; full rules text comes from the SRD 5.1 (CC-BY-4.0). Page numbers refer to the Player’s Handbook (2014).",
   });
 }
+// A readable name for a stored pick id (skill, item, spell); camelCase ids are split as a fallback.
+const cfIdName = (id) =>
+  Ie[id]?.name ??
+  Jl(id)?.name ??
+  $n[id]?.name ??
+  String(id)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
 function Dm(n, o, u = ia()) {
   const c = [],
     d = (g, T) => c.push({ step: g, severity: "error", message: T }),
@@ -29167,7 +29238,7 @@ function Dm(n, o, u = ia()) {
         step: g.step,
         severity: "error",
         target: q,
-        message: `${g.spec.label}: ${T.join(", ")} is no longer available (now granted elsewhere or not allowed). Pick again.`,
+        message: `${g.spec.label}: ${T.map(cfIdName).join(", ")} ${T.length > 1 ? "are" : "is"} no longer available (now granted elsewhere or not allowed). Pick again.`,
       });
     else if (!Nm(g)) {
       const ee = Math.min(g.spec.choose, g.options.length);
@@ -29202,6 +29273,7 @@ function Dm(n, o, u = ia()) {
       c.push({
         step: "spells",
         ...T,
+        cls: g.classId,
         message: k.length > 1 ? `${g.className}: ${T.message}` : T.message,
       });
   if (
@@ -32675,10 +32747,16 @@ function vv({ s: n }) {
     ],
   });
 }
+// Set by a review Fix button: which caster's spells to open (multiclass), and whether at Cantrips.
+let cfSpellFocus = null;
 function Qj(n) {
   const { c: o, d: u, update: c, guided: d } = n,
     h = Z.useMemo(() => ai(o, u), [o, u]),
-    [m, b] = Z.useState(0),
+    [cfF] = Z.useState(() => {
+      const f = cfSpellFocus;
+      return (cfSpellFocus = null), f;
+    }),
+    [m, b] = Z.useState(() => Math.max(0, cfF ? h.findIndex((x) => x.classId === cfF.cls) : 0)),
     p = h[Math.min(m, h.length - 1)] ?? null,
     [y, N] = Z.useState(0),
     [x, j] = Z.useState("");
@@ -32733,6 +32811,24 @@ function Qj(n) {
         I.name.toLowerCase().includes(x.toLowerCase()) ||
         I.summary.toLowerCase().includes(x.toLowerCase()),
     );
+  const cfOffC = p.cantrips.filter((I) => !ic(p, I)).length,
+    cfOffS = p.known.filter((I) => !ic(p, I)).length,
+    cfOffUsed = cfOffS + Math.max(0, cfOffC - p.tomeCantrips),
+    cfOffRoom = cfOffUsed < p.anyClassAllowance,
+    cfOffRoomC = cfOffC < p.tomeCantrips || cfOffRoom,
+    cfSchoolUsed = p.schoolLimit
+      ? p.known.filter((I) => !p.schoolLimit.schools.includes(I.school)).length
+      : 0,
+    cfSchoolFull = !!p.schoolLimit && cfSchoolUsed >= p.schoolLimit.freePicks,
+    cfOffNote = [
+      p.anyClassAllowance > 0 &&
+        `Spells from other classes' lists: ${Math.min(cfOffUsed, p.anyClassAllowance)} of ${p.anyClassAllowance} used${cfOffRoom ? "" : " (the rest are locked)"}.`,
+      p.schoolLimit &&
+        A > 0 &&
+        `${p.schoolLimit.schools.join(" or ")} spells only, except ${p.schoolLimit.freePicks} from any school: ${Math.min(cfSchoolUsed, p.schoolLimit.freePicks)} of ${p.schoolLimit.freePicks} used${cfSchoolFull ? " (other schools are locked)" : ""}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   return (
     ae.sort(
       (I, me) =>
@@ -32926,14 +33022,22 @@ function Qj(n) {
             }),
           ],
         }),
+        cfOffNote &&
+          l.jsx("p", { className: "small cf-pick-rule", role: "note", children: cfOffNote }),
         l.jsxs("ul", {
           className: "spell-pick",
           children: [
             ae.map((I) => {
               const me = D.has(I.id) || (A === 0 && k.has(I.id)),
                 oe = me || T(ee, I.id),
-                be = W !== void 0 && U >= W,
-                Fe = !ic(p, I);
+                Fe = !ic(p, I),
+                // Off-list picks (Magical Secrets, Pact of the Tome) and the Eldritch Knight /
+                // Arcane Trickster school rule: block a new pick once the allowance is used.
+                cfBlock =
+                  !oe &&
+                  ((Fe && !(A === 0 ? cfOffRoomC : cfOffRoom)) ||
+                    (cfSchoolFull && A > 0 && !p.schoolLimit.schools.includes(I.school))),
+                be = (W !== void 0 && U >= W) || cfBlock;
               return l.jsxs(
                 "li",
                 {
@@ -33335,6 +33439,11 @@ function Wj(n) {
 // Portraits are stored at most 600px on their longest side (sharp at the 260px
 // Features column on high-density screens). A PNG that comes out too big for the
 // cloud's 400 KB limit is redone smaller.
+// When a limited use comes back, in words ("short rest", or a feature's own timing).
+function cfResetText(r) {
+  if (r.when) return r.when.charAt(0).toLowerCase() + r.when.slice(1);
+  return r.reset === "short" ? "short rest" : "long rest";
+}
 async function Zj(n, o = 600) {
   const u = URL.createObjectURL(n);
   try {
@@ -35024,12 +35133,17 @@ function Dy({ label: n, expr: o }) {
 const Kn = (n, o) => Math.max(0, Math.min(o, n.hp ?? o));
 function Ry(n, o, u) {
   o = Math.max(0, Math.floor(o));
+  const tot = o,
+    // Arcane Ward takes damage before temporary HP and HP.
+    wd = n.ward > 0 ? Math.min(n.ward, o) : 0;
+  o -= wd;
   const c = Kn(n, u),
     d = Math.min(n.temp, o),
     h = o - d,
     m = Math.max(0, c - h),
-    b = { ...n, temp: n.temp - d, hp: m },
-    p = [`Took ${o} damage`];
+    b = { ...n, temp: n.temp - d, hp: m, ...(wd ? { ward: n.ward - wd } : {}) },
+    p = [`Took ${tot} damage`];
+  wd && p.push(`${wd} absorbed by Arcane Ward (${n.ward - wd} left)`);
   d && p.push(`${d} absorbed by temporary HP`);
   let y = p.join(", ") + ".";
   if (
@@ -35043,11 +35157,14 @@ function Ry(n, o, u) {
     c === 0 && h > 0)
   )
     ((b.deathSaves = {
-      ...n.deathSaves,
+      // Damage ends being stable: death saves start again.
+      success: n.deathSaves.success >= 3 ? 0 : n.deathSaves.success,
       fail: Math.min(3, n.deathSaves.fail + 1),
     }),
       (y +=
-        " You were already at 0 HP, so that counts as a failed death save."));
+        n.deathSaves.success >= 3
+          ? " You were stable, but damage at 0 HP means you're dying again: that's a failed death save, and you roll death saves again."
+          : " You were already at 0 HP, so that counts as a failed death save."));
   else if (m === 0) {
     const N = h - c;
     y +=
@@ -35150,6 +35267,11 @@ function hw(n, o) {
     c = [];
   for (const d of o.resources)
     d.reset === "short" && u[d.name] && (delete u[d.name], c.push(d.name));
+  // Sorcerous Restoration (sorcerer 20): 4 sorcery points back on a short rest.
+  if (u["Sorcery Points"] && o.L.classes.some((k) => k.cls.id === "sorcerer" && k.level >= 20)) {
+    const back = Math.min(4, u["Sorcery Points"]);
+    (u["Sorcery Points"] -= back), c.push(`${back} sorcery point${back > 1 ? "s" : ""}`);
+  }
   return {
     play: { ...n, used: u },
     message: c.length
@@ -35158,6 +35280,14 @@ function hw(n, o) {
   };
 }
 function fw(n, o, u = ia()) {
+  // The rules: you need at least 1 HP when a long rest starts to get anything from it.
+  if (n.hp === 0)
+    return {
+      play: n,
+      message:
+        "You're at 0 HP: a long rest needs at least 1 HP to do anything. Heal first (or ask your DM).",
+    };
+  const ex = Number(n.exhaustion) || 0;
   const c =
       u.longRestHitDice === "all"
         ? o.level
@@ -35173,10 +35303,12 @@ function fw(n, o, u = ia()) {
       slotsUsed: [],
       used: {},
       portent: [],
+      ward: null,
       deathSaves: { success: 0, fail: 0 },
       concentration: null,
+      exhaustion: Math.max(0, ex - 1),
     },
-    message: `Long rest finished. HP full, spell slots and features restored${h ? `, ${h} hit ${h === 1 ? "die" : "dice"} back` : ""}. Temporary HP are gone.`,
+    message: `Long rest finished. HP full, spell slots and features restored${h ? `, ${h} hit ${h === 1 ? "die" : "dice"} back` : ""}${ex ? ", one level of exhaustion gone (if you ate and drank)" : ""}. Temporary HP are gone.`,
   };
 }
 const kv = (n) => n.startsWith("Pact slots"),
@@ -35229,7 +35361,85 @@ function jm({ max: n, left: o, onChange: u, label: c }) {
         }),
       });
 }
-function pw({ d: n, play: o, setPlay: u }) {
+// Change the maximum HP by hand (Aid, Tough, a house rule…). Stored as the
+// maxHp override, the same one the builder's Manual overrides uses.
+function CfMaxHpEdit({ c, update, max, long }) {
+  const [open, setOpen] = Z.useState(!1),
+    [val, setVal] = Z.useState(""),
+    [err, setErr] = Z.useState(""),
+    over = c.overrides?.maxHp != null,
+    calc = Z.useMemo(() => {
+      if (!open) return null;
+      const { maxHp: _x, ...rest } = c.overrides ?? {};
+      return hl({ ...c, overrides: rest }).maxHp.value;
+    }, [open, c]),
+    set = (v) =>
+      update((T) => {
+        const ov = { ...T.overrides };
+        v == null ? delete ov.maxHp : (ov.maxHp = v);
+        const hp = T.play?.hp;
+        // Full stays full; otherwise current HP can't go above the new maximum.
+        const nhp = hp == null || hp >= max ? null : v == null ? hp : Math.min(hp, v);
+        return { overrides: ov, play: { ...T.play, hp: nhp } };
+      }),
+    save = () => {
+      const v = Math.floor(Number(val));
+      if (!(v >= 1 && v <= 999)) {
+        setErr("Enter a whole number from 1 to 999.");
+        return;
+      }
+      (set(v === calc ? null : v), setOpen(!1), setErr(""));
+    };
+  if (!open)
+    return l.jsx("button", {
+      type: "button",
+      className: "link cf-maxhp-btn no-print",
+      "aria-label": "Change maximum HP",
+      onClick: () => (setVal(String(max)), setErr(""), setOpen(!0)),
+      children: [long ? `Max HP ${max} · Edit` : "Edit", over ? " ⚑" : ""],
+    });
+  return l.jsxs("div", {
+    className: "cf-maxhp no-print",
+    role: "group",
+    "aria-label": "Change maximum HP",
+    children: [
+      l.jsxs("label", {
+        children: [
+          "Max HP ",
+          l.jsx("input", {
+            type: "number",
+            inputMode: "numeric",
+            min: 1,
+            max: 999,
+            value: val,
+            autoFocus: !0,
+            onChange: (e) => setVal(e.target.value),
+            onKeyDown: (e) => (e.key === "Enter" ? save() : e.key === "Escape" && setOpen(!1)),
+          }),
+        ],
+      }),
+      l.jsx("button", { type: "button", className: "btn small primary", onClick: save, children: "Save" }),
+      over &&
+        l.jsxs("button", {
+          type: "button",
+          className: "btn small",
+          onClick: () => (set(null), setOpen(!1)),
+          children: ["Use calculated (", calc, ")"],
+        }),
+      l.jsx("button", { type: "button", className: "btn small ghost", onClick: () => setOpen(!1), children: "Cancel" }),
+      l.jsxs("p", {
+        className: "muted small",
+        children: [
+          "Calculated from hit dice and Constitution: ",
+          calc,
+          ". Change it for things like Aid, the Tough feat or a house rule.",
+        ],
+      }),
+      err && l.jsx("p", { className: "cf-porterr", role: "alert", children: err }),
+    ],
+  });
+}
+function pw({ d: n, play: o, setPlay: u, c: ch, update: up }) {
   const c = pr(),
     [d, h] = Z.useState(""),
     [m, b] = Z.useState(""),
@@ -35270,6 +35480,7 @@ function pw({ d: n, play: o, setPlay: u }) {
               " max",
             ],
           }),
+          ch && up && l.jsx(CfMaxHpEdit, { c: ch, update: up, max: p }),
           o.temp > 0 &&
             l.jsx("span", {
               className: "temp-badge",
@@ -35279,8 +35490,16 @@ function pw({ d: n, play: o, setPlay: u }) {
                 children: ["+", o.temp, " temp"],
               }),
             }),
+          o.ward != null &&
+            l.jsx("span", {
+              className: "temp-badge cf-ward-badge",
+              title: "Arcane Ward HP: damage comes off the ward first",
+              children: `Ward ${o.ward}`,
+            }),
         ],
       }),
+      // Phones hide the line above (the pinned strip shows HP), so the button sits here too.
+      ch && up && l.jsx("div", { className: "cf-maxhp-ph", children: l.jsx(CfMaxHpEdit, { c: ch, update: up, max: p, long: !0 }) }),
       l.jsx("div", {
         className: "hp-bar",
         "aria-hidden": !0,
@@ -35671,6 +35890,139 @@ function CfPortent({ c, play, setPlay, left }) {
     ],
   });
 }
+// Arcane Ward (School of Abjuration): an HP pool that takes damage before you.
+function CfWard({ m, play, setPlay }) {
+  const w = m.ward,
+    h = pr(),
+    [hit, setHit] = Z.useState(""),
+    [msg, setMsg] = Z.useState("");
+  if (!w) return null;
+  const cur = play.ward,
+    made = cur != null,
+    set = (v) => setPlay((p) => ({ ...p, ward: Math.max(0, Math.min(w.max, v)) })),
+    top = Math.max(m.slots.length, m.pact?.level ?? 0, 1),
+    lv = Array.from({ length: Math.min(top, 9) }, (_, i) => i + 1),
+    take = () => {
+      const n = Math.max(0, Math.floor(Number(hit) || 0));
+      if (!n || !made) return;
+      const a = Math.min(cur, n),
+        t = `Arcane Ward took ${a} of ${n} damage for an ally (${cur - a} left).${n > a ? ` ${n - a} left over goes to your ally.` : ""}`;
+      (set(cur - a), setHit(""), setMsg(t), h?.note(t));
+    };
+  return cfH(
+    "div",
+    { className: `cf-ward ${made ? "made" : ""}`, role: "group", "aria-label": "Arcane Ward" },
+    cfH(
+      "div",
+      { className: "cf-ward-hd" },
+      l.jsx("strong", { children: "Arcane Ward" }),
+      l.jsx("span", {
+        className: "small muted",
+        children: `Max ${w.max} (2 × wizard level ${w.wizLevel} + INT)`,
+      }),
+    ),
+    !made &&
+      cfH(
+        "div",
+        { className: "cf-ward-row" },
+        l.jsx("span", {
+          className: "small",
+          children:
+            "Not created yet. It forms when you cast an abjuration spell of 1st level or higher, once per long rest.",
+        }),
+        l.jsx("button", {
+          type: "button",
+          className: "btn small",
+          onClick: () => {
+            (set(w.max), setMsg(""), h?.note(`Arcane Ward created with ${w.max} HP. It takes damage before you do.`));
+          },
+          children: "Create ward",
+        }),
+      ),
+    made &&
+      cfH(
+        "div",
+        { className: "cf-ward-row" },
+        cfH(
+          "span",
+          { className: "stepper pool", "aria-label": `Arcane Ward: ${cur} of ${w.max} HP` },
+          l.jsx("button", {
+            type: "button",
+            "aria-label": "Arcane Ward −1 HP",
+            disabled: cur <= 0,
+            onClick: () => set(cur - 1),
+            children: "−",
+          }),
+          l.jsxs("span", {
+            className: "num",
+            children: [cur, l.jsxs("span", { className: "muted small", children: ["/", w.max, " HP"] })],
+          }),
+          l.jsx("button", {
+            type: "button",
+            "aria-label": "Arcane Ward +1 HP",
+            disabled: cur >= w.max,
+            onClick: () => set(cur + 1),
+            children: "+",
+          }),
+        ),
+        l.jsx("span", {
+          className: "small muted",
+          children: cur > 0 ? "Takes damage before temporary HP and HP." : "At 0 HP but still up: an abjuration spell restores it.",
+        }),
+      ),
+    made &&
+      cfH(
+        "div",
+        { className: "cf-ward-row cf-ward-re" },
+        l.jsx("span", { className: "small", children: "Cast an abjuration spell:" }),
+        ...lv.map((i) =>
+          l.jsx(
+            "button",
+            {
+              type: "button",
+              className: "btn small ghost",
+              disabled: cur >= w.max,
+              "aria-label": `Recharge Arcane Ward for a ${Xo[i]}-level abjuration spell (+${2 * i})`,
+              title: `${Xo[i]}-level abjuration spell: +${2 * i} HP`,
+              onClick: () => set(cur + 2 * i),
+              children: `+${2 * i}`,
+            },
+            i,
+          ),
+        ),
+      ),
+    made &&
+      w.projected &&
+      cfH(
+        "div",
+        { className: "cf-ward-row" },
+        l.jsx("label", {
+          className: "small",
+          htmlFor: "cf-ward-hit",
+          children: "Projected Ward (reaction, ally within 30 ft.):",
+        }),
+        l.jsx("input", {
+          id: "cf-ward-hit",
+          type: "number",
+          min: 0,
+          inputMode: "numeric",
+          className: "cf-ward-in",
+          value: hit,
+          placeholder: "Damage",
+          onChange: (e) => setHit(e.target.value),
+          onKeyDown: (e) => e.key === "Enter" && take(),
+        }),
+        l.jsx("button", {
+          type: "button",
+          className: "btn small",
+          disabled: !(Number(hit) > 0),
+          onClick: take,
+          children: "Ward takes hit",
+        }),
+      ),
+    msg && l.jsx("p", { className: "small cf-ward-msg", role: "status", children: msg }),
+  );
+}
 function bw({ d: n, play: o, setPlay: u }) {
   return l.jsx("ul", {
     className: "resources",
@@ -35697,6 +36049,8 @@ function bw({ d: n, play: o, setPlay: u }) {
               }),
               c.name === "Portent dice"
                 ? l.jsx(CfPortent, { c, play: o, setPlay: u, left: d })
+                : c.max >= 99
+                ? l.jsx("span", { className: "cf-unlim", children: "Unlimited" })
                 : c.max > 10
                 ? l.jsx(jm, {
                     max: c.max,
@@ -35989,7 +36343,7 @@ function ww({ c: n, update: o, onClose: u }) {
     (F &&
       (_.max > F.max || _.die !== F.die) &&
       I.push(
-        `${_.name}: ${F.max}${F.die ? ` (${F.die})` : ""} → ${_.max}${_.die ? ` (${_.die})` : ""}.`,
+        `${_.name}: ${F.max}${F.die ? ` (${F.die})` : ""} → ${_.max >= 99 ? "unlimited" : _.max}${_.die ? ` (${_.die})` : ""}.`,
       ),
       F &&
         F.reset !== _.reset &&
@@ -36336,29 +36690,48 @@ function ww({ c: n, update: o, onClose: u }) {
               q,
               " ",
               Pe(j.mods.con),
-              " CON.",
+              " CON. Roll your own die and type it in, or let the app roll once.",
               " ",
-              l.jsxs("button", {
-                type: "button",
-                className: "btn small",
-                onClick: () => m(qs(q)),
+              l.jsxs("span", {
+                className: "cf-lvroll",
                 children: [
-                  l.jsx(Ot, { sides: q }),
-                  " ",
-                  h ? "Reroll" : "Roll",
-                  " d",
-                  q,
+                  l.jsxs("label", {
+                    children: [
+                      "Rolled ",
+                      l.jsx("input", {
+                        type: "number",
+                        inputMode: "numeric",
+                        min: 1,
+                        max: q,
+                        value: h ?? "",
+                        "aria-label": `Your d${q} roll`,
+                        onChange: (e) => {
+                          const v = Math.floor(Number(e.target.value));
+                          m(v >= 1 && v <= q ? v : null);
+                        },
+                      }),
+                    ],
+                  }),
+                  // One app roll: after that, change it only by typing (your table's call).
+                  !h &&
+                    l.jsxs("button", {
+                      type: "button",
+                      className: "btn small",
+                      onClick: () => m(qs(q)),
+                      children: [l.jsx(Ot, { sides: q }), " Roll d", q, " for me"],
+                    }),
                 ],
               }),
               " ",
               h &&
                 l.jsxs("strong", {
-                  children: ["Rolled ", h, ": +", ee, " max HP."],
+                  children: ["+", ee, " max HP."],
                 }),
-              l.jsx("span", {
-                className: "muted small",
-                children: " (Your DM may not allow rerolls.)",
-              }),
+              !h &&
+                l.jsxs("span", {
+                  className: "muted small",
+                  children: [" Enter a number from 1 to ", q, "."],
+                }),
             ],
           })
         : l.jsxs("p", {
@@ -36702,7 +37075,7 @@ function Nw({ d: n, casters: o }) {
       note:
         c.summary.replace(/^(bonus action|reaction|action)[:,]?\s*/i, "") +
         (h
-          ? ` (uses: ${h.max}${h.reset === "short" ? ", short rest" : ", long rest"})`
+          ? ` (uses: ${h.max}, ${cfResetText(h)})`
           : ""),
     });
   }
@@ -39046,6 +39419,12 @@ function CfVitals({ d: n, play: o, setPlay: u }) {
                           className: "cf-vtemp",
                           children: [" +", o.temp],
                         }),
+                      o.ward != null &&
+                        l.jsxs("small", {
+                          className: "cf-vtemp cf-vward",
+                          title: "Arcane Ward HP",
+                          children: [" ◈", o.ward],
+                        }),
                     ],
                   }),
                 ],
@@ -41072,7 +41451,7 @@ function bj({
       n.length > 0 && l.jsx(CfStarters, { onPick: st }),
       l.jsx("p", {
         className: "cf-ver muted tiny",
-        children: "Character Forge v1.1",
+        children: "Character Forge v1.21",
       }),
     ],
   });
@@ -41679,7 +42058,7 @@ function CfChecks({ m, c, heads }) {
   );
 }
 // The band under the header: AC, HP, initiative, speed, proficiency, conditions.
-function CfBand({ m, play, setPlay }) {
+function CfBand({ m, play, setPlay, c, update }) {
   const d = pr(),
     hd = rc(play, m.level);
   return cfH(
@@ -41701,7 +42080,7 @@ function CfBand({ m, play, setPlay }) {
     cfH(
       "div",
       { className: "vt hp" },
-      l.jsx(pw, { d: m, play, setPlay }),
+      l.jsx(pw, { d: m, play, setPlay, c, update }),
       l.jsx("span", {
         className: "cf-hd",
         title: "Hit dice: spend them on a short rest to heal",
@@ -41914,7 +42293,11 @@ function CfHpMini({ m, play, setPlay }) {
         { className: "hpl" },
         l.jsx("b", { "aria-live": "polite", children: cur }),
         l.jsxs("span", {
-          children: [" / ", mx, " HP", play.temp > 0 ? ` +${play.temp} temp` : ""],
+          children: [
+            " / ", mx, " HP",
+            play.temp > 0 ? ` +${play.temp} temp` : "",
+            play.ward != null ? ` · ward ${play.ward}` : "",
+          ],
         }),
       ),
       l.jsx("div", {
@@ -42122,6 +42505,7 @@ function CfSide({ m, c, setPlay, casters, setV }) {
         children: l.jsx($, { id: "resources", mark: !1, children: "Resources" }),
       }),
       hasSlots && l.jsx(vw, { d: m, play, setPlay }),
+      m.ward && l.jsx(CfWard, { m, play, setPlay }),
       hasRes &&
         cfH(
           "div",
@@ -42134,6 +42518,7 @@ function CfSide({ m, c, setPlay, casters, setV }) {
         ),
       !hasSlots &&
         !hasRes &&
+        !m.ward &&
         l.jsx("p", {
           className: "muted small",
           children:
@@ -42145,6 +42530,84 @@ function CfSide({ m, c, setPlay, casters, setV }) {
   );
 }
 // An action card: attack, feature, opportunity attack.
+// Racial spells cast once per long rest without a slot (Drow Magic, Infernal Legacy).
+function cfRaceSpellCards(m, play, setPlay, bucket, note) {
+  return (m.raceSpells ?? [])
+    .filter((r) => kw(r.spell) === bucket)
+    .map((r) => {
+      const sp = r.spell,
+        dc = 8 + m.prof + m.mods[r.ability],
+        left = Rm(play, r.key, 1),
+        dmg0 = Fo(sp, { slot: r.slot, mod: m.mods[r.ability], charLevel: m.level }),
+        dmg = dmg0?.replace(/^(\d+)d(\d+)((?:\+\d+d\2)+)/, (a, n, d, rest) =>
+          `${Number(n) + rest.split("+").filter(Boolean).reduce((t, x) => t + parseInt(x), 0)}d${d}`,
+        ),
+        svT = sp.summary.match(/makes? an? (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) sav/),
+        save =
+          sp.rollKind && sp.rollKind !== "attack" && sp.rollKind !== "heal"
+            ? sp.rollKind
+            : svT
+              ? Object.keys(je).find((k) => je[k] === svT[1])
+              : null,
+        cast = () => {
+          const t = [
+            `Cast ${sp.name}${r.slot > sp.level ? ` (as ${Xo[r.slot]} level)` : ""} with ${r.trait}: no slot used, back on a long rest.`,
+          ];
+          (sp.concentration &&
+            t.push(
+              play.concentration && play.concentration !== sp.name
+                ? `This ends your concentration on ${play.concentration}.`
+                : "You are now concentrating on it.",
+            ),
+            save && t.push(`Targets make a ${je[save]} saving throw against DC ${dc}.`));
+          (sp.concentration &&
+            play.concentration &&
+            play.concentration !== sp.name &&
+            !window.confirm(
+              `You're concentrating on ${play.concentration}. Casting ${sp.name} will end it. Cast anyway?`,
+            )) ||
+            (setPlay((p) => ({
+              ...oc(p, r.key, 1),
+              ...(sp.concentration ? { concentration: sp.name } : {}),
+            })),
+            note?.(t.join(" ")));
+        };
+      return l.jsx(
+        CfCard,
+        {
+          title: sp.name,
+          sub: `${r.trait} · 1/long rest, no slot`,
+          meta:
+            sp.summary.replace(/2d10/, dmg ?? "2d10") +
+            (save ? ` ${je[save]} save DC ${dc} (Charisma).` : " Charisma is the casting ability.") +
+            (sp.concentration ? " Concentration." : ""),
+          kind: "feat",
+          children: [
+            left > 0
+              ? l.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    className: "btn small cf-cast",
+                    "aria-label": `Cast ${sp.name} (${r.trait}, once per long rest)`,
+                    onClick: cast,
+                    children: "Cast",
+                  },
+                  "c",
+                )
+              : l.jsx(
+                  "span",
+                  { className: "cf-roll cf-flat cf-used", title: "Back on a long rest", children: "Used" },
+                  "c",
+                ),
+            save && l.jsx("span", { className: "cf-roll cf-flat", children: `${save.toUpperCase()} DC ${dc}` }, "h"),
+            dmg && l.jsx(CfDmgBtn, { label: sp.name, expr: dmg }, "d"),
+          ].filter(Boolean),
+        },
+        `rs-${r.key}`,
+      );
+    });
+}
 function CfCard({ title, sub, meta, kind = "", children }) {
   return cfH(
     "li",
@@ -42232,7 +42695,7 @@ function cfActFeats(m) {
       meta:
         f.summary.replace(/^(bonus action|reaction|action)[:,]?\s*/i, "") +
         (r
-          ? ` (uses: ${r.max}${r.reset === "short" ? ", short rest" : ", long rest"})`
+          ? ` (uses: ${r.max}, ${cfResetText(r)})`
           : ""),
     });
   }
@@ -42280,7 +42743,9 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
         localStorage.setItem("cf.castOpen", v ? "1" : "0");
       } catch {}
     },
-    feats = cfActFeats(m);
+    feats = cfActFeats(m),
+    cfRoller = pr(),
+    cfNote = (t) => cfRoller?.note(t);
   const fcards = (b) =>
       feats
         .filter((f) => f.bucket === b)
@@ -42371,6 +42836,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
           );
         }),
         ...fcards("action"),
+        ...cfRaceSpellCards(m, play, setPlay, "action", cfNote),
       ),
     ),
     castAct.length > 0 &&
@@ -42421,6 +42887,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
         "ul",
         { className: "cf-cards" },
         ...fcards("reaction"),
+        ...cfRaceSpellCards(m, play, setPlay, "reaction", cfNote),
         l.jsx(
           CfCard,
           {
@@ -42865,7 +43332,7 @@ function Ow({
               className: "cf-pacts-ph",
               children: l.jsx(CfPlayActs, { c: n }),
             }),
-            l.jsx(CfBand, { m, play: n.play, setPlay: j }),
+            l.jsx(CfBand, { m, play: n.play, setPlay: j, c: n, update: o }),
             l.jsxs("div", {
               id: "sec-stats",
               className: "cf-colchecks",

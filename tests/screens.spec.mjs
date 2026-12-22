@@ -548,3 +548,244 @@ test("portraits are stored at most 600px on their longest side, small enough for
     if (type === "image/jpeg") expect(info.h).toBe(600);
   }
 });
+
+test("max HP can be changed on the Play sheet, and set back to the calculated value", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const id = await startHero(page, "Wizard");
+  await go(page, `#/sheet/${id}`);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0]);
+  const edit = page.getByRole("button", { name: "Change maximum HP" }).filter({ visible: true });
+  const box = page.getByRole("group", { name: "Change maximum HP" });
+  // Nonsense is refused.
+  await edit.click();
+  await box.locator("input").fill("0");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(box.getByRole("alert")).toContainText("1 to 999");
+  // Raising it while at full keeps you at full.
+  await box.locator("input").fill("15");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("15 / 15");
+  expect((await saved()).overrides.maxHp).toBe(15);
+  expect((await saved()).play.hp).toBe(null);
+  // Hurt to 10, then lower the maximum to 6: current HP can't sit above it.
+  await page.locator(".cf-band .hp-controls input").fill("5");
+  await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("10 / 15");
+  await edit.click();
+  await box.locator("input").fill("6");
+  await box.locator("input").press("Enter");
+  await expect(page.locator(".cf-band .hp-now")).toContainText("6 / 6");
+  // Back to the calculated value: the override goes away.
+  await edit.click();
+  await box.getByRole("button", { name: /Use calculated \(8\)/ }).click();
+  await expect(page.locator(".cf-band .hp-now")).toContainText("/ 8");
+  expect((await saved()).overrides.maxHp).toBeUndefined();
+  await page.close();
+  // Phone: the button sits in the band below the pinned strip.
+  const ph = await (await browser.newContext(PHONE)).newPage();
+  const pid = await startHero(ph, "Wizard");
+  await go(ph, `#/sheet/${pid}`);
+  await ph.getByRole("button", { name: "Change maximum HP" }).filter({ visible: true }).click();
+  await ph.getByRole("group", { name: "Change maximum HP" }).locator("input").fill("12");
+  await ph.getByRole("group", { name: "Change maximum HP" }).getByRole("button", { name: "Save" }).click();
+  await expect(ph.locator(".cf-vitals .cf-vhp")).toContainText("12/12");
+});
+
+test("level up with rolled HP: type a real die roll, or let the app roll once", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Wizard");
+  await page.evaluate(() => {
+    const k = "character-forge.characters.v1";
+    const cs = JSON.parse(localStorage.getItem(k));
+    cs[0].hpMethod = "rolled";
+    localStorage.setItem(k, JSON.stringify(cs));
+  });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await page.getByRole("button", { name: /Level up/ }).first().click();
+  const dlg = page.getByRole("dialog");
+  const finish = dlg.getByRole("button", { name: /^Level up: Wizard/ });
+  const box = dlg.getByLabel("Your d6 roll");
+  await expect(finish).toBeDisabled();
+  // Out of range doesn't count.
+  await box.fill("9");
+  await expect(finish).toBeDisabled();
+  // A real die: 4 + 2 CON = +6.
+  await box.fill("4");
+  await expect(dlg).toContainText("+6 max HP.");
+  await expect(dlg.getByRole("button", { name: /Roll d6 for me/ })).toHaveCount(0);
+  await finish.click();
+  const c = await page.evaluate(() => JSON.parse(localStorage.getItem("character-forge.characters.v1"))[0]);
+  expect(c.level).toBe(2);
+  expect(c.hpRolls[0]).toBe(4);
+  // The app's roll fills the box once; there's no reroll button.
+  await dlg.getByRole("button", { name: "Later" }).click();
+  await page.getByRole("button", { name: /Level up/ }).first().click();
+  await dlg.getByRole("button", { name: /Roll d6 for me/ }).click();
+  await expect(dlg.getByLabel("Your d6 roll")).toHaveValue(/^[1-6]$/);
+  await expect(dlg.getByRole("button", { name: /Roll d6|Reroll/ })).toHaveCount(0);
+});
+
+test("rests and 0 HP follow the rules: exhaustion, stable then hit, long rest needs 1 HP", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page);
+  const K = "character-forge.characters.v1";
+  const setPlay = (play) =>
+    page.evaluate(
+      ([K, play]) => {
+        const cs = JSON.parse(localStorage.getItem(K));
+        cs[0].play = { ...cs[0].play, ...play };
+        localStorage.setItem(K, JSON.stringify(cs));
+      },
+      [K, play],
+    );
+  const play = () => page.evaluate((K) => JSON.parse(localStorage.getItem(K))[0].play, K);
+  const longRest = async () => {
+    await page.getByRole("button", { name: "Take a short or long rest" }).click();
+    await page.getByRole("menuitem", { name: /Long rest/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Finish long rest/ }).click();
+  };
+  // A long rest takes off one level of exhaustion.
+  await setPlay({ exhaustion: 2 });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await longRest();
+  await expect.poll(async () => (await play()).exhaustion).toBe(1);
+  // Stable at 0 HP, then hit: dying again.
+  await setPlay({ hp: 0, deathSaves: { success: 3, fail: 0 } });
+  await page.reload();
+  await go(page, `#/sheet/${id}`);
+  await page.locator(".cf-band .hp-controls input").fill("1");
+  await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  await expect.poll(async () => (await play()).deathSaves).toEqual({ success: 0, fail: 1 });
+  // At 0 HP a long rest does nothing.
+  await longRest();
+  const p = await play();
+  expect(p.hp).toBe(0);
+  expect(p.exhaustion).toBe(1);
+});
+
+test("level 20: Rage and Archdruid Wild Shape are unlimited; Sorcerous Restoration on a short rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page);
+  const K = "character-forge.characters.v1";
+  const ids = await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    const mk = (cls, sub, extra = {}) => {
+      const h = JSON.parse(JSON.stringify(cs[0]));
+      Object.assign(h, { id: `t-${cls}`, name: `T ${cls}`, classId: cls, subclassId: sub, level: 20, choices: {}, equipment: {} }, extra);
+      h.spells = { cantrips: [], known: [], prepared: [] };
+      return h;
+    };
+    const s = mk("sorcerer", "draconic");
+    s.play = { ...s.play, used: { "Sorcery Points": 6 } };
+    cs.push(mk("barbarian", "berserker"), mk("druid", "moon"), s);
+    localStorage.setItem(K, JSON.stringify(cs));
+    return cs.slice(1).map((c) => c.id);
+  }, K);
+  await page.reload();
+  for (const [id, name] of [["t-barbarian", "Rage"], ["t-druid", "Wild Shape"]]) {
+    await go(page, `#/sheet/${id}`);
+    await expect(page.locator(".cf-res li", { hasText: name })).toContainText("Unlimited");
+    await go(page, `#/print/${id}`);
+    await expect(page.locator(".pp-res", { hasText: name })).toContainText("Unlimited");
+  }
+  await go(page, `#/sheet/t-sorcerer`);
+  await page.getByRole("button", { name: "Take a short or long rest" }).click();
+  await page.getByRole("menuitem", { name: /Short rest/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Finish short rest/ }).click();
+  await expect
+    .poll(() => page.evaluate((K) => JSON.parse(localStorage.getItem(K)).find((c) => c.id === "t-sorcerer").play.used["Sorcery Points"], K))
+    .toBe(2);
+  expect(ids).toHaveLength(3);
+});
+
+test("Arcane Ward: create once, absorbs damage first, recharges, Projected Ward, gone after a long rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const K = "character-forge.characters.v1";
+  await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    Object.assign(cs[0], { id: "t-abj", subclassId: "abjuration", level: 6 });
+    localStorage.setItem(K, JSON.stringify(cs));
+  }, K);
+  await page.reload();
+  await go(page, "#/sheet/t-abj");
+  const play = () => page.evaluate((K) => JSON.parse(localStorage.getItem(K))[0].play ?? {}, K);
+  const ward = page.getByRole("group", { name: "Arcane Ward" });
+  await expect(ward).toContainText("Not created yet");
+  const max = Number((await ward.innerText()).match(/Max (\d+)/)[1]);
+  await ward.getByRole("button", { name: "Create ward" }).click();
+  await expect.poll(async () => (await play()).ward).toBe(max);
+  const dmg = async (n) => {
+    await page.locator(".cf-band .hp-controls input").fill(String(n));
+    await page.locator(".cf-band .hp-controls").getByRole("button", { name: "Damage" }).click();
+  };
+  // The ward takes the whole hit; HP stays full.
+  await dmg(5);
+  await expect.poll(async () => (await play()).ward).toBe(max - 5);
+  const full = (await play()).hp;
+  await expect(page.locator(".cf-band")).toContainText(`${full}`);
+  // More than the ward has: the rest goes to HP, and the ward stays up at 0.
+  await dmg(max - 5 + 3);
+  await expect.poll(async () => (await play()).ward).toBe(0);
+  expect((await play()).hp).toBe(full - 3);
+  await expect(ward).toContainText("still up");
+  // A 2nd-level abjuration spell restores 4.
+  await ward.getByRole("button", { name: /2nd-level abjuration spell/ }).click();
+  await expect.poll(async () => (await play()).ward).toBe(4);
+  // Projected Ward: damage to an ally comes off the ward, never your HP.
+  const hpBefore = (await play()).hp;
+  await ward.getByLabel(/Projected Ward/).fill("10");
+  await ward.getByRole("button", { name: "Ward takes hit" }).click();
+  await expect.poll(async () => (await play()).ward).toBe(0);
+  await expect(ward).toContainText("6 left over goes to your ally");
+  expect((await play()).hp).toBe(hpBefore);
+  // A long rest clears it, ready to create again.
+  await page.getByRole("button", { name: "Take a short or long rest" }).click();
+  await page.getByRole("menuitem", { name: /Long rest/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Finish long rest/ }).click();
+  await expect(ward).toContainText("Not created yet");
+  await go(page, "#/print/t-abj");
+  await expect(page.locator(".pp-res", { hasText: "Arcane Ward HP" })).toContainText(`/ ${max}`);
+});
+
+test("Drow Magic and Infernal Legacy: once-per-long-rest spells with no slot", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const K = "character-forge.characters.v1";
+  await page.evaluate((K) => {
+    const cs = JSON.parse(localStorage.getItem(K));
+    const mk = (id, extra) => {
+      const h = JSON.parse(JSON.stringify(cs[0]));
+      Object.assign(h, { id, name: id, choices: {}, equipment: {} }, extra);
+      h.spells = { cantrips: [], known: [], prepared: [] };
+      return h;
+    };
+    cs.push(
+      mk("t-drow", { raceId: "elf", subraceId: "drow", classId: "fighter", subclassId: "champion", level: 5 }),
+      mk("t-tief", { raceId: "tiefling", subraceId: null, classId: "fighter", subclassId: "champion", level: 3 }),
+    );
+    localStorage.setItem(K, JSON.stringify(cs));
+  }, K);
+  await page.reload();
+  const used = (id) =>
+    page.evaluate(([K, id]) => JSON.parse(localStorage.getItem(K)).find((c) => c.id === id).play ?? {}, [K, id]);
+  // Drow fighter 5: both spells, tracked in Resources, cast from the action cards.
+  await go(page, "#/sheet/t-drow");
+  await expect(page.locator(".cf-res li", { hasText: "Faerie Fire (Drow Magic)" })).toHaveCount(1);
+  await expect(page.locator(".cf-res li", { hasText: "Darkness (Drow Magic)" })).toHaveCount(1);
+  const ff = page.locator("#sec-combat .cf-card", { hasText: "Faerie Fire" });
+  await expect(ff).toContainText("DEX DC");
+  await ff.getByRole("button", { name: /Cast Faerie Fire/ }).click();
+  await expect.poll(async () => (await used("t-drow")).used?.["Faerie Fire (Drow Magic)"]).toBe(1);
+  expect((await used("t-drow")).concentration).toBe("Faerie Fire");
+  await expect(ff).toContainText("Used");
+  // Tiefling fighter 3: Hellish Rebuke as a 2nd-level spell (3d10), no Darkness yet.
+  await go(page, "#/sheet/t-tief");
+  const hr = page.locator("#sec-combat .act-reaction .cf-card", { hasText: "Hellish Rebuke" });
+  await expect(hr).toContainText("3d10");
+  await expect(page.locator(".cf-res li", { hasText: "Darkness (Infernal Legacy)" })).toHaveCount(0);
+  await go(page, "#/print/t-tief");
+  await expect(page.locator(".pp-res", { hasText: "Hellish Rebuke (Infernal Legacy)" })).toHaveCount(1);
+});

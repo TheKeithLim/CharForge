@@ -1138,11 +1138,13 @@ textarea {
 }
 .tabs {
   display: flex;
-  gap: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0 0.3rem;
   border-bottom: 1px solid var(--line);
   margin-top: 0.75rem;
 }
 .tabs button {
+  white-space: nowrap;
   border: 0;
   background: none;
   padding: 0.5rem 0.8rem;
@@ -10571,8 +10573,9 @@ html:root .cf-play .cf-fgroup > h4 {
     /* Tuck under the strip's rounded bottom so nothing shows through its corners */
     top: calc(var(--cf-vitals-h, 0px) - 14px);
     z-index: 49;
-    margin: 0 -12px;
-    padding: 22px 12px 8px;
+    /* Reach the screen edges: the page has 0.6rem side padding on phones */
+    margin: 0 -0.6rem;
+    padding: 22px 0.6rem 8px;
     background: var(--parchment);
     border-bottom: 1px solid var(--line);
   }
@@ -10658,4 +10661,124 @@ html:root .cf-play .cf-hc-sub {
     height: 132px;
     font-size: 54px;
   }
+}
+
+/* Change max HP by hand */
+html:root .cf-play .cf-maxhp-btn {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  margin-left: 6px;
+}
+html:root .cf-play .cf-maxhp {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+}
+html:root .cf-play .cf-maxhp label {
+  font: 600 13px "Barlow Semi Condensed", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html:root .cf-play .cf-maxhp input {
+  width: 64px;
+}
+html:root .cf-play .cf-maxhp p {
+  flex-basis: 100%;
+  margin: 0;
+}
+html:root .cf-play .cf-maxhp-ph {
+  display: none;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-band .cf-maxhp-ph {
+    display: block;
+    order: 5;
+    width: 100%;
+  }
+}
+
+/* Level up: type a real die roll, or let the app roll once */
+.cf-lvroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cf-lvroll label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.cf-lvroll input {
+  width: 64px;
+}
+html:root .cf-play .cf-unlim {
+  font: 700 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--azure);
+}
+
+/* ---- Arcane Ward pool (Resources) ---- */
+html:root .cf-play .cf-ward {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--azure);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+}
+html:root .cf-play .cf-ward-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+html:root .cf-play .cf-ward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+html:root .cf-play .cf-ward-re .btn {
+  min-width: 2.6rem;
+  padding-inline: 6px;
+}
+html:root .cf-play .cf-ward-in {
+  width: 84px;
+}
+html:root .cf-play .cf-ward-badge {
+  color: var(--azure);
+}
+html:root .cf-play .cf-ward-msg {
+  margin: 0;
+  color: var(--muted);
+}
+html:root .cf-play .cf-used {
+  opacity: 0.6;
+}
+html:root .cf-vward {
+  color: var(--azure);
+}
+
+/* Phones: spell-level tabs (up to 10) wrap instead of widening the page. */
+@media (max-width: 560px) {
+  .tabs button {
+    padding: 0.45rem 0.55rem;
+  }
+}
+.cf-pick-rule {
+  margin: 0.5rem 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: 4px;
 }
