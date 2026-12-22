@@ -3116,6 +3116,26 @@ textarea {
 .pp-res span:first-child {
   flex: 1;
 }
+/* Portent: a box per die to hand-write the d20 roll in. */
+.pp-writeins {
+  display: inline-flex;
+  gap: 4px;
+}
+.pp-writein {
+  display: inline-block;
+  width: 26px;
+  height: 20px;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: #fff;
+}
+.pp-portent {
+  flex-wrap: wrap;
+}
+.pp-portent .pp-hint {
+  flex-basis: 100%;
+  font-size: 7pt;
+}
 .pp-inv li {
   border-bottom: 1px dotted #d6cab6;
   font-size: 8pt;

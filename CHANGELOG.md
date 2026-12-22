@@ -10,6 +10,7 @@
 - Database: parties (with who started them), members and the log are new tables, closed to the website's key like the others; the website reaches them only through the new party functions, which check who may do what. Caps: 20 parties, 8 heroes a party, 500 log lines a day (100 for any one party). The nightly clean-up removes log lines after 30 days. Run `supabase/schema.sql` again to add them; it keeps everything already saved.
 
 ### Fixed
+- Printed sheet: Portent dice get a write-in box per die (2, or 3 with Greater Portent at 14th level) in Limited uses, instead of tick boxes, so the d20s rolled after a long rest can be written down.
 - Tests: the online tests' start-up check waited a full minute every run, because it called a function from the old group-code version.
 
 ## v1.21 — 2026-12-22
