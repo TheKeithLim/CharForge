@@ -27556,8 +27556,38 @@ function cj(n) {
   );
 }
 const uj = (n) => 1 + [5, 11, 17].filter((o) => n >= o).length;
+// Life Domain extras on a healing spell that restores hit points (not
+// temporary HP), cast by hero d with a slot of level `slot`:
+//   Disciple of Life (cleric 1): + 2 + the spell's level, per creature healed;
+//   Supreme Healing (cleric 17): every die at its maximum.
+// Returns null when neither applies.
+function cfHealExtra(n, slot, d) {
+  if (!d || n.rollKind !== "heal" || !n.level || /temporary hit points/i.test(n.summary || "")) return null;
+  const has = (x) => (d.features || []).some((f) => f.name === x),
+    lvl = Math.max(n.level, slot ?? n.level),
+    parts = has("Disciple of Life") ? [{ n: 2 + lvl, why: "Disciple of Life" }] : [],
+    max = has("Supreme Healing");
+  return parts.length || max ? { parts, max } : null;
+}
 function Fo(n, o) {
   if (!n.roll) return null;
+  // With the hero (o.d): what it actually heals, Life Domain bonus included.
+  if (o.d) {
+    const base = Fo(n, { ...o, d: null }),
+      x = base && cfHealExtra(n, o.slot, o.d);
+    if (!x) return base;
+    const add = x.parts.reduce((t, p) => t + p.n, 0),
+      t = iw(base);
+    if (!t) return base;
+    const bonus = t.bonus + add;
+    // Supreme Healing: the dice always give their maximum, so show the total.
+    if (x.max) return String(t.terms.reduce((a, q) => a + q.count * q.sides, 0) + bonus);
+    // Like dice together (an upcast "1d8+3+1d8" reads "2d8+…"), then the constant.
+    const by = new Map();
+    for (const q of t.terms) by.set(q.sides, (by.get(q.sides) || 0) + q.count);
+    const dice = [...by].map(([sd, c]) => `${c}d${sd}`).join("+");
+    return (dice || "0") + (bonus > 0 ? "+" + bonus : bonus < 0 ? String(bonus) : "");
+  }
   let u = n.roll.replace("MOD", String(o.mod)).replace("+-", "-");
   if (n.scales && n.level === 0) {
     const d = uj(o.charLevel);
@@ -34706,13 +34736,14 @@ function iw(n) {
   }
   return { terms: c, bonus: d };
 }
-function Ey(n, o, u = !1, c = Math.random, d = "double") {
+// x (optional): { parts: [{ n, why }] added after the roll, max: every die at its maximum }.
+function Ey(n, o, u = !1, c = Math.random, d = "double", x = null) {
   const h = iw(o);
   if (!h) return null;
   const m = [];
   for (const y of h.terms) {
     for (let N = 0; N < y.count; N++)
-      m.push({ sides: y.sides, value: lr(y.sides, c) });
+      m.push({ sides: y.sides, value: x?.max ? y.sides : lr(y.sides, c) });
     if (u)
       for (let N = 0; N < y.count; N++)
         m.push({
@@ -34720,7 +34751,8 @@ function Ey(n, o, u = !1, c = Math.random, d = "double") {
           value: d === "maxPlusRoll" ? y.sides : lr(y.sides, c),
         });
   }
-  const b = Math.max(0, m.reduce((y, N) => y + N.value, 0) + h.bonus),
+  const xs = x?.parts ?? [],
+    b = Math.max(0, m.reduce((y, N) => y + N.value, 0) + h.bonus + xs.reduce((y, q) => y + q.n, 0)),
     p = o.replace(/^[\s\d+\-d]+/i, "").trim();
   return {
     kind: "damage",
@@ -34729,6 +34761,8 @@ function Ey(n, o, u = !1, c = Math.random, d = "double") {
     crit: u,
     dice: m,
     bonus: h.bonus,
+    parts: xs,
+    max: !!x?.max,
     total: b,
     type: p,
   };
@@ -34743,8 +34777,9 @@ function Io(n) {
       d = n.nat20 ? " Natural 20!" : n.nat1 ? " Natural 1." : "";
     return `${c} ${o(n.bonus)} = ${n.total}.${d}`;
   }
-  const u = n.dice.map((c) => c.value).join(" + ") || "0";
-  return `${n.crit ? "Critical hit, extra dice: " : ""}${u}${n.bonus ? ` ${o(n.bonus)}` : ""} = ${n.total}${n.type ? ` ${n.type}` : ""}.`;
+  const u = n.dice.map((c) => c.value).join(" + ") || "0",
+    xs = (n.parts ?? []).map((p) => ` ${o(p.n)} ${p.why}`).join("");
+  return `${n.max ? "Supreme Healing, dice at maximum: " : ""}${n.crit ? "Critical hit, extra dice: " : ""}${u}${n.bonus ? ` ${o(n.bonus)}${xs ? " modifier" : ""}` : ""}${xs} = ${n.total}${n.type ? ` ${n.type}` : ""}.`;
 }
 const xv = Z.createContext(null),
   pr = () => Z.useContext(xv);
@@ -34790,8 +34825,8 @@ function ow({ children: n }) {
           const A = Ty(j, C, o);
           return (y(Io(A), A), u("normal"), A);
         },
-        damage: (j, C) => {
-          const A = Ey(j, C, c, Math.random, ia().crits);
+        damage: (j, C, X) => {
+          const A = Ey(j, C, c, Math.random, ia().crits, X);
           return (A && y(Io(A), A), d(!1), A);
         },
         note: (j) => y(j),
@@ -37003,7 +37038,7 @@ function Nw({ d: n, casters: o }) {
     for (const m of h) {
       const b = kw(m);
       if (!b || !m.roll) continue;
-      const p = Fo(m, { mod: c.mod, charLevel: n.level });
+      const p = Fo(m, { mod: c.mod, charLevel: n.level, d: n });
       u.push({
         key: `sp-${c.classId}-${m.id}`,
         bucket: b,
@@ -37307,7 +37342,7 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroI
         q.rollKind === "attack" &&
           h?.d20(`${q.name} (spell attack)`, p.attack.value));
       const ae = Fo(q, { slot: ee ?? q.level, mod: n.mod, charLevel: o.level });
-      const cfR = ae && h?.damage(`${q.name}${q.rollKind === "heal" ? " (healing)" : ""}`, ae);
+      const cfR = ae && h?.damage(`${q.name}${q.rollKind === "heal" ? " (healing)" : ""}`, ae, cfHealExtra(q, ee ?? q.level, o));
       // With an ally chosen on the ally cards, the healing goes to them.
       (cfR && cfToAlly && cfHealsOthers(q) && cfSendHeal(cfHid, cfToAlly.hero, cfR.total, q.name), b(null));
     },
@@ -37373,9 +37408,11 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroI
                                   className: "btn small",
                                   onClick: () => g(W, I.lvl),
                                   title:
-                                    I.lvl > W.level
-                                      ? "Casting with a higher slot can make the spell stronger"
-                                      : "",
+                                    W.rollKind === "heal" && W.roll
+                                      ? `Heals ${zy(Fo(W, { slot: I.lvl, mod: n.mod, charLevel: o.level, d: o }))}${cfHealExtra(W, I.lvl, o)?.parts.length ? ` (includes Disciple of Life: +${2 + I.lvl})` : ""}`
+                                      : I.lvl > W.level
+                                        ? "Casting with a higher slot can make the spell stronger"
+                                        : "",
                                   children: [
                                     Xo[I.lvl],
                                     " level ",
@@ -37435,7 +37472,7 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroI
     const list = cfTurnSpells(n, cfTurn),
       row = (W) => {
         const cant = !W.level,
-          r = Fo(W, { mod: n.mod, charLevel: o.level }),
+          r = Fo(W, { mod: n.mod, charLevel: o.level, d: o }),
           heal = W.rollKind === "heal",
           U = N.map((I, me) => ({ lvl: me + 1, n: I })).filter(
             (I) => I.lvl >= W.level && I.n > 0,
@@ -37678,7 +37715,7 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroI
               {
                 s: q,
                 source: ee,
-                roll: Fo(q, { mod: n.mod, charLevel: o.level }),
+                roll: Fo(q, { mod: n.mod, charLevel: o.level, d: o }),
                 children: l.jsx("button", {
                   type: "button",
                   className: "btn small",
@@ -37714,7 +37751,7 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroI
                 {
                   s: W,
                   source: B(W),
-                  roll: Fo(W, { mod: n.mod, charLevel: o.level }),
+                  roll: Fo(W, { mod: n.mod, charLevel: o.level, d: o }),
                   children:
                     m === W.id
                       ? cfChoose(W, U, ae)
@@ -42627,7 +42664,7 @@ function cfCastHealAt({ c, m, casters, setPlay, roller }, spell, to, want) {
   if (lvl == null) return `No ${want ? Xo[want] + "-level " : ""}slot left for ${spell.name}. Rest to recover slots.`;
   setPlay((W) => (usePact ? oc(W, pn, (W.used[pn] ?? 0) + 1) : Sv(W, lvl, (W.slotsUsed[lvl - 1] ?? 0) + 1)));
   const expr = Fo(spell, { slot: lvl, mod: info.mod, charLevel: m.level });
-  const r = expr && roller?.damage(`${spell.name} (healing)`, expr);
+  const r = expr && roller?.damage(`${spell.name} (healing)`, expr, cfHealExtra(spell, lvl, m));
   const amt = r ? r.total : 0;
   cfSendHeal(c.id, to, amt, spell.name);
   return `Cast ${spell.name} with a ${usePact ? "pact" : Xo[lvl] + "-level"} slot: ${amt} HP to ${cfAllies(c.id).find((x) => x.hero === to)?.name}.`;

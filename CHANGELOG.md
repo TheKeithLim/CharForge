@@ -20,6 +20,7 @@
 - Database: new `cf_send`, `cf_inbox` and `cf_resolve` functions (the tables stay closed). Sends count against the party log caps (500 a day, 100 for any one party). `cf_party_log` gained a parameter (lines whose status changed). Run `supabase/schema.sql` again; it keeps everything already saved. The 2-second updates use public Realtime channels (on by default; if the project's Realtime settings allow only private channels, sends still arrive with the 30-second sync).
 
 ### Fixed
+- Life clerics' healing spells now include Disciple of Life (+2 + the slot's level, for spells of 1st level and up): on the Cast buttons, in each slot's hover text ("Heals 2d8 + 7 (includes Disciple of Life: +4)"), and in the roll, which shows the working ("5 + 3 modifier + 3 Disciple of Life = 11"). At 17th level Supreme Healing rolls every die at its maximum, and the roll says so. Healing sent to an ally includes it. Upcast healing now reads "2d8 + 7" rather than "1d8 + 3+1d8".
 - Tests: the online tests' start-up check waited a full minute every run, because it called a function from the old group-code version.
 
 ## v1.21 — 2026-12-22
