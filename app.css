@@ -11161,3 +11161,38 @@ html:root .cf-play .cf-onway ul {
 .cf-fx-custom { display: contents; }
 .cf-fx-also { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; align-items: center; flex-basis: 100%; }
 .cf-fx-also legend { float: left; margin-right: 0.5rem; padding: 0; }
+
+/* Party phase 5: monster lore. */
+.cf-lore-back {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  background: rgba(10, 12, 20, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 12px 12px;
+  overflow-y: auto;
+}
+.cf-lore {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  width: min(620px, 100%);
+  padding: 16px 18px 18px;
+}
+.cf-lore-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cf-lore-head h3 { margin: 0; font-family: var(--serif); }
+.cf-lore-part { margin-top: 0.8rem; line-height: 1.5; max-width: 68ch; }
+.cf-lore-part p { margin: 0 0 0.6rem; }
+.cf-lore-src { border-top: 1px solid var(--line); padding-top: 0.35rem; }
+.cf-lore-img { margin: 0.8rem 0 0; }
+.cf-lore-img img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; border: 1px solid var(--line); }
+.cf-lore-foot { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.8rem; }
+.cf-lore-log { margin-top: 0.2rem; }
+.cf-lore-log .cf-lore-part { margin-top: 0.3rem; }
+.cf-party-loghead { display: flex; align-items: center; gap: 0.6rem; }
+.cf-party-loghead h4 { margin-right: auto; }
+html:root .cf-play .cf-cmd-btn.cf-lore-btn { font: 600 13px var(--sans); padding: 0 0.55rem; }

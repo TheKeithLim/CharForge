@@ -77,6 +77,9 @@ The tests (in `tests/`) cover the things that have broken before:
   Undo (and Undo racing the target's sync), Accept, Decline and the 24-hour
   return, the offline queue, slash commands, Realtime nudges, the creator
   leaving and a deleted hero leaving its party
+- monster lore (`tests/lore.spec.mjs`, every outside site mocked): the stat
+  filter on wiki and Open5e text, sources, licences and picture credits, the
+  device cache, Report this, and sharing to the party log
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
 project, and are skipped otherwise. CI starts them (the `cloud` job); to run
@@ -136,6 +139,16 @@ for 10 seconds, the target from its message. An item leaves the giver's gear
 straight away and shows "on its way" until the target accepts it; if they
 decline, or haven't answered in 24 hours, it comes back. Sends made offline
 wait and go when the connection is back.
+
+**Monster lore.** Lore (next to `/` above your allies, and by the party log), or
+`/lore owlbear`, shows what a hero might have heard about a monster: its look,
+behaviour, ecology and habitat, never its stats. It comes straight from your
+browser from Open5e (OGL or ORC, the book named), the Forgotten Realms Wiki
+(CC BY-SA 3.0, text only), Wikipedia (CC BY-SA 4.0) and, when Wikimedia Commons
+shows a free licence for it, the Wikipedia article's own picture, credited and
+linked rather than copied. Only you see it until you press Share to party,
+which posts a short version to the party log. Report this hides a part on your
+device, or a shared entry for the whole party.
 
 Coins go the same way (Give coins…, or `/give bors 5 gp`): pp, gp, ep, sp or
 cp, never more than the hero has. They leave the purse at once and show "on

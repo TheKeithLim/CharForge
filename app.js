@@ -38079,6 +38079,265 @@ function cfTakeItem(c, row, n) {
   n > 0 && (rm[k] = (Number(rm[k]) || 0) + n);
   return { ...c, extraItems: ex, play: { ...p, removed: rm } };
 }
+// ---- Monster lore (party phase 5) ----
+// Descriptions of a monster from open sources, looked up from the browser
+// (each source allows it): Open5e (OGL / ORC), the Forgotten Realms Wiki
+// (CC BY-SA 3.0, text only), Wikipedia (CC BY-SA 4.0), and one picture from
+// Wikimedia Commons when its licence is free. Never stats: cfLoreStrip drops
+// any sentence that reads like a stat block. Pictures are linked, not copied.
+const cfLoreStat = [
+  /\barmou?r class\b/i,
+  /\bhit points?\b/i,
+  /\bhit dice\b/i,
+  /\bchallenge(\s+rating)?\s*[:=]?\s*\d/i,
+  /\bCR\s*\d/,
+  /\b\d[\d,]*\s*XP\b/,
+  /\b(speed|walk|fly|flying|swim|climb|burrow|reach|range|radius)\b[^.;]{0,25}?\d+\s*(ft\.?|feet)/i,
+  /\d+\s*(ft\.?|feet)\b[^.;]{0,15}?\b(speed|reach|range|radius|fly|swim|climb|burrow)\b/i,
+  /\b(STR|DEX|CON|INT|WIS|CHA)\b\.?\s*\d/,
+  /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+(score\s+(of\s+)?)?\d{1,2}\b/,
+  /\b\d{1,2}\s*\(\s*[+\u2212-]\s*\d+\s*\)/,
+  /\bsaving throws?\b/i,
+  /\b(Athletics|Acrobatics|Perception|Stealth|Insight|Arcana|History|Investigation|Nature|Religion|Survival|Medicine|Deception|Intimidation|Performance|Persuasion|Sleight of Hand|Animal Handling)\s*[+\u2212-]\s*\d/,
+  /\b(darkvision|blindsight|tremorsense|truesight|low-light vision|infravision)\b/i,
+  /\bpassive perception\b/i,
+  /[+\u2212-]\s*\d+\s*to hit/i,
+  /\bDC\s*\d+/,
+  /\b\d*d\d+(\s*[+\u2212-]\s*\d+)?\b/,
+  /\b(melee|ranged)\s+(weapon|spell)?\s*attack/i,
+  /\bmultiattack\b/i,
+  /\bmakes (two|three|four|\d) (melee |ranged |weapon )*attacks\b/i,
+  /\blegendary (actions?|resistances?)\b/i,
+  /\blair actions?\b/i,
+  /\brecharges?\s*\d/i,
+  /\b\d+\s*\/\s*day\b/i,
+  /\b(damage|condition)\s+(immunit|resistanc|vulnerabilit)/i,
+  /\bproficiency bonus\b/i,
+  /\b(advantage|disadvantage) on\b[^.]{0,60}\b(checks?|saving throws?|attack rolls?|saves)\b/i,
+  /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s*\([A-Z][a-z]+( [A-Za-z]+)?\)\s*checks?\b/,
+  /\b(bonus action|reaction)s?\b/i,
+  /\bspell ?casting ability\b/i,
+];
+// Drop every sentence, and every numbered or bold-italic trait paragraph, that
+// carries stats; keep the rest of the description.
+function cfLoreStrip(text) {
+  return String(text || "")
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter((para) => para && !/^\s*\d+[.)]\s/.test(para) && !/^\*\*\*/.test(para))
+    .map((para) => {
+      const ss = para.split(/(?<=[.!?])\s+(?=[A-Z\u201C"'(])/);
+      // A trait whose label is a stat ("Multiattack.", "Keen Smell.") goes whole.
+      if (ss.length > 1 && ss[0].length < 40 && cfLoreStat.some((r) => r.test(ss[0]))) return "";
+      return ss.filter((x) => !cfLoreStat.some((r) => r.test(x))).join(" ").trim();
+    })
+    .filter((para) => para.length > 20)
+    .join("\n\n");
+}
+// Cut at a sentence end, at most n characters.
+function cfLoreCut(t, n) {
+  t = String(t || "").trim();
+  if (t.length <= n) return t;
+  const c = t.slice(0, n),
+    i = Math.max(c.lastIndexOf(". "), c.lastIndexOf(".\n"), c.lastIndexOf("! "), c.lastIndexOf("? "));
+  return i > n * 0.4 ? c.slice(0, i + 1) : c.replace(/\s+\S*$/, "") + "…";
+}
+// MediaWiki markup to plain text: no templates (infoboxes carry the stats),
+// references, tables, files or galleries.
+function cfWikiPlain(t) {
+  t = String(t || "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<ref[^>]*\/>/gi, "")
+    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "")
+    .replace(/<gallery[\s\S]*?<\/gallery>/gi, "");
+  for (let i = 0, prev = ""; i < 12 && prev !== t; i++) ((prev = t), (t = t.replace(/\{\{[^{}]*\}\}/g, "")));
+  t = t.replace(/\{\|[\s\S]*?\|\}/g, "");
+  for (let i = 0, prev = ""; i < 6 && prev !== t; i++)
+    ((prev = t), (t = t.replace(/\[\[(?:File|Image|Category):(?:[^\[\]]|\[\[[^\[\]]*\]\])*\]\]/gi, "")));
+  return t
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[https?:[^\s\]]+\s([^\]]*)\]/g, "$1")
+    .replace(/\[https?:[^\]]*\]/g, "")
+    .replace(/'{2,}/g, "")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ +([,.;:])/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+const cfLoreKeep = /^(description|appearance|personality|behaviou?r|ecology|habitats?|society|diet|homelands?)$/i;
+// The Forgotten Realms Wiki article: the lead, then description, behaviour,
+// ecology and habitat sections, each kept short.
+function cfLoreFR(wikitext) {
+  const t = String(wikitext || "");
+  if (/^#REDIRECT/i.test(t.trim())) return "";
+  const parts = t.split(/^(={2,4})\s*([^=\n]+?)\s*\1\s*$/m);
+  const out = [];
+  const first = (x) => cfLoreStrip(cfWikiPlain(x)).split(/\n\s*\n/)[0] || "";
+  out.push(first(parts[0]));
+  for (let i = 1; i + 2 < parts.length + 1; i += 3) {
+    const h = (parts[i + 1] || "").trim(),
+      body = parts[i + 2] || "";
+    if (cfLoreKeep.test(h)) {
+      const x = cfLoreCut(first(body), 420);
+      x && out.push(x);
+    }
+  }
+  return cfLoreCut(out.filter(Boolean).join("\n\n"), 1200);
+}
+// The best Open5e match by name, with a description.
+function cfLoreO5e(results, q) {
+  const n = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(),
+    want = n(q);
+  const list = (results || []).filter((r) => r && r.desc && r.desc.trim());
+  const r = list.find((x) => n(x.name) === want) || list.find((x) => n(x.name).startsWith(want)) || list.find((x) => n(x.name).includes(want));
+  if (!r) return null;
+  const md = String(r.desc)
+    .replace(/\r/g, "")
+    .replace(/ {2,}\n/g, "\n\n")
+    .replace(/(^|\n)>\s?/g, "$1")
+    .split(/\n\s*\n/)
+    .filter((x) => !/^\s*(\*\*\*|\*\*_|_\*\*)/.test(x))
+    .join("\n\n")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|\s)_([^_]+)_(?=\s|$|[.,;])/g, "$1$2")
+    .replace(/_\s*$/gm, "");
+  const text = cfLoreCut(cfLoreStrip(md), 900);
+  if (!text) return null;
+  return {
+    src: "o5e",
+    title: r.name,
+    book: r.document__title || "Open5e",
+    text,
+    url: `https://open5e.com/monsters/${encodeURIComponent(r.slug)}`,
+    lic: /orclicense/i.test(r.document__license_url || "") ? "ORC License" : "OGL 1.0a",
+  };
+}
+// Whether a Commons file's licence is free, from its extmetadata.
+function cfLoreFree(meta) {
+  const v = (k) => String(meta?.[k]?.value ?? "");
+  if (/^true$/i.test(v("NonFree"))) return null;
+  const lic = v("LicenseShortName").trim();
+  if (!/^(cc0|cc[- ]by(-sa)?(\s|-|$)|cc[- ]by|public domain|pd\b|pd-|gfdl)/i.test(lic)) return null;
+  const author = v("Artist").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() || "Unknown author";
+  return { lic: lic.slice(0, 40), author: author.slice(0, 120) };
+}
+const cfLoreMatch = (title, q) => {
+  const w = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const t = String(title || "").toLowerCase();
+  return w.length > 0 && w.every((x) => t.includes(x.replace(/s$/, "")));
+};
+// Look a monster up in every source at once; a source that fails is left out.
+const cfLore = (() => {
+  const K = "cf.lore.v1",
+    H = "cf.lore.hidden",
+    get = (k, d) => {
+      try {
+        return JSON.parse(localStorage.getItem(k)) || d;
+      } catch {
+        return d;
+      }
+    },
+    put = (k, v) => {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {}
+    };
+  const j = async (url) => {
+    const ctl = new AbortController(),
+      t = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  const mw = (host, params) =>
+    `https://${host}/${host.endsWith("fandom.com") ? "api.php" : "w/api.php"}?` +
+    new URLSearchParams({ action: "query", format: "json", origin: "*", formatversion: "2", ...params });
+  async function o5e(q) {
+    const d = await j(`https://api.open5e.com/v1/monsters/?${new URLSearchParams({ search: q, limit: "20" })}`);
+    return cfLoreO5e(d?.results, q);
+  }
+  async function fr(q) {
+    const d = await j(mw("forgottenrealms.fandom.com", { generator: "search", gsrsearch: q, gsrlimit: "1", prop: "revisions", rvprop: "content", rvslots: "main", redirects: "1" }));
+    const pg = d?.query?.pages?.[0];
+    if (!pg || !cfLoreMatch(pg.title, q)) return null;
+    const text = cfLoreFR(pg.revisions?.[0]?.slots?.main?.content);
+    return text
+      ? { src: "fr", title: pg.title, book: "Forgotten Realms Wiki", text, url: `https://forgottenrealms.fandom.com/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, lic: "CC BY-SA 3.0" }
+      : null;
+  }
+  async function wp(q) {
+    const d = await j(
+      mw("en.wikipedia.org", { generator: "search", gsrsearch: `${q} Dungeons & Dragons creature`, gsrlimit: "1", prop: "extracts|pageprops", exintro: "1", explaintext: "1", ppprop: "page_image_free|disambiguation", redirects: "1" }),
+    );
+    const pg = d?.query?.pages?.[0];
+    if (!pg || pg.pageprops?.disambiguation !== undefined || !cfLoreMatch(pg.title, q)) return null;
+    const text = cfLoreCut(cfLoreStrip(pg.extract || ""), 700);
+    return text
+      ? { src: "wp", title: pg.title, book: "Wikipedia", text, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, lic: "CC BY-SA 4.0", file: pg.pageprops?.page_image_free || null }
+      : null;
+  }
+  // The Wikipedia article's own free picture (no image search), if Commons
+  // shows a free licence for it.
+  async function img(file) {
+    if (!file) return null;
+    const d = await j(mw("commons.wikimedia.org", { titles: `File:${file}`, prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "360" }));
+    const ii = d?.query?.pages?.[0]?.imageinfo?.[0];
+    const free = ii && cfLoreFree(ii.extmetadata);
+    const url = ii?.thumburl || ii?.url;
+    if (!free || !url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) return null;
+    return { url, page: ii.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`, ...free };
+  }
+  const hidden = () => new Set(get(H, []));
+  return {
+    async look(q0) {
+      const q = String(q0 || "").trim().slice(0, 60);
+      if (!q) throw new Error("Type a monster's name.");
+      const key = q.toLowerCase(),
+        cache = get(K, {});
+      let r = cache[key] && Date.now() - cache[key].at < 7 * 864e5 ? cache[key].r : null;
+      if (!r) {
+        const [a, b, c] = await Promise.allSettled([o5e(q), fr(q), wp(q)]);
+        const parts = [a, b, c].map((x) => (x.status === "fulfilled" ? x.value : null)).filter(Boolean);
+        const failed = [a, b, c].filter((x) => x.status === "rejected").length;
+        const w = parts.find((x) => x.src === "wp");
+        const image = await img(w?.file).catch(() => null);
+        r = { q, name: parts[0]?.title || q, parts: parts.map(({ file, ...x }) => x), image, failed };
+        if (parts.length) {
+          cache[key] = { at: Date.now(), r };
+          const ks = Object.keys(cache).sort((x, y) => cache[y].at - cache[x].at);
+          ks.slice(30).forEach((k) => delete cache[k]);
+          put(K, cache);
+        }
+      }
+      const hd = hidden();
+      return { ...r, parts: r.parts.filter((x) => !hd.has(x.url)), image: r.image && !hd.has(r.image.page) ? r.image : null };
+    },
+    // "Report this": never show this entry on this device again.
+    hide(url) {
+      const h = [...hidden(), url].slice(-200);
+      put(H, h);
+    },
+    // What sharing to the party posts: short text, sources, picture link.
+    payload(r) {
+      const text = cfLoreCut(r.parts.map((x) => x.text.split(/\n\s*\n/)[0]).join("\n\n"), 700);
+      return {
+        name: String(r.name).slice(0, 80),
+        text,
+        sources: r.parts.slice(0, 4).map((x) => ({ name: `${x.book}${x.src === "o5e" ? "" : ""}`.slice(0, 60), url: x.url, lic: x.lic })),
+        ...(r.image ? { image: { url: r.image.url, page: r.image.page, author: r.image.author, lic: r.image.lic } } : {}),
+      };
+    },
+  };
+})();
+typeof window < "u" && (window.cfLoreLib = { cfLoreStrip, cfWikiPlain, cfLoreFR, cfLoreO5e, cfLoreFree, cfLoreCut });
 // ---- Buffs and debuffs (party phase 3) ----
 // play.effects: what's on a hero, [{id, name, type: buff|debuff, note, dur,
 // conc, spell, hp, ac, from, fromName, mine, at}]. `from` is the hero who sent
@@ -41459,6 +41718,23 @@ const cfCloud = (() => {
       ((toasts = toasts.filter((t) => t.id !== id)), emit());
     },
     toast,
+    // Monster lore shared to the party log, and hiding a shared one.
+    async shareLore(h, payload) {
+      if (!me()) throw new Error("Pick a profile first.");
+      const id = await api("cf_lore_share", { p_profile: me(), p_hero: h, p_payload: payload }).catch((e) => {
+        if (e.code === "cf:stats") e.message = "That text reads like a stat block, so it wasn't shared.";
+        if (e.code === "cf:full") e.message = "The party log is full for today.";
+        if (e.code === "cf:not-member") e.message = "Join a party to share lore.";
+        if (e.code === "cf:bad-payload") e.message = "This lore couldn't be shared (too long, or a source or picture the party log doesn't take).";
+        throw e;
+      });
+      (await partyLoad(h), nudgeHero(h));
+      return id;
+    },
+    async hideLore(h, ev) {
+      await api("cf_lore_hide", { p_profile: me(), p_hero: h, p_event: ev });
+      (await partyLoad(h), nudgeHero(h));
+    },
     // The creator adds or removes any hero; h is the hero on screen, whose party it is.
     partyHeroes: () => api("cf_party_heroes"),
     async addToParty(h, party, hero) {
@@ -42640,6 +42916,10 @@ const cfPartyLine = (e) => {
   if (e.kind === "buff") return `${who} put ${e.payload?.name || "an effect"} on ${e.to_name || "an ally"}${st}.`;
   if (e.kind === "buff_end")
     return `${e.payload?.dir === "t" ? `${e.to_name || "An ally"}'s ${e.payload?.name || "effect"} on ${who}` : `${who}'s ${e.payload?.name || "effect"} on ${e.to_name || "an ally"}`} ended${e.payload?.why ? ` (${e.payload.why})` : ""}.`;
+  if (e.kind === "lore")
+    return e.payload?.hidden
+      ? `Lore on ${e.payload?.name || "a monster"} was hidden${e.payload?.by ? ` (reported by ${e.payload.by})` : ""}.`
+      : `${who} shared lore: ${e.payload?.name || "a monster"}.`;
   if (e.kind === "lead") return `${who} now runs the party.`;
   if (e.kind === "added") return `${by} added ${e.to_name || "a hero"}.`;
   if (e.kind === "removed") return `${by} removed ${e.to_name || "a hero"}.`;
@@ -42842,7 +43122,13 @@ function CfParty({ c }) {
             }),
           ],
         }),
-      l.jsx("h4", { children: "Party log" }),
+      l.jsxs("div", {
+        className: "cf-party-loghead",
+        children: [
+          l.jsx("h4", { children: "Party log" }),
+          l.jsx("button", { type: "button", className: "btn small", title: "Or type /lore owlbear", onClick: () => cfLoreOpen?.({ hero: c.id }), children: "Lore…" }),
+        ],
+      }),
       st.log.length
         ? l.jsx("ol", {
             className: "cf-party-log",
@@ -42858,6 +43144,7 @@ function CfParty({ c }) {
                       l.jsx("time", { className: "muted small", dateTime: e.created_at, children: cfPartyTime(e.created_at) }),
                       " ",
                       cfPartyLine(e),
+                      e.kind === "lore" && !e.payload?.hidden && l.jsx(CfLoreLog, { c, e }),
                     ],
                   },
                   e.id,
@@ -43295,6 +43582,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
                 : `${sel.name} is chosen.`
               : "Tap an ally, then a healing spell, to heal them.",
           }),
+          l.jsx("button", { type: "button", className: "cf-cmd-btn cf-lore-btn", title: "Monster lore (or type /lore owlbear)", onClick: () => cfLoreOpen?.({ hero: c.id }), children: "Lore" }),
           l.jsx(CfCmdBtn, {}),
         ],
       }),
@@ -43515,6 +43803,7 @@ function cfCommands(c, casters) {
     { cmd: "temp", args: "NAME AMOUNT", ex: "/temp bors 5", text: "Send temporary HP" },
     { cmd: "give", args: "NAME ITEM [how many]  or  NAME 5 gp", ex: "/give bors rope 1, /give bors 5 gp", text: "Give an item from your gear, or coins (pp, gp, ep, sp, cp)" },
     { cmd: "buff", args: "NAME SPELL [NAME2 NAME3]", ex: "/buff bors bless mira me", text: "Cast a buff on up to 3 heroes (me for yourself)" },
+    { cmd: "lore", args: "MONSTER", ex: "/lore owlbear", text: "Look up a monster's lore (descriptions, never stats)" },
     { cmd: "help", args: "", ex: "/help", text: "List these commands" },
   ].filter(Boolean);
 }
@@ -43554,7 +43843,7 @@ function CfCmdBar({ c, m, casters, setPlay }) {
   // What Tab / a tap would complete to, for the word being typed.
   const sugg = (() => {
     if (parts.length === 1) return cmds.filter((x) => x.cmd.startsWith(word)).map((x) => ({ label: `/${x.cmd} ${x.args}`, hint: x.text, put: `/${x.cmd} ` }));
-    if (!cmd || cmd.cmd === "help") return [];
+    if (!cmd || cmd.cmd === "help" || cmd.cmd === "lore") return [];
     const base = "/" + cmd.cmd + " ";
     if (parts.length === 2) {
       const q = parts[1].toLowerCase();
@@ -43598,6 +43887,7 @@ function CfCmdBar({ c, m, casters, setPlay }) {
   const run = () => {
     if (!cmd) return setOut(cmds.length ? `No command “/${word}”. Try /help.` : "");
     if (cmd.cmd === "help") return setOut(cmds.map((x) => `/${x.cmd} ${x.args} — ${x.text}, e.g. ${x.ex}`).join("\n"));
+    if (cmd.cmd === "lore") return (close(), cfLoreOpen?.({ hero: c.id, q: parts.slice(1).join(" ").trim() }));
     if (cmd.cmd === "buff") {
       const ws = parts.slice(1).filter(Boolean);
       if (ws.length < 2) return setOut("Who, and which spell? For example /buff bors bless");
@@ -43682,6 +43972,184 @@ function CfCmdBar({ c, m, casters, setPlay }) {
         }),
       out && l.jsx("pre", { className: "cf-cmd-out small", role: "status", children: out }),
       l.jsx("p", { className: "muted small cf-cmd-tip", children: "Tab completes, Enter runs, Esc closes. /help lists the commands." }),
+    ],
+  });
+}
+// The monster lore window: /lore NAME, or a Lore button. Shows what it found
+// to this player only; "Share to party" posts it to the party log.
+let cfLoreOpen = null;
+function CfLoreCredit({ img }) {
+  return l.jsxs("figcaption", {
+    className: "muted small",
+    children: [
+      "Picture: ",
+      img.author,
+      ", ",
+      img.lic,
+      ", via ",
+      l.jsx("a", { href: img.page, target: "_blank", rel: "noopener noreferrer", children: "Wikimedia Commons" }),
+    ],
+  });
+}
+function CfLoreDialog() {
+  const [st, setSt] = Z.useState(null),
+    [q, setQ] = Z.useState(""),
+    [busy, setBusy] = Z.useState(!1),
+    [res, setRes] = Z.useState(null),
+    [err, setErr] = Z.useState(null),
+    [msg, setMsg] = Z.useState(null),
+    inp = Z.useRef(null);
+  const look = async (x) => {
+    const t = String(x ?? q).trim();
+    if (!t) return;
+    (setBusy(!0), setErr(null), setMsg(null), setRes(null));
+    try {
+      const r = await cfLore.look(t);
+      (setRes(r), r.parts.length || setErr(`Nothing found for “${t}”${r.failed ? " (a source didn't answer: check your connection)" : ""}.`));
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(!1);
+    }
+  };
+  Z.useEffect(() => {
+    cfLoreOpen = (o = {}) => {
+      (setSt({ hero: o.hero || null }), setQ(o.q || ""), setRes(null), setErr(null), setMsg(null));
+      o.q ? look(o.q) : setTimeout(() => inp.current?.focus(), 0);
+    };
+    return () => (cfLoreOpen = null);
+  }, []);
+  if (!st) return null;
+  const close = () => setSt(null),
+    inParty = !!(st.hero && cfCloud.party(st.hero)?.p),
+    web = res && `https://duckduckgo.com/?ia=images&iax=images&q=${encodeURIComponent(res.name + " D&D monster")}`;
+  const report = (url) => {
+    (cfLore.hide(url), setRes((r) => r && { ...r, parts: r.parts.filter((x) => x.url !== url), image: r.image?.page === url ? null : r.image }));
+    setMsg("Hidden on this device. Thanks: it won't be shown again here.");
+  };
+  const share = async () => {
+    setErr(null);
+    try {
+      await cfCloud.shareLore(st.hero, cfLore.payload(res));
+      setMsg("Shared to your party's log.");
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+  // On the page body, above the sticky dice tray and sheet header.
+  return Wd.exports.createPortal(l.jsx("div", {
+    className: "cf-lore-back",
+    onClick: (e) => e.target === e.currentTarget && close(),
+    onKeyDown: (e) => e.key === "Escape" && close(),
+    children: l.jsxs("div", {
+      className: "cf-lore",
+      role: "dialog",
+      "aria-label": "Monster lore",
+      children: [
+        l.jsxs("div", {
+          className: "cf-lore-head",
+          children: [
+            l.jsx("h3", { children: res?.parts?.length ? res.name : "Monster lore" }),
+            l.jsx("button", { type: "button", className: "cf-fx-x", "aria-label": "Close lore", onClick: close, children: "×" }),
+          ],
+        }),
+        l.jsxs("form", {
+          className: "cf-ally-form",
+          onSubmit: (e) => (e.preventDefault(), look()),
+          children: [
+            l.jsx("input", { ref: inp, "aria-label": "Monster", placeholder: "Owlbear", value: q, maxLength: 60, onChange: (e) => setQ(e.target.value) }),
+            l.jsx("button", { type: "submit", className: "btn small primary", disabled: busy, children: busy ? "Looking…" : "Look up" }),
+          ],
+        }),
+        l.jsx("p", { className: "muted small", children: "Descriptions only, never stats: what your hero might have heard. Only you see this unless you share it." }),
+        err && l.jsx("p", { className: "cf-party-err small", role: "alert", children: err }),
+        res?.image &&
+          l.jsxs("figure", {
+            className: "cf-lore-img",
+            children: [
+              l.jsx("img", { src: res.image.url, alt: res.name, loading: "lazy", referrerPolicy: "no-referrer" }),
+              l.jsx(CfLoreCredit, { img: res.image }),
+              l.jsx("button", { type: "button", className: "link small", onClick: () => report(res.image.page), children: "Report this picture" }),
+            ],
+          }),
+        ...(res?.parts || []).map((x) =>
+          l.jsxs(
+            "section",
+            {
+              className: "cf-lore-part",
+              "aria-label": `From ${x.book}`,
+              children: [
+                ...x.text.split(/\n\s*\n/).map((t, i) => l.jsx("p", { children: t }, i)),
+                l.jsxs("p", {
+                  className: "muted small cf-lore-src",
+                  children: [
+                    "From ",
+                    l.jsx("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", children: x.src === "o5e" ? `${x.book} (Open5e)` : x.book }),
+                    ` · ${x.lic}`,
+                    x.src === "fr" || x.src === "wp" ? " · shortened" : "",
+                    " · ",
+                    l.jsx("button", { type: "button", className: "link small", onClick: () => report(x.url), children: "Report this" }),
+                  ],
+                }),
+              ],
+            },
+            x.url,
+          ),
+        ),
+        res &&
+          res.parts.length > 0 &&
+          l.jsxs("div", {
+            className: "cf-lore-foot",
+            children: [
+              inParty && l.jsx("button", { type: "button", className: "btn small", onClick: share, children: "Share to party" }),
+              l.jsx("a", { className: "small", href: web, target: "_blank", rel: "noopener noreferrer", children: "See images on the web" }),
+            ],
+          }),
+        msg && l.jsx("p", { className: "small", role: "status", children: msg }),
+      ],
+    }),
+  }), document.body);
+}
+// Shared lore in the party log: the text, sources and picture, and Report this.
+function CfLoreLog({ c, e }) {
+  const pl = e.payload || {},
+    [open, setOpen] = Z.useState(!1);
+  return l.jsxs("div", {
+    className: "cf-lore-log",
+    children: [
+      l.jsx("button", { type: "button", className: "link small", "aria-expanded": open, onClick: () => setOpen(!open), children: open ? "Hide" : "Read it" }),
+      open &&
+        l.jsxs("div", {
+          className: "cf-lore-part",
+          children: [
+            pl.image &&
+              l.jsxs("figure", {
+                className: "cf-lore-img",
+                children: [l.jsx("img", { src: pl.image.url, alt: pl.name, loading: "lazy", referrerPolicy: "no-referrer" }), l.jsx(CfLoreCredit, { img: pl.image })],
+              }),
+            ...String(pl.text || "")
+              .split(/\n\s*\n/)
+              .map((t, i) => l.jsx("p", { children: t }, i)),
+            l.jsxs("p", {
+              className: "muted small cf-lore-src",
+              children: [
+                "From ",
+                ...(pl.sources || []).flatMap((x, i) => [
+                  i ? ", " : "",
+                  l.jsx("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", children: x.name }, x.url),
+                  ` (${x.lic})`,
+                ]),
+                " · ",
+                l.jsx("button", {
+                  type: "button",
+                  className: "link small",
+                  onClick: () => window.confirm("Hide this lore for the whole party (it shows stats, say)?") && cfCloud.hideLore(c.id, e.id).catch((x) => alert(x.message)),
+                  children: "Report this",
+                }),
+              ],
+            }),
+          ],
+        }),
     ],
   });
 }
@@ -46092,6 +46560,7 @@ function Hw() {
                   }),
                 l.jsx(CfProfileBtn, { on: y === "profiles", go: p }),
                 l.jsx(CfPartyToasts, {}),
+                l.jsx(CfLoreDialog, {}),
                 l.jsx(CfSettings, {
                   go: p,
                   rules: n,

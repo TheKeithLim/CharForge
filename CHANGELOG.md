@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Parties (phase 5): monster lore
+- **Lore** (next to `/` above your allies in the Turn view, and by the party log), or `/lore owlbear`: what a hero might have heard about a monster. Descriptions only (look, behaviour, ecology, habitat), never stats: any sentence with AC, HP, CR, speeds, ability scores, saves, skills, senses, dice, attacks or numbered traits is dropped.
+- Sources, looked up straight from your browser: Open5e (OGL or ORC; the book is named), the Forgotten Realms Wiki (CC BY-SA 3.0, text only, never its pictures), Wikipedia (CC BY-SA 4.0), and the Wikipedia article's own picture from Wikimedia Commons only when Commons shows a free licence, credited with its author and licence. Each part links its source. "See images on the web" opens an image search instead of showing official art. Pictures are linked from Wikimedia, never copied.
+- Only you see a lookup. **Share to party** posts a short version (at most 700 characters, sources and picture link) to the party log, where everyone can open it. **Report this** hides a part on your device, or hides a shared entry for the whole party. Lookups are kept on the device for a week.
+- Database: new `cf_lore_share` (checks size, sources, picture host, and refuses text that reads like a stat block) and `cf_lore_hide`. Run `supabase/schema.sql` again.
+
 ### Parties (phase 3): buffs and debuffs
 - **Buff…** on an ally's card: cast your buff spells that can target others (Bless, Shield of Faith, Aid, Guidance, Heroism, Sanctuary, Resistance, Protection from Evil and Good…) on that ally and up to two more, yourself included, or send a custom effect (name, what it does, buff or debuff, duration). Also `/buff NAME SPELL [NAME2 NAME3]`, with Tab completing spells and names (`me` for yourself). Slots are spent as for healing; a concentration spell becomes what you concentrate on.
 - Effects are reminder chips ("Bless: +1d4 to attack rolls and saving throws · 1 min · Mira"), shown under Conditions on your sheet and on each hero's party card along with their conditions and concentration. Debuffs are dashed, red and marked ▼. Aid raises HP and max HP; Shield of Faith adds 2 to AC. Durations are shown, not timed.
