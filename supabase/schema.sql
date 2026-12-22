@@ -690,10 +690,11 @@ $$;
 -- same key returns the first send instead of making another.
 -- heal / temp_hp payload: {"amount": 1-999, "spell"?: text, "roll"?: text}
 -- give payload: {"item": {"name": ..., ...}, "qty": 1-999}
+--           or coins: {"coins": copper 1-10,000,000, "n": the amount typed, "unit": pp|gp|ep|sp|cp}
 create or replace function public.cf_send(p_profile uuid, p_from text, p_to text, p_kind text,
                                           p_payload jsonb, p_key text) returns json
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare pid uuid; e public.cf_events; amt int; q int;
+declare pid uuid; e public.cf_events; amt int; q int; rate int;
 begin
   perform public.cf_own_hero(p_profile, p_from);
   if p_key is null or p_key !~ '^[A-Za-z0-9_-]{8,64}$' then raise exception 'cf:bad-key' using errcode = 'P0001'; end if;
@@ -714,6 +715,21 @@ begin
   if p_kind in ('heal', 'temp_hp') then
     amt := case when jsonb_typeof(p_payload->'amount') = 'number' then (p_payload->>'amount')::numeric::int end;
     if amt is null or amt not between 0 and 999 then raise exception 'cf:bad-payload' using errcode = 'P0001'; end if;
+  elsif p_payload ? 'coins' then
+    -- Coins: whole copper, 1 cp to 100,000 gp, and the amount as the sender
+    -- typed it (n of unit) for the log, which must come to the same copper.
+    rate := case p_payload->>'unit' when 'pp' then 1000 when 'gp' then 100 when 'ep' then 50
+                                     when 'sp' then 10 when 'cp' then 1 end;
+    -- First the shape (whole numbers of at most 8 digits), then the values.
+    if rate is null or p_payload ? 'item'
+       or jsonb_typeof(p_payload->'coins') is distinct from 'number' or (p_payload->>'coins') !~ '^[0-9]{1,8}$'
+       or jsonb_typeof(p_payload->'n') is distinct from 'number' or (p_payload->>'n') !~ '^[0-9]{1,8}$' then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+    if (p_payload->>'coins')::bigint not between 1 and 10000000
+       or (p_payload->>'n')::bigint * rate <> (p_payload->>'coins')::bigint then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
   else
     q := case when jsonb_typeof(p_payload->'qty') = 'number' then (p_payload->>'qty')::numeric::int end;
     if q is null or q not between 1 and 999 or jsonb_typeof(p_payload->'item') is distinct from 'object'

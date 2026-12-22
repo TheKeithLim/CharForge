@@ -125,7 +125,7 @@ first. Tap one, and your healing spells go to them: Cast rolls, spends the
 slot and sends the total at once. Heal…, Temp HP… and Give… send a number,
 dice (`2d4+2`) or an item. Or press `/` and type a command: `/hw bors`,
 `/cw bors 2` (with a 2nd-level slot), `/heal bors 7`, `/temp bors 5`,
-`/give bors rope 1`, `/help`. Tab completes names; a near spelling is enough.
+`/give bors rope 1`, `/give bors 5 gp`, `/help`. Tab completes names; a near spelling is enough.
 
 Nobody's device changes anyone else's hero. A send goes to the database, and
 the target's own device picks it up (within about 2 seconds while it's open;
@@ -136,6 +136,10 @@ for 10 seconds, the target from its message. An item leaves the giver's gear
 straight away and shows "on its way" until the target accepts it; if they
 decline, or haven't answered in 24 hours, it comes back. Sends made offline
 wait and go when the connection is back.
+
+Coins go the same way (Give coins…, or `/give bors 5 gp`): pp, gp, ep, sp or
+cp, never more than the hero has. They leave the purse at once and show "on
+their way" until accepted, and come back if declined or after 24 hours.
 
 **Setting it up**
 

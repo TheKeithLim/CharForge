@@ -38068,9 +38068,26 @@ function cfTakeItem(c, row, n) {
   n > 0 && (rm[k] = (Number(rm[k]) || 0) + n);
   return { ...c, extraItems: ex, play: { ...p, removed: rm } };
 }
+// Coins as one copper total (inventory.coinsCp, moved with play.coinsAdj).
+const cfRates = { pp: 1e3, gp: 100, ep: 50, sp: 10, cp: 1 };
+const cfCoinPayload = (n, unit) => ({ coins: Math.round(n) * cfRates[unit], n: Math.round(n), unit });
+// A gift as people read it: "5 gp", "Rope ×2".
+const cfGiftName = (pl) =>
+  pl?.coins ? `${pl.n} ${pl.unit}` : `${pl?.item?.name || "an item"}${pl?.qty > 1 ? ` ×${pl.qty}` : ""}`;
+const cfCoinsOf = (c) => {
+  try {
+    return Math.max(0, hl(c).inventory.coinsCp);
+  } catch {
+    return 0;
+  }
+};
 // Add an item from a payload to hero c. It arrives unequipped, unless the hero
 // already has that item (equipped or not, which then stays as it was).
 function cfPutItem(c, pl) {
+  if (pl?.coins) {
+    const p = c.play ?? {};
+    return { ...c, play: { ...p, coinsAdj: (Number(p.coinsAdj) || 0) + pl.coins } };
+  }
   const p = c.play ?? {},
     n = Math.max(1, Math.round(Number(pl?.qty)) || 1),
     it = pl?.item || {},
@@ -38781,8 +38798,7 @@ function CfInventory({ c: n, d: m, update: o }) {
                   "li",
                   {
                     children: [
-                      l.jsx("strong", { children: o2.payload?.item?.name }),
-                      o2.payload?.qty > 1 ? ` ×${o2.payload.qty}` : "",
+                      l.jsx("strong", { children: cfGiftName(o2.payload) }),
                       ` → ${o2.toName || "an ally"}`,
                       l.jsx("span", { className: "muted small", children: " · waiting for them to accept (it comes back if they decline, or after 24 hours)" }),
                     ],
@@ -40885,7 +40901,7 @@ const cfCloud = (() => {
     } else if (rec.k === "temp_hp" && rec.t1 > rec.t0) np = { ...play, temp: Math.min(play.temp || 0, rec.t0) };
     return { ...c, play: { ...np, cfApplied: ap } };
   }
-  const itemName = (pl) => `${pl.item?.name || "an item"}${pl.qty > 1 ? ` ×${pl.qty}` : ""}`;
+  const itemName = cfGiftName;
   async function claim(id, action) {
     try {
       return (await api("cf_resolve", { p_profile: me(), p_event: id, p_action: action })) || {};
@@ -41116,6 +41132,27 @@ const cfCloud = (() => {
         const h2 = cfTakeItem(h, row, payload.qty);
         return { ...h2, play: { ...h2.play, cfOut: { ...(h2.play.cfOut || {}), [key]: { to, toName, payload, at: Date.now() } } } };
       });
+      queue({ key, from, to, toName, kind: "give", payload, at: Date.now() });
+      return key;
+    },
+    // Give coins (n of unit: pp, gp, ep, sp or cp). They leave the sender's
+    // purse now and wait "on its way", like an item. Not more than they have.
+    giveCoins(from, to, toName, n, unit) {
+      const c = heroOf(from);
+      if (!c) throw new Error("That hero isn't on this device.");
+      if (!cfRates[unit] || !(n >= 1) || n !== Math.round(n)) throw new Error("Give a whole number of coins.");
+      const payload = cfCoinPayload(n, unit);
+      if (payload.coins > 1e7) throw new Error("That's more than can be given at once (100,000 gp).");
+      if (payload.coins > cfCoinsOf(c)) throw new Error(`${c.name || "This hero"} has only ${ei(cfCoinsOf(c))}.`);
+      const key = uid().replace(/[^A-Za-z0-9_-]/g, "");
+      mut(from, (h) => ({
+        ...h,
+        play: {
+          ...h.play,
+          coinsAdj: (Number(h.play?.coinsAdj) || 0) - payload.coins,
+          cfOut: { ...(h.play?.cfOut || {}), [key]: { to, toName, payload, at: Date.now() } },
+        },
+      }));
       queue({ key, from, to, toName, kind: "give", payload, at: Date.now() });
       return key;
     },
@@ -42336,7 +42373,7 @@ const cfPartyLine = (e) => {
   const st = { pending: " (waiting)", declined: " (declined)", expired: " (expired)", undone: " (undone)" }[e.status] || "";
   if (e.kind === "heal") return `${who} healed ${e.to_name || "an ally"} for ${e.payload?.amount ?? "?"} HP${e.payload?.spell ? ` (${e.payload.spell})` : ""}${st}.`;
   if (e.kind === "temp_hp") return `${who} gave ${e.to_name || "an ally"} ${e.payload?.amount ?? "?"} temporary HP${st}.`;
-  if (e.kind === "give") return `${who} gave ${e.to_name || "an ally"} ${e.payload?.item?.name || "an item"}${e.payload?.qty > 1 ? ` ×${e.payload.qty}` : ""}${st}.`;
+  if (e.kind === "give") return `${who} gave ${e.to_name || "an ally"} ${cfGiftName(e.payload)}${st}.`;
   if (e.kind === "lead") return `${who} now runs the party.`;
   if (e.kind === "added") return `${by} added ${e.to_name || "a hero"}.`;
   if (e.kind === "removed") return `${by} removed ${e.to_name || "a hero"}.`;
@@ -42649,6 +42686,25 @@ function cfSendGive(c, to, row, qty) {
   cfCloud.toast({ msg: `${row.name}${n > 1 ? ` ×${n}` : ""} is on its way to ${ally.name}.`, undo: "out", key, ttl: 1e4 });
   return key;
 }
+// Give n coins of a unit: confirm, then they go "on its way". Returns the
+// send's key, or an error message (string) when it can't be given.
+function cfSendCoins(c, to, n, unit) {
+  const ally = cfAllies(c.id).find((x) => x.hero === to);
+  if (!ally) return "Nobody by that name in your party.";
+  n = Number(n);
+  if (!(n >= 1) || n !== Math.round(n)) return "Give a whole number of coins, 1 or more.";
+  const cp = n * cfRates[unit],
+    have = cfCoinsOf(c);
+  if (cp > have) return `You have only ${ei(have)}.`;
+  if (!window.confirm(`Give ${n} ${unit} to ${ally.name}? They're on their way until ${ally.name} accepts.`)) return null;
+  try {
+    const key = cfCloud.giveCoins(c.id, to, ally.name, n, unit);
+    cfCloud.toast({ msg: `${n} ${unit} is on its way to ${ally.name}.`, undo: "out", key, ttl: 1e4 });
+    return key;
+  } catch (e) {
+    return e.message;
+  }
+}
 // Roll a dice expression ("2d4+2") or take a plain number.
 function cfAmount(expr, roller, label) {
   const t = String(expr || "").trim();
@@ -42720,6 +42776,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
     [amt, setAmt] = Z.useState(""),
     [item, setItem] = Z.useState(""),
     [qty, setQty] = Z.useState("1"),
+    [unit, setUnit] = Z.useState("gp"),
     [err, setErr] = Z.useState(null);
   Z.useEffect(() => (cfCloud.watchParty(c.id), () => cfCloud.watchParty(null)), [c.id, v.profile?.id]);
   const allies = cfAllies(c.id);
@@ -42737,6 +42794,12 @@ function CfAllyCards({ c, m, casters, setPlay }) {
   const send = (e) => {
     e.preventDefault();
     setErr(null);
+    if (mode === "coins") {
+      const r = cfSendCoins(c, sel.hero, amt, unit);
+      if (r === null) return;
+      // A send key has no spaces; a message does.
+      return / /.test(r) ? setErr(r) : (setMode(null), setAmt(""));
+    }
     if (mode === "give") {
       const row = rows.find((r) => (r.itemId || "n:" + r.name) === item);
       if (!row) return setErr("Pick an item to give.");
@@ -42806,6 +42869,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
             ["heal", "Heal…", `/heal ${sel.name.split(" ")[0]} 2d4+2`],
             ["temp", "Temp HP…", `/temp ${sel.name.split(" ")[0]} 5`],
             ["give", "Give…", `/give ${sel.name.split(" ")[0]} rope`],
+            ["coins", "Give coins…", `/give ${sel.name.split(" ")[0]} 5 gp`],
           ].map(([k, t, tip]) =>
             l.jsx(
               "button",
@@ -42827,7 +42891,28 @@ function CfAllyCards({ c, m, casters, setPlay }) {
           className: "cf-ally-form",
           onSubmit: send,
           children: [
-            mode === "give"
+            mode === "coins"
+              ? l.jsxs(l.Fragment, {
+                  children: [
+                    l.jsx("input", {
+                      inputMode: "numeric",
+                      "aria-label": `Coins to give ${sel.name}`,
+                      placeholder: "5",
+                      value: amt,
+                      autoFocus: !0,
+                      onChange: (e) => setAmt(e.target.value),
+                    }),
+                    l.jsx("select", {
+                      "aria-label": "Coin type",
+                      className: "cf-ally-qty",
+                      value: unit,
+                      onChange: (e) => setUnit(e.target.value),
+                      children: Object.keys(cfRates).map((u) => l.jsx("option", { value: u, children: u }, u)),
+                    }),
+                    l.jsx("span", { className: "muted small", children: `You have ${ei(cfCoinsOf(c))}` }),
+                  ],
+                })
+              : mode === "give"
               ? l.jsxs(l.Fragment, {
                   children: [
                     l.jsxs("select", {
@@ -42865,7 +42950,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
             l.jsx("button", {
               type: "submit",
               className: "btn small primary",
-              children: mode === "give" ? `Give to ${sel.name}` : `Send to ${sel.name}`,
+              children: mode === "give" || mode === "coins" ? `Give to ${sel.name}` : `Send to ${sel.name}`,
             }),
             err && l.jsx("span", { className: "cf-party-err small", role: "alert", children: err }),
           ],
@@ -42894,7 +42979,7 @@ function cfCommands(c, casters) {
     has("cure-wounds") && { cmd: "cw", args: "NAME [slot level]", ex: "/cw bors 2", text: "Cast Cure Wounds at an ally" },
     { cmd: "heal", args: "NAME AMOUNT", ex: "/heal bors 2d4+2", text: "Send healing (a number or dice)" },
     { cmd: "temp", args: "NAME AMOUNT", ex: "/temp bors 5", text: "Send temporary HP" },
-    { cmd: "give", args: "NAME ITEM [how many]", ex: "/give bors rope 1", text: "Give an item from your gear" },
+    { cmd: "give", args: "NAME ITEM [how many]  or  NAME 5 gp", ex: "/give bors rope 1, /give bors 5 gp", text: "Give an item from your gear, or coins (pp, gp, ep, sp, cp)" },
     { cmd: "help", args: "", ex: "/help", text: "List these commands" },
   ].filter(Boolean);
 }
@@ -42939,6 +43024,15 @@ function CfCmdBar({ c, m, casters, setPlay }) {
         .filter((x) => !q || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || x.name.toLowerCase().startsWith(q))
         .map((x) => ({ label: x.name, hint: x.profile, put: base + x.name.split(" ")[0].toLowerCase() + " " }));
     }
+    // "/give bors 5 g…": coin units, with what you have.
+    if (cmd.cmd === "give" && parts.length === 4 && /^\d+$/.test(parts[2])) {
+      const q = parts[3].toLowerCase();
+      return Object.keys(cfRates)
+        .filter((u) => u.startsWith(q))
+        .map((u) => ({ label: `${parts[2]} ${u}`, hint: `you have ${ei(cfCoinsOf(c))}`, put: base + parts[1] + " " + parts[2] + " " + u }));
+    }
+    if (cmd.cmd === "give" && parts.length === 3 && /^\d+$/.test(parts[2]))
+      return Object.keys(cfRates).map((u) => ({ label: `${parts[2]} ${u}`, hint: `you have ${ei(cfCoinsOf(c))}`, put: base + parts[1] + " " + parts[2] + " " + u }));
     if (cmd.cmd === "give" && parts.length === 3) {
       const q = parts[2].toLowerCase();
       return rows
@@ -42966,6 +43060,12 @@ function CfCmdBar({ c, m, casters, setPlay }) {
       return setOut(`Sent ${n} ${cmd.cmd === "temp" ? "temporary HP" : "HP"} to ${who.name}.`);
     }
     if (cmd.cmd === "give") {
+      // Coins: "/give bors 5 gp" or "/give bors 5gp".
+      const cm = parts.slice(2).join(" ").toLowerCase().match(/^(\d+)\s*(pp|gp|ep|sp|cp)$/);
+      if (cm) {
+        const r = cfSendCoins(c, who.hero, Number(cm[1]), cm[2]);
+        return r === null ? setOut("Not sent.") : / /.test(r) ? setOut(r) : close();
+      }
       let qn = 1,
         it = parts.slice(2);
       /^\d+$/.test(it[it.length - 1] || "") && it.length > 1 && (qn = Number(it.pop()));
@@ -43040,7 +43140,7 @@ function CfPartyToasts() {
   const items = [
     ...v.incoming.map((ev) => ({
       id: "g" + ev.id,
-      msg: `${ev.from_name} wants to give ${ev.to_name} ${ev.payload?.item?.name || "an item"}${ev.payload?.qty > 1 ? ` ×${ev.payload.qty}` : ""}.`,
+      msg: `${ev.from_name} wants to give ${ev.to_name} ${cfGiftName(ev.payload)}.`,
       acts: [
         ["Accept", () => cfCloud.accept(ev)],
         ["Decline", () => cfCloud.decline(ev)],
