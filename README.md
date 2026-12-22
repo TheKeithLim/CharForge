@@ -69,6 +69,9 @@ The tests (in `tests/`) cover the things that have broken before:
   switching profiles, viewing (not changing) another profile's heroes,
   clashing edits, history and restore, deleting and restoring heroes and
   profiles, and what the public key can't do
+- parties (`tests/party.spec.mjs`): starting a party, its creator adding
+  and removing heroes, another device seeing the same members and log,
+  leaving, who may do what, caps, and who sees which log lines
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
 project, and are skipped otherwise. CI starts them (the `cloud` job); to run
@@ -101,6 +104,15 @@ heroes, can be restored from Profiles → Recently deleted profiles for 30 days;
 after that it's gone for good. Old copies are thinned out nightly: all of the
 last 30 days are kept, then one a day, then one a week after 6 months.
 
+**Parties.** On the Play sheet's Story view (Features on a phone), a hero
+with a profile can start a party (just a name). Whoever started it then adds
+heroes to it, anyone's, picked from the list of heroes, and can take them out
+again (to undo a wrong add). Players don't join by themselves, but each can
+take their own hero out. A hero is in one party at a time, up to 8 to a party.
+The panel lists the members and a shared party log (started, added, removed,
+left), refreshed every 30 seconds while the sheet is open. When the last hero
+is out, the party closes. Log lines are kept 30 days.
+
 **Setting it up**
 
 1. Create a free project at https://supabase.com.
@@ -117,7 +129,8 @@ database only lets it call the `cf_*` functions, never read the tables or run
 maintenance. Never put the service_role / secret key in the site. Caps across
 the project: 100 profiles (deleted ones count until they're gone for good), 30
 heroes a profile, 64 KB a hero, 100 portraits, 200 history copies a day (60 for
-any one profile) and 600 saves a minute. Normal use stays far inside the free tier's 500 MB (a hero
+any one profile), 600 saves a minute, 20 parties (closed ones count for 30
+days), 8 heroes a party, and 500 party log lines a day (100 for any one party). Normal use stays far inside the free tier's 500 MB (a hero
 is a few KB), but nothing without passwords can stop someone determined from
 filling the caps; if that happens, delete the junk in the Table Editor. Free Supabase projects pause after about a week unused; un-pause yours
 in the dashboard (heroes keep working on each device meanwhile).

@@ -244,7 +244,8 @@ test("Notes comes before Personality, which groups traits, ideals, bonds and fla
   await go(page, `#/sheet/${id}`);
   await view(page, "Story");
   const heads = await page.locator(".sheet-story h3").allInnerTexts();
-  expect(heads.slice(0, 2)).toEqual(["Notes", "Personality"]);
+  // The party panel (online profiles are set up on this site) sits between them.
+  expect(heads.slice(0, 3)).toEqual(["Notes", "Party", "Personality"]);
   await expect(page.locator(".cf-persona h4")).toHaveText(["Traits", "Ideals", "Bonds", "Flaws"]);
   await expect(page.locator(".cf-colact h2")).toHaveCount(0);
 });
@@ -426,7 +427,7 @@ test("quick links jump to sections; the portrait shows no Change label; Arcane R
   await go(ph, `#/sheet/${id}`);
   await ph.locator(".cf-dock").getByRole("tab", { name: "Features", exact: true }).click();
   const jump = ph.getByRole("navigation", { name: "Jump to section" });
-  await expect(jump.getByRole("button")).toHaveText(["Class features", "Racial traits", "Background", "Notes", "Personality", "Appearance", "Backstory"]);
+  await expect(jump.getByRole("button")).toHaveText(["Class features", "Racial traits", "Background", "Notes", "Party", "Personality", "Appearance", "Backstory"]);
   await expect(ph.locator("#sec-f-race h4")).toHaveText("Racial traits");
   await expect(ph.locator("#sec-f-race")).toContainText("Fey Ancestry");
   await expect(ph.locator("#sec-f-bg")).toContainText("Researcher");

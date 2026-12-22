@@ -10782,3 +10782,115 @@ html:root .cf-vward {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   border-radius: 4px;
 }
+
+/* Party panel (Story view): start / join a party, members, party log */
+html:root .cf-play .cf-party-forms {
+  display: grid;
+  grid-template-columns: minmax(0, 34rem);
+  gap: 10px 20px;
+  margin-top: 6px;
+}
+html:root .cf-play .cf-party-form label {
+  display: block;
+  font: 600 13px var(--sans);
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+html:root .cf-play .cf-party-row {
+  display: flex;
+  gap: 8px;
+}
+html:root .cf-play .cf-party-row :is(input, select) {
+  flex: 1;
+  min-width: 0;
+}
+html:root .cf-play .cf-party-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+html:root .cf-play .cf-party-top h3 {
+  margin: 0;
+}
+html:root .cf-play .cf-party-members {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html:root .cf-play .cf-party-members li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+html:root .cf-play .cf-party-members li.me {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+html:root .cf-play .cf-party h4 {
+  font: 700 14px "Barlow Semi Condensed", sans-serif;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+html:root .cf-play .cf-party-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+html:root .cf-play .cf-party-log li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+html:root .cf-play .cf-party-log time {
+  display: inline-block;
+  min-width: 4.5em;
+}
+html:root .cf-play .cf-party-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+html:root .cf-play .cf-party-foot > span {
+  flex: 1;
+}
+html:root .cf-play .cf-party-err {
+  color: var(--blood);
+  margin: 6px 0 0;
+}
+@media (max-width: 720px) {
+  html:root .cf-play .cf-party-forms {
+    grid-template-columns: 1fr;
+  }
+}
+html:root .cf-play .cf-party-rm {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+html:root .cf-play .cf-party-rm:hover {
+  color: var(--blood);
+  background: var(--paper);
+}
+html:root .cf-play .cf-party-add {
+  max-width: 34rem;
+  margin: 0 0 12px;
+}
+html:root .cf-play .cf-party-add p {
+  margin: 4px 0 0;
+}
