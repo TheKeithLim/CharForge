@@ -9,7 +9,18 @@
 - When the last hero is out, the party closes.
 - Database: parties (with who started them), members and the log are new tables, closed to the website's key like the others; the website reaches them only through the new party functions, which check who may do what. Caps: 20 parties, 8 heroes a party, 500 log lines a day (100 for any one party). The nightly clean-up removes log lines after 30 days. Run `supabase/schema.sql` again to add them; it keeps everything already saved.
 
+### Parties (phase 2): helping each other
+- The Turn view lists your allies, most hurt first, with their HP. Tap one and your healing spells go to them: Cast rolls, spends the slot and sends the total (the Cast button says who). Heal…, Temp HP… and Give… send any amount (a number or dice) or an item. The ally you picked is remembered for that hero.
+- Slash commands: press `/` on the Turn view (or the / button). `/hw` and `/cw` (if the hero has them), `/heal`, `/temp`, `/give` and `/help`, which lists the hero's own commands with examples. Tab completes commands, names and items; a near spelling picks the closest match. The buttons' hover text shows the matching command.
+- The target's own device applies a send: healing up to the maximum (and, at 0 HP, clearing death saves), temporary HP keeping the higher. It shows a message, with Undo. The sender can undo for 10 seconds; undoing never takes a hero below 0 HP. Each send is claimed in the database before it's applied, so it applies once, even with two of the target's devices open.
+- Give: the giver confirms; the item leaves their gear and shows "on its way" in Gear. The target accepts or declines. Declined, cancelled or not answered in 24 hours, it comes back. Custom items go whole (with their details); part of a stack can be given; items arrive unequipped.
+- Party devices tell each other when something changes (Supabase Realtime, broadcast only), so a heal shows on the other phone in about 2 seconds. The 30-second sync stays, for phones that were asleep or offline. Sends made offline wait in a queue and go once when the connection is back.
+- When whoever started a party leaves, the hero who's been in it longest runs it. A deleted hero (or every hero of a deleted profile) leaves its party.
+- The party log shows heals, temporary HP and gifts, and how each ended (waiting, undone, declined, expired).
+- Database: new `cf_send`, `cf_inbox` and `cf_resolve` functions (the tables stay closed). Sends count against the party log caps (500 a day, 100 for any one party). `cf_party_log` gained a parameter (lines whose status changed). Run `supabase/schema.sql` again; it keeps everything already saved. The 2-second updates use public Realtime channels (on by default; if the project's Realtime settings allow only private channels, sends still arrive with the 30-second sync).
+
 ### Fixed
+- Life clerics' healing spells now include Disciple of Life (+2 + the slot's level, for spells of 1st level and up): on the Cast buttons, in each slot's hover text ("Heals 2d8 + 7 (includes Disciple of Life: +4)"), and in the roll, which shows the working ("5 + 3 modifier + 3 Disciple of Life = 11"). At 17th level Supreme Healing rolls every die at its maximum, and the roll says so. Healing sent to an ally includes it. Upcast healing now reads "2d8 + 7" rather than "1d8 + 3+1d8".
 - Printed sheet: Portent dice get a write-in box per die (2, or 3 with Greater Portent at 14th level) in Limited uses, instead of tick boxes, so the d20s rolled after a long rest can be written down.
 - Tests: the online tests' start-up check waited a full minute every run, because it called a function from the old group-code version.
 

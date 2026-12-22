@@ -17,7 +17,9 @@
 -- * Caps (see cf_limits) stop anyone from filling the free tier.
 -- * Parties: a character can be in one party. The profile that starts a party
 --   adds heroes to it (anyone's) and can take them out; a hero's own profile
---   can take it out of its party. The party log is a shared, read-only record that only the party
+--   can take it out of its party. Party members send each other healing,
+--   temporary HP and items (cf_send). Only the receiving hero's own devices
+--   change that hero: they claim each one here first, so it applies once. The party log is a shared, read-only record that only the party
 --   functions write to; lines older than 30 days are removed by cf_prune().
 --
 -- Upgrading from the group-code version: this drops the old group tables and
@@ -101,23 +103,36 @@ create table if not exists public.cf_party_members (
 );
 create index if not exists cf_party_members_party on public.cf_party_members (party_id, joined_at);
 
--- The party log. Phase 1 only writes created / joined / left lines (status
--- 'applied'); the other kinds and statuses are for sending things between
--- characters later.
+-- The party log: membership lines (created, added, removed, left, lead) are
+-- written 'applied'. heal, temp_hp and give start 'pending' and end applied,
+-- declined, expired (after 24 hours) or undone.
 create table if not exists public.cf_events (
   id bigserial primary key,
   party_id uuid not null references public.cf_parties (id) on delete cascade,
   from_hero text,
   to_hero text,
-  kind text not null check (kind ~ '^[a-z][a-z-]{0,23}$'),
+  kind text not null check (kind ~ '^[a-z][a-z_-]{0,23}$'),
   payload jsonb not null default '{}'::jsonb check (octet_length(payload::text) <= 8192),
   status text not null default 'applied'
     check (status in ('pending', 'applied', 'declined', 'expired', 'undone')),
   created_at timestamptz not null default now(),
   resolved_at timestamptz
 );
+-- For heal / temp_hp / give (cf_send): the sender's key for the send, so a
+-- retry can't send it twice; when the target applied it; and when the last
+-- step after it was resolved was done (a reversed heal, an item back with its
+-- sender), so that happens once too.
+alter table public.cf_events add column if not exists client_key text;
+alter table public.cf_events add column if not exists applied_at timestamptz;
+alter table public.cf_events add column if not exists settled_at timestamptz;
+-- Phase 1 allowed no "_" in a kind; temp_hp needs one.
+alter table public.cf_events drop constraint if exists cf_events_kind_check;
+alter table public.cf_events add constraint cf_events_kind_check check (kind ~ '^[a-z][a-z_-]{0,23}$');
 create index if not exists cf_events_party on public.cf_events (party_id, id);
 create index if not exists cf_events_day on public.cf_events (created_at);
+create unique index if not exists cf_events_key on public.cf_events (from_hero, client_key) where client_key is not null;
+create index if not exists cf_events_to on public.cf_events (to_hero, status);
+create index if not exists cf_events_open on public.cf_events (status, created_at) where status = 'pending';
 
 -- Close the tables to the website's key. Only the functions below can reach them.
 alter table public.cf_profiles enable row level security;
@@ -402,6 +417,16 @@ begin
   return p_hero;
 end $$;
 
+-- Whether today's allowance of log lines has room: site-wide and for this party.
+create or replace function public.cf_event_room(p_party uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select (select count(*) from public.cf_events where created_at > now() - interval '1 day')
+           < (public.cf_limits()->>'events_per_day')::int
+     and (select count(*) from public.cf_events
+           where party_id = p_party and created_at > now() - interval '1 day')
+           < (public.cf_limits()->>'events_per_party_day')::int;
+$$;
+
 -- Write a party log line, unless today's allowance is used up (site-wide, or for
 -- this party). With p_strict the caller is told (cf:full); otherwise the line is
 -- skipped and the action it records still happens.
@@ -411,11 +436,7 @@ returns bigint
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare i bigint;
 begin
-  if (select count(*) from public.cf_events where created_at > now() - interval '1 day')
-       >= (public.cf_limits()->>'events_per_day')::int
-     or (select count(*) from public.cf_events
-          where party_id = p_party and created_at > now() - interval '1 day')
-       >= (public.cf_limits()->>'events_per_party_day')::int then
+  if not public.cf_event_room(p_party) then
     if p_strict then raise exception 'cf:full' using errcode = 'P0001'; end if;
     return null;
   end if;
@@ -436,7 +457,10 @@ language sql stable security definer set search_path = public, pg_temp as $$
       select json_agg(json_build_object(
                'hero', m.hero_id, 'name', coalesce(nullif(btrim(h.data->>'name'), ''), 'An unnamed hero'),
                'level', h.data->'level', 'class', h.data->>'classId',
-               'profile', pr.name, 'profile_id', m.profile_id, 'joined_at', m.joined_at)
+               'profile', pr.name, 'profile_id', m.profile_id, 'joined_at', m.joined_at,
+               -- HP as last saved (cfSum is written by the app with each save).
+               'hp', h.data->'play'->'hp', 'temp', h.data->'play'->'temp',
+               'max', h.data->'cfSum'->'max', 'ac', h.data->'cfSum'->'ac')
              order by m.joined_at)
         from public.cf_party_members m
         join public.cf_heroes h on h.id = m.hero_id and not h.deleted
@@ -524,13 +548,31 @@ begin
   return public.cf_party_json(p.id);
 end $$;
 
--- Close the party if nobody is left in it.
-create or replace function public.cf_party_close_empty(p_party uuid) returns void
-language sql security definer set search_path = public, pg_temp as $$
+-- Take a hero out of its party, with a log line. If it started the party, the
+-- longest-standing member takes over; the last one out closes the party.
+create or replace function public.cf_party_drop(p_hero text, p_kind text, p_from text, p_payload jsonb)
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare pid uuid; p public.cf_parties; nxt public.cf_party_members;
+begin
+  select party_id into pid from public.cf_party_members where hero_id = p_hero;
+  if pid is null then return null; end if;
+  select * into p from public.cf_parties where id = pid for update;
+  delete from public.cf_party_members where hero_id = p_hero;
+  perform public.cf_event(pid, p_from, case when p_kind = 'removed' then p_hero end, p_kind,
+                          coalesce(p_payload, '{}'::jsonb), 'applied', false);
+  if p.created_by_hero = p_hero then
+    select * into nxt from public.cf_party_members where party_id = pid order by joined_at, hero_id limit 1;
+    if found then
+      update public.cf_parties set created_by_profile = nxt.profile_id, created_by_hero = nxt.hero_id where id = pid;
+      perform public.cf_event(pid, nxt.hero_id, null, 'lead', '{}'::jsonb, 'applied', false);
+    end if;
+  end if;
   update public.cf_parties set deleted_at = now()
-   where id = p_party and deleted_at is null
-     and not exists (select 1 from public.cf_party_members where party_id = p_party);
-$$;
+   where id = pid and deleted_at is null
+     and not exists (select 1 from public.cf_party_members where party_id = pid);
+  return pid;
+end $$;
 
 -- The party's creator takes a hero out (to undo a wrong add, say).
 create or replace function public.cf_party_remove(p_profile uuid, p_party uuid, p_hero text) returns json
@@ -539,28 +581,49 @@ declare p public.cf_parties;
 begin
   p := public.cf_my_party(p_profile, p_party);
   perform public.cf_tick();
-  delete from public.cf_party_members where hero_id = p_hero and party_id = p.id;
-  if not found then raise exception 'cf:not-member' using errcode = 'P0001'; end if;
-  perform public.cf_event(p.id, p.created_by_hero, p_hero, 'removed',
-          json_build_object('by', (select name from public.cf_profiles where id = p_profile))::jsonb, 'applied', false);
-  perform public.cf_party_close_empty(p.id);
+  if not exists (select 1 from public.cf_party_members where hero_id = p_hero and party_id = p.id) then
+    raise exception 'cf:not-member' using errcode = 'P0001';
+  end if;
+  perform public.cf_party_drop(p_hero, 'removed', p.created_by_hero,
+          json_build_object('by', (select name from public.cf_profiles where id = p_profile))::jsonb);
   return public.cf_party_json(p.id);
 end $$;
 
--- Take your own hero out of its party. The last one out closes it.
+-- Take your own hero out of its party.
 create or replace function public.cf_party_leave(p_profile uuid, p_hero text) returns boolean
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare pid uuid;
 begin
   perform public.cf_own_hero(p_profile, p_hero);
   perform public.cf_tick();
-  delete from public.cf_party_members where hero_id = p_hero and profile_id = p_profile
-  returning party_id into pid;
-  if pid is null then return false; end if;
-  perform public.cf_event(pid, p_hero, null, 'left', '{}'::jsonb, 'applied', false);
-  perform public.cf_party_close_empty(pid);
-  return true;
+  return public.cf_party_drop(p_hero, 'left', p_hero, '{}'::jsonb) is not null;
 end $$;
+
+-- A deleted hero leaves its party, and so do a deleted profile's heroes.
+create or replace function public.cf_party_on_hero() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.deleted and not old.deleted then
+    perform public.cf_party_drop(new.id, 'left', new.id, '{"why":"deleted"}'::jsonb);
+  end if;
+  return new;
+end $$;
+create or replace function public.cf_party_on_profile() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare h text;
+begin
+  if new.deleted_at is not null and old.deleted_at is null then
+    for h in select hero_id from public.cf_party_members where profile_id = new.id loop
+      perform public.cf_party_drop(h, 'left', h, '{"why":"deleted"}'::jsonb);
+    end loop;
+  end if;
+  return new;
+end $$;
+drop trigger if exists cf_party_on_hero on public.cf_heroes;
+create trigger cf_party_on_hero after update of deleted on public.cf_heroes
+  for each row execute function public.cf_party_on_hero();
+drop trigger if exists cf_party_on_profile on public.cf_profiles;
+create trigger cf_party_on_profile after update of deleted_at on public.cf_profiles
+  for each row execute function public.cf_party_on_profile();
 
 -- Your character's party and its members, or null.
 create or replace function public.cf_party_members(p_profile uuid, p_hero text) returns json
@@ -573,9 +636,13 @@ begin
 end $$;
 
 -- The party log as your character sees it: lines after p_after (an event id),
--- oldest first, at most 200. Steals are for later phases; they're written so
--- that only the thief sees one, and the target only a caught attempt.
-create or replace function public.cf_party_log(p_profile uuid, p_hero text, p_after bigint default 0)
+-- and older lines whose status changed after p_changed (so a heal that was
+-- undone shows as undone), oldest first, at most 200. Steals are for later
+-- phases; they're written so that only the thief sees one, and the target only
+-- a caught attempt.
+drop function if exists public.cf_party_log(uuid, text, bigint);
+create or replace function public.cf_party_log(p_profile uuid, p_hero text, p_after bigint default 0,
+                                               p_changed timestamptz default null)
 returns json
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare pid uuid;
@@ -585,19 +652,168 @@ begin
   if pid is null then return '[]'::json; end if;
   return coalesce((
     select json_agg(x order by x.id) from (
-      select e.id, e.kind, e.status, e.created_at, e.from_hero, e.to_hero,
+      select e.id, e.kind, e.status, e.created_at, e.resolved_at, e.from_hero, e.to_hero,
              coalesce(nullif(btrim(hf.data->>'name'), ''), case when e.from_hero is null then null else 'An unnamed hero' end) as from_name,
              coalesce(nullif(btrim(ht.data->>'name'), ''), case when e.to_hero is null then null else 'An unnamed hero' end) as to_name,
              e.payload
         from public.cf_events e
         left join public.cf_heroes hf on hf.id = e.from_hero
         left join public.cf_heroes ht on ht.id = e.to_hero
-       where e.party_id = pid and e.id > coalesce(p_after, 0)
+       where e.party_id = pid
+         and (e.id > coalesce(p_after, 0) or (p_changed is not null and e.resolved_at > p_changed))
          and (e.kind <> 'steal'
               or e.from_hero = p_hero
               or (e.to_hero = p_hero and coalesce((e.payload->>'caught')::boolean, false)))
        order by e.id
        limit 200) x), '[]'::json);
+end $$;
+
+-- Sending between party members: heal, temp_hp, give ------------------------
+-- A send starts 'pending'. Only the target hero's own devices act on it: they
+-- claim it here (pending -> applied) before changing the hero, so it applies
+-- once however many devices see it. Items: the sender's device takes the item
+-- out first and holds it "on its way"; it goes back if the target declines, the
+-- sender cancels, or 24 hours pass, and the sender's device claims that return
+-- here (settled_at) so it happens once.
+
+-- Pending sends older than 24 hours expire. Called by every send function, so
+-- it doesn't wait for the nightly clean-up.
+create or replace function public.cf_expire() returns void
+language sql security definer set search_path = public, pg_temp as $$
+  update public.cf_events set status = 'expired', resolved_at = now(),
+         settled_at = case when kind = 'give' then null else now() end
+   where status = 'pending' and created_at < now() - interval '24 hours';
+$$;
+
+-- Send healing, temporary HP or an item to another hero in your party.
+-- p_key is the sending device's own id for this send: sending again with the
+-- same key returns the first send instead of making another.
+-- heal / temp_hp payload: {"amount": 1-999, "spell"?: text, "roll"?: text}
+-- give payload: {"item": {"name": ..., ...}, "qty": 1-999}
+create or replace function public.cf_send(p_profile uuid, p_from text, p_to text, p_kind text,
+                                          p_payload jsonb, p_key text) returns json
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare pid uuid; e public.cf_events; amt int; q int;
+begin
+  perform public.cf_own_hero(p_profile, p_from);
+  if p_key is null or p_key !~ '^[A-Za-z0-9_-]{8,64}$' then raise exception 'cf:bad-key' using errcode = 'P0001'; end if;
+  select * into e from public.cf_events where from_hero = p_from and client_key = p_key;
+  if found then
+    return json_build_object('id', e.id, 'status', e.status, 'created_at', e.created_at, 'again', true);
+  end if;
+  perform public.cf_tick();
+  perform public.cf_expire();
+  if p_kind not in ('heal', 'temp_hp', 'give') then raise exception 'cf:bad-kind' using errcode = 'P0001'; end if;
+  select party_id into pid from public.cf_party_members where hero_id = p_from;
+  if pid is null or p_to = p_from
+     or not exists (select 1 from public.cf_party_members m join public.cf_heroes h on h.id = m.hero_id and not h.deleted
+                     where m.hero_id = p_to and m.party_id = pid) then
+    raise exception 'cf:not-member' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(p_payload) is distinct from 'object' then raise exception 'cf:bad-payload' using errcode = 'P0001'; end if;
+  if p_kind in ('heal', 'temp_hp') then
+    amt := case when jsonb_typeof(p_payload->'amount') = 'number' then (p_payload->>'amount')::numeric::int end;
+    if amt is null or amt not between 0 and 999 then raise exception 'cf:bad-payload' using errcode = 'P0001'; end if;
+  else
+    q := case when jsonb_typeof(p_payload->'qty') = 'number' then (p_payload->>'qty')::numeric::int end;
+    if q is null or q not between 1 and 999 or jsonb_typeof(p_payload->'item') is distinct from 'object'
+       or char_length(coalesce(p_payload->'item'->>'name', '')) not between 1 and 80 then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+  end if;
+  if not public.cf_event_room(pid) then raise exception 'cf:full' using errcode = 'P0001'; end if;
+  insert into public.cf_events (party_id, from_hero, to_hero, kind, payload, status, client_key)
+  values (pid, p_from, p_to, p_kind, p_payload, 'pending', p_key)
+  returning * into e;
+  return json_build_object('id', e.id, 'status', e.status, 'created_at', e.created_at, 'party', pid);
+end $$;
+
+-- What your profile's devices have to act on: sends to your heroes that are
+-- pending, or undone after they were applied (to reverse), and items your
+-- heroes sent that are resolved but not yet settled (to take back or let go).
+-- Also the parties your heroes are in, so the app can listen for nudges.
+create or replace function public.cf_inbox(p_profile uuid) returns json
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.cf_live(p_profile);
+  perform public.cf_expire();
+  return json_build_object(
+    'parties', coalesce((select json_agg(distinct m.party_id) from public.cf_party_members m
+                          join public.cf_heroes h on h.id = m.hero_id and not h.deleted
+                         where m.profile_id = p_profile), '[]'::json),
+    'events', coalesce((
+    select json_agg(x order by x.id) from (
+      select e.id, e.kind, e.status, e.created_at, e.applied_at, e.from_hero, e.to_hero, e.payload, e.party_id,
+             e.client_key,
+             coalesce(nullif(btrim(hf.data->>'name'), ''), 'An unnamed hero') as from_name,
+             coalesce(nullif(btrim(ht.data->>'name'), ''), 'An unnamed hero') as to_name,
+             ht.profile_id = p_profile as to_me
+        from public.cf_events e
+        join public.cf_heroes hf on hf.id = e.from_hero
+        join public.cf_heroes ht on ht.id = e.to_hero
+       where e.kind in ('heal', 'temp_hp', 'give')
+         and ((ht.profile_id = p_profile and not ht.deleted
+               and (e.status = 'pending' or (e.status = 'undone' and e.applied_at is not null and e.settled_at is null)))
+           or (hf.profile_id = p_profile and e.kind = 'give' and e.status <> 'pending' and e.settled_at is null))
+       order by e.id
+       limit 100) x), '[]'::json));
+end $$;
+
+-- Act on a send. Each step changes the row only if it's still in the state the
+-- step needs, so only one caller wins; "ok" says whether this one did.
+--   apply   (target)  pending -> applied (a give: accepted)
+--   decline (target)  a pending give -> declined
+--   undo    (sender, within 10 seconds of sending) pending or applied -> undone;
+--           (target, within an hour) applied heal or temp_hp -> undone
+--   settle  (target)  an undone heal or temp_hp that was applied: about to reverse it
+--           (sender)  a resolved give: about to take the item back, or let it go
+create or replace function public.cf_resolve(p_profile uuid, p_event bigint, p_action text) returns json
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare e public.cf_events; tp uuid; fp uuid; n int := 0;
+begin
+  perform public.cf_live(p_profile);
+  perform public.cf_tick();
+  perform public.cf_expire();
+  select * into e from public.cf_events where id = p_event and kind in ('heal', 'temp_hp', 'give') for update;
+  if not found then raise exception 'cf:no-event' using errcode = 'P0001'; end if;
+  select profile_id into tp from public.cf_heroes where id = e.to_hero;
+  select profile_id into fp from public.cf_heroes where id = e.from_hero;
+  if p_action = 'apply' and tp = p_profile then
+    update public.cf_events set status = 'applied', applied_at = now(), resolved_at = now(),
+           settled_at = case when kind = 'give' then null else now() end
+     where id = e.id and status = 'pending';
+    get diagnostics n = row_count;
+  elsif p_action = 'decline' and tp = p_profile and e.kind = 'give' then
+    update public.cf_events set status = 'declined', resolved_at = now() where id = e.id and status = 'pending';
+    get diagnostics n = row_count;
+  elsif p_action = 'undo' and fp = p_profile then
+    if e.created_at < now() - interval '15 seconds' then raise exception 'cf:too-late' using errcode = 'P0001'; end if;
+    update public.cf_events set status = 'undone', resolved_at = now(),
+           -- Nothing to reverse unless it was applied; an item still goes back.
+           settled_at = case when kind = 'give' then null when applied_at is null then now() else null end
+     where id = e.id and (status = 'pending' or (status = 'applied' and kind <> 'give'));
+    get diagnostics n = row_count;
+  elsif p_action = 'undo' and tp = p_profile and e.kind <> 'give' then
+    if e.applied_at < now() - interval '1 hour' then raise exception 'cf:too-late' using errcode = 'P0001'; end if;
+    update public.cf_events set status = 'undone', resolved_at = now(), settled_at = null
+     where id = e.id and status = 'applied';
+    get diagnostics n = row_count;
+  elsif p_action = 'settle' and tp = p_profile and e.kind <> 'give' then
+    update public.cf_events set settled_at = now()
+     where id = e.id and status = 'undone' and applied_at is not null and settled_at is null;
+    get diagnostics n = row_count;
+  elsif p_action = 'settle' and fp = p_profile and e.kind = 'give' then
+    update public.cf_events set settled_at = now()
+     where id = e.id and status <> 'pending' and settled_at is null;
+    get diagnostics n = row_count;
+  elsif p_action in ('apply', 'decline', 'undo', 'settle') then
+    raise exception 'cf:not-yours' using errcode = 'P0001';
+  else
+    raise exception 'cf:bad-action' using errcode = 'P0001';
+  end if;
+  select * into e from public.cf_events where id = e.id;
+  return json_build_object('ok', n > 0, 'status', e.status, 'applied', e.applied_at is not null,
+                           'settled', e.settled_at is not null);
 end $$;
 
 -- Maintenance: run by the database (scheduled below), never by the website --
@@ -620,7 +836,11 @@ begin
       from public.cf_versions where created_at < now() - interval '30 days') old
    where v.id = old.id and old.n > 1;
   delete from public.cf_rate where minute < now() - interval '1 hour';
-  delete from public.cf_events where created_at < now() - interval '30 days';
+  perform public.cf_expire();
+  -- Not an item that hasn't got back to its sender yet (it would be lost),
+  -- unless no device of theirs has picked it up in 180 days.
+  delete from public.cf_events where created_at < now() - interval '30 days'
+     and not (kind = 'give' and settled_at is null and created_at > now() - interval '180 days');
   -- Parties closed (everyone left) over 30 days ago, once their log is gone.
   delete from public.cf_parties p
    where p.deleted_at < now() - interval '30 days'
@@ -635,8 +855,11 @@ end $$;
 revoke execute on function public.cf_tick(), public.cf_live(uuid), public.cf_prune(), public.cf_limits(),
   public.cf_keep(text, uuid, jsonb, boolean, timestamptz, text),
   public.cf_own_hero(uuid, text), public.cf_event(uuid, text, text, text, jsonb, text, boolean),
-  public.cf_party_json(uuid), public.cf_my_party(uuid, uuid), public.cf_party_close_empty(uuid)
+  public.cf_party_json(uuid), public.cf_my_party(uuid, uuid), public.cf_event_room(uuid),
+  public.cf_party_drop(text, text, text, jsonb), public.cf_party_on_hero(), public.cf_party_on_profile(),
+  public.cf_expire()
   from public, anon, authenticated;
+drop function if exists public.cf_party_close_empty(uuid);
 grant execute on function
   public.cf_profiles(), public.cf_deleted_profiles(), public.cf_add_profile(text),
   public.cf_delete_profile(uuid), public.cf_restore_profile(uuid),
@@ -647,7 +870,9 @@ grant execute on function
   public.cf_party_heroes(), public.cf_party_create(uuid, text, text),
   public.cf_party_add(uuid, uuid, text), public.cf_party_remove(uuid, uuid, text),
   public.cf_party_leave(uuid, text), public.cf_party_members(uuid, text),
-  public.cf_party_log(uuid, text, bigint)
+  public.cf_party_log(uuid, text, bigint, timestamptz),
+  public.cf_send(uuid, text, text, text, jsonb, text), public.cf_inbox(uuid),
+  public.cf_resolve(uuid, bigint, text)
   to anon, authenticated;
 
 -- Run cf_prune() every night at 03:17 UTC, if pg_cron is available (it is on

@@ -72,6 +72,11 @@ The tests (in `tests/`) cover the things that have broken before:
 - parties (`tests/party.spec.mjs`): starting a party, its creator adding
   and removing heroes, another device seeing the same members and log,
   leaving, who may do what, caps, and who sees which log lines
+- party sends (`tests/party2.spec.mjs`): healing, temporary HP and items
+  between party members, applied once with two of the target's devices open,
+  Undo (and Undo racing the target's sync), Accept, Decline and the 24-hour
+  return, the offline queue, slash commands, Realtime nudges, the creator
+  leaving and a deleted hero leaving its party
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
 project, and are skipped otherwise. CI starts them (the `cloud` job); to run
@@ -111,7 +116,26 @@ again (to undo a wrong add). Players don't join by themselves, but each can
 take their own hero out. A hero is in one party at a time, up to 8 to a party.
 The panel lists the members and a shared party log (started, added, removed,
 left), refreshed every 30 seconds while the sheet is open. When the last hero
-is out, the party closes. Log lines are kept 30 days.
+is out, the party closes. If whoever started it leaves, the hero who has been
+in it longest runs it instead; a deleted hero leaves its party. Log lines are
+kept 30 days.
+
+**Helping each other.** In a party, the Turn view lists your allies, most hurt
+first. Tap one, and your healing spells go to them: Cast rolls, spends the
+slot and sends the total at once. Heal…, Temp HP… and Give… send a number,
+dice (`2d4+2`) or an item. Or press `/` and type a command: `/hw bors`,
+`/cw bors 2` (with a 2nd-level slot), `/heal bors 7`, `/temp bors 5`,
+`/give bors rope 1`, `/help`. Tab completes names; a near spelling is enough.
+
+Nobody's device changes anyone else's hero. A send goes to the database, and
+the target's own device picks it up (within about 2 seconds while it's open;
+otherwise at its next sync) and changes its own hero, once even with two of
+its devices open. Healing goes up to the hero's maximum and, at 0 HP, clears
+death saves; temporary HP keep the higher of old and new. The sender can undo
+for 10 seconds, the target from its message. An item leaves the giver's gear
+straight away and shows "on its way" until the target accepts it; if they
+decline, or haven't answered in 24 hours, it comes back. Sends made offline
+wait and go when the connection is back.
 
 **Setting it up**
 
@@ -130,7 +154,7 @@ maintenance. Never put the service_role / secret key in the site. Caps across
 the project: 100 profiles (deleted ones count until they're gone for good), 30
 heroes a profile, 64 KB a hero, 100 portraits, 200 history copies a day (60 for
 any one profile), 600 saves a minute, 20 parties (closed ones count for 30
-days), 8 heroes a party, and 500 party log lines a day (100 for any one party). Normal use stays far inside the free tier's 500 MB (a hero
+days), 8 heroes a party, and 500 party log lines (sends included) a day (100 for any one party). Normal use stays far inside the free tier's 500 MB (a hero
 is a few KB), but nothing without passwords can stop someone determined from
 filling the caps; if that happens, delete the junk in the Table Editor. Free Supabase projects pause after about a week unused; un-pause yours
 in the dashboard (heroes keep working on each device meanwhile).
