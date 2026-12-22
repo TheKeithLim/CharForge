@@ -68,8 +68,14 @@ export async function device(browser, opts = {}) {
     // Requests answered here bypass setOffline, so honour it by hand.
     if (ctx.cfOffline) return r.abort("internetdisconnected");
     const u = new URL(r.request().url());
-    const res = await r.fetch({ url: PGRST + u.pathname.replace(/^\/rest\/v1/, "") + u.search });
-    await r.fulfill({ response: res });
+    // A request still in flight when its test ends (the context closing) is dropped quietly.
+    try {
+      const res = await r.fetch({ url: PGRST + u.pathname.replace(/^\/rest\/v1/, "") + u.search });
+      await r.fulfill({ response: res });
+    } catch (e) {
+      await r.abort().catch(() => {});
+      if (!/browser context|Target .*closed|Test ended|has been closed/i.test(String(e?.message))) throw e;
+    }
   });
   return ctx.newPage();
 }
