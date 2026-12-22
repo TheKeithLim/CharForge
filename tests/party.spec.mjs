@@ -1,4 +1,4 @@
-// Party panel, phase 1: start a party, join it by code from another device,
+// Party panel, phase 1: start a party, pick it from the list on another device and join,
 // see the same members and log on both, leave. Runs against the same local
 // Supabase stand-in as cloud.spec.mjs (skipped without it).
 import { test, expect } from "@playwright/test";
@@ -34,7 +34,7 @@ async function heroOn(browser, base, heroName) {
   return { page, prof, id, panel: page.locator("#sec-party") };
 }
 
-test("start a party, join it by code on another device, both see the same members and log, then leave", async ({ browser }) => {
+test("start a party, pick it from the list on another device and join, both see the same members and log, then leave", async ({ browser }) => {
   const a = await heroOn(browser, "pa", "Aria");
   await expect(a.panel.getByText("Aria isn't in a party.")).toBeVisible();
   // The Party quick link leads to the panel.
@@ -45,19 +45,18 @@ test("start a party, join it by code on another device, both see the same member
   await a.panel.getByLabel("Start a party").fill(pname);
   await a.panel.getByRole("button", { name: "Start party" }).click();
   await expect(a.panel.getByRole("heading", { name: `Party: ${pname}` })).toBeVisible();
-  const code = (await a.panel.locator(".cf-party-codebtn").textContent()).trim();
-  expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
-  expect(sql(`select join_code from cf_parties where name = '${pname}'`)).toBe(code);
+  await expect(a.panel).toContainText("1 of 8 heroes");
+  const pid = sql(`select id from cf_parties where name = '${pname}'`);
   await expect(a.panel.getByRole("list", { name: "Party members" }).getByRole("listitem")).toHaveText([/Aria.*\(you\)/]);
   await expect(a.panel.getByRole("list", { name: "Party log" })).toContainText(`Aria started the party “${pname}”.`);
 
-  // Another device, another profile: a wrong code says so; the right one (typed in lower case) joins.
+  // Another device, another profile: the party is in the list, with its size; pick it and join.
   const b = await heroOn(browser, "pb", "Bors");
-  await b.panel.getByLabel("Join with a code").fill("ZZZZ22");
-  await b.panel.getByRole("button", { name: "Join party" }).click();
-  await expect(b.panel.getByRole("alert")).toHaveText(/No party has that join code/);
-  await b.panel.getByLabel("Join with a code").fill(code.toLowerCase());
-  await b.panel.getByRole("button", { name: "Join party" }).click();
+  const pickList = b.panel.getByLabel("Join a party");
+  await expect(b.panel.getByRole("button", { name: "Join", exact: true })).toBeDisabled();
+  await expect(pickList.locator("option", { hasText: pname })).toHaveText(`${pname} (1 hero)`);
+  await pickList.selectOption({ label: `${pname} (1 hero)` });
+  await b.panel.getByRole("button", { name: "Join", exact: true }).click();
   await expect(b.panel.getByRole("heading", { name: `Party: ${pname}` })).toBeVisible();
 
   // Both devices show the same party, members and log (A picks it up on the sync loop).
@@ -79,12 +78,17 @@ test("start a party, join it by code on another device, both see the same member
   await expect(a.panel.getByRole("list", { name: "Party log" }).getByRole("listitem").first()).toContainText("Bors left the party.");
   expect(sql(`select count(*) from cf_party_members m join cf_parties p on p.id = m.party_id where p.name = '${pname}'`)).toBe("1");
 
-  // The last one out closes the party; its code no longer works.
+  // B's list shows the party again, now with 1 hero.
+  await expect(b.panel.getByLabel("Join a party").locator("option", { hasText: pname })).toHaveText(`${pname} (1 hero)`);
+
+  // The last one out closes the party: it leaves the list, and can't be joined.
   a.page.once("dialog", (d) => d.accept());
   await a.panel.getByRole("button", { name: "Leave party" }).click();
   await expect(a.panel.getByText("Aria isn't in a party.")).toBeVisible();
   expect(sql(`select deleted_at is not null from cf_parties where name = '${pname}'`)).toBe("t");
-  const r = await rpc("cf_party_join", { p_profile: profileId(b.prof), p_hero: b.id, p_code: code });
+  expect((await rpc("cf_party_list", {})).body.map((x) => x.name)).not.toContain(pname);
+  await expect(a.panel.getByLabel("Join a party").locator("option", { hasText: pname })).toHaveCount(0);
+  const r = await rpc("cf_party_join", { p_profile: profileId(b.prof), p_hero: b.id, p_party: pid });
   expect(r.body.message).toBe("cf:no-party");
 });
 
@@ -128,9 +132,12 @@ test("without a profile the panel says how to start; a party needs your own hero
   parties.push(pname);
   expect((await rpc("cf_party_create", { p_profile: B, p_hero: "t-party-a", p_name: pname })).body.message).toBe("cf:no-hero");
   const p = (await rpc("cf_party_create", { p_profile: A, p_hero: "t-party-a", p_name: pname })).body;
-  expect((await rpc("cf_party_join", { p_profile: A, p_hero: "t-party-b", p_code: p.code })).body.message).toBe("cf:no-hero");
+  expect((await rpc("cf_party_join", { p_profile: A, p_hero: "t-party-b", p_party: p.id })).body.message).toBe("cf:no-hero");
   expect((await rpc("cf_party_create", { p_profile: A, p_hero: "t-party-a", p_name: "Two" })).body.message).toBe("cf:in-party");
-  expect((await rpc("cf_party_join", { p_profile: B, p_hero: "t-party-b", p_code: p.code })).status).toBe(200);
+  // Open party names are unique (case aside), so the list can't show two the same.
+  expect((await rpc("cf_party_create", { p_profile: B, p_hero: "t-party-b", p_name: pname.toUpperCase() })).body.message).toBe("cf:party-name-taken");
+  expect((await rpc("cf_party_join", { p_profile: B, p_hero: "t-party-b", p_party: p.id })).status).toBe(200);
+  expect((await rpc("cf_party_list", {})).body.find((x) => x.id === p.id)).toEqual({ id: p.id, name: pname, members: 2 });
   expect((await rpc("cf_party_leave", { p_profile: A, p_hero: "t-party-b" })).body.message).toBe("cf:no-hero");
   // Another party's members can't read this party's log.
   expect((await rpc("cf_party_log", { p_profile: B, p_hero: "t-party-b", p_after: 0 })).body.map((e) => e.kind)).toEqual(["created", "joined"]);
@@ -138,7 +145,7 @@ test("without a profile the panel says how to start; a party needs your own hero
 
 test("party tables are closed to the website's key; parties, members and log lines are capped", async () => {
   for (const t of ["cf_parties", "cf_party_members", "cf_events"]) expect((await fetch(`${PGRST}/${t}`)).status, t).toBe(401);
-  for (const f of ["cf_event", "cf_party_json", "cf_own_hero", "cf_join_code"]) expect((await rpc(f, {})).status, f).not.toBe(200);
+  for (const f of ["cf_event", "cf_party_json", "cf_own_hero"]) expect((await rpc(f, {})).status, f).not.toBe(200);
   // In a transaction that's rolled back, so other tests don't see it.
   const out = execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-tAq"], {
     input: `begin;
@@ -146,16 +153,16 @@ test("party tables are closed to the website's key; parties, members and log lin
       create temp table refused (n int, msg text);
       insert into cf_profiles (id, name) values ('00000000-0000-0000-0000-0000000000c1', 'T-cap-party');
       insert into cf_heroes (id, profile_id, data) select 't-cap-h' || i, '00000000-0000-0000-0000-0000000000c1', '{}' from generate_series(1, 10) i;
-      select cf_party_create('00000000-0000-0000-0000-0000000000c1', 't-cap-h1', 'Cap')->>'code' as code \\gset
-      select count(cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h' || i, :'code')) from generate_series(2, 8) i;
-      do $$ begin perform cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h9', (select join_code from cf_parties where name = 'Cap'));
+      select cf_party_create('00000000-0000-0000-0000-0000000000c1', 't-cap-h1', 'Cap')->>'id' as pid \\gset
+      select count(cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h' || i, :'pid')) from generate_series(2, 8) i;
+      do $$ begin perform cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h9', (select id from cf_parties where name = 'Cap'));
         exception when others then insert into refused values (1, sqlerrm); end $$;
       -- Fill the party's log to its daily cap: leaving still works, without a line.
       insert into cf_events (party_id, kind) select id, 'note' from cf_parties, generate_series(1, 92);
       select cf_party_leave('00000000-0000-0000-0000-0000000000c1', 't-cap-h8'), (select count(*) from cf_events);
       do $$ begin insert into cf_events (party_id, kind, payload) select id, 'note', jsonb_build_object('x', repeat('a', 9000)) from cf_parties;
         exception when others then insert into refused values (2, split_part(sqlerrm, '"', 4)); end $$;
-      insert into cf_parties (name, join_code) select 'f' || i, cf_join_code() from generate_series(2, 20) i;
+      insert into cf_parties (name) select 'f' || i from generate_series(2, 20) i;
       do $$ begin perform cf_party_create('00000000-0000-0000-0000-0000000000c1', 't-cap-h10', 'One too many');
         exception when others then insert into refused values (3, sqlerrm); end $$;
       -- Old log lines and long-closed parties go in the nightly prune.
@@ -175,8 +182,8 @@ test("the party log shows a steal only to the thief, and to the target only when
     input: `begin;
       insert into cf_profiles (id, name) values ('00000000-0000-0000-0000-0000000000d1', 'T-steal');
       insert into cf_heroes (id, profile_id, data) select 't-st-' || x, '00000000-0000-0000-0000-0000000000d1', '{}' from unnest(array['thief','mark','other']) x;
-      select cf_party_create('00000000-0000-0000-0000-0000000000d1', 't-st-thief', 'Steal')->>'code' as code \\gset
-      select count(cf_party_join('00000000-0000-0000-0000-0000000000d1', 't-st-' || x, :'code')) from unnest(array['mark','other']) x;
+      select cf_party_create('00000000-0000-0000-0000-0000000000d1', 't-st-thief', 'Steal')->>'id' as pid \\gset
+      select count(cf_party_join('00000000-0000-0000-0000-0000000000d1', 't-st-' || x, :'pid')) from unnest(array['mark','other']) x;
       insert into cf_events (party_id, from_hero, to_hero, kind, payload)
         select id, 't-st-thief', 't-st-mark', 'steal', '{"caught":false}'::jsonb from cf_parties where name = 'Steal'
         union all select id, 't-st-thief', 't-st-mark', 'steal', '{"caught":true}'::jsonb from cf_parties where name = 'Steal';

@@ -3,9 +3,9 @@
 ## Unreleased
 
 ### Parties (phase 1)
-- The Play sheet's Story view (Features on a phone) has a Party panel, with a Party quick link. A hero with a profile can start a party, which gets a 6-character join code, or join one with its code from any device. A hero is in one party at a time, up to 8 heroes to a party.
+- The Play sheet's Story view (Features on a phone) has a Party panel, with a Party quick link. A hero with a profile can start a party (just a name), or pick one from the list of open parties, which shows how many heroes each has, and join it. A hero is in one party at a time, up to 8 heroes to a party. Open party names are unique.
 - The panel shows the members (name, level, class and whose profile) and the party log: who started the party, who joined and who left. It refreshes with the 30-second sync while the sheet is open, and shows the last copy when offline.
-- Leaving asks first. When the last hero leaves, the party closes and its code stops working.
+- Leaving asks first. When the last hero leaves, the party closes and drops off the list.
 - Database: parties, members and the log are new tables, closed to the website's key like the others; the website reaches them only through the new party functions, which check the profile owns the hero. Caps: 20 parties, 8 heroes a party, 500 log lines a day (100 for any one party). The nightly clean-up removes log lines after 30 days. Run `supabase/schema.sql` again to add them; it keeps everything already saved.
 
 ### Fixed

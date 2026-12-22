@@ -40306,7 +40306,8 @@ const cfCloud = (() => {
     "cf:full": "The online storage is full, so this couldn't be saved online. It's still saved on this device.",
     "cf:no-hero": "This hero isn't saved in your profile online yet. Wait for it to sync, then try again.",
     "cf:in-party": "This hero is already in a party. Leave it first.",
-    "cf:no-party": "No party has that join code. Check it with the person who shared it.",
+    "cf:no-party": "That party has closed. Pick another from the list.",
+    "cf:party-name-taken": "A party already has that name. Join it from the list, or choose another name.",
     "cf:party-full": "That party is full (8 heroes).",
     "cf:bad-name": "Give the party a name (up to 40 characters).",
     offline: "Offline. Changes are saved on this device and will sync when you're back online.",
@@ -40663,7 +40664,8 @@ const cfCloud = (() => {
           e.message = "There's no room for more parties online. Parties left empty in the last 30 days still count.";
         throw e;
       }),
-    joinParty: (h, code) => partyAct(h, "cf_party_join", { p_code: code }),
+    parties: () => api("cf_party_list"),
+    joinParty: (h, id) => partyAct(h, "cf_party_join", { p_party: id }),
     leaveParty: (h) => partyAct(h, "cf_party_leave", {}),
     // Another profile's heroes, to view (not saved on this device).
     async others(id) {
@@ -41820,7 +41822,7 @@ function CfNotes({ c: n, update: o }) {
     ],
   });
 }
-// Party panel (phase 1): start a party, join one with its code, leave, see who
+// Party panel (phase 1): start a party, join one from the list, leave, see who
 // is in it and the party log. One party per hero; the log is read-only here.
 const cfPartyLine = (e) => {
   const who = e.from_name || "Someone";
@@ -41838,17 +41840,29 @@ const cfPartyTime = (t) => {
 function CfParty({ c }) {
   const v = useCloud(),
     [name, setName] = Z.useState(""),
-    [code, setCode] = Z.useState(""),
+    [pick, setPick] = Z.useState(""),
+    [list, setList] = Z.useState(null),
     [work, setWork] = Z.useState(null),
     [msg, setMsg] = Z.useState(null);
   Z.useEffect(() => (cfCloud.watchParty(c.id), () => cfCloud.watchParty(null)), [c.id, v.profile?.id]);
+  const inParty = !!cfCloud.party(c.id)?.p,
+    canP = cfCloud.canParty(c.id);
+  // The parties to join, loaded while this hero isn't in one.
+  const loadList = () =>
+    cfCloud.parties().then(
+      (x) => (setList(x || []), setPick((cur) => ((x || []).some((p) => p.id === cur) ? cur : ""))),
+      (e) => setMsg(e.message),
+    );
+  Z.useEffect(() => {
+    canP && !inParty && loadList();
+  }, [c.id, v.profile?.id, inParty, canP, v.at]);
   if (!cfCloud.configured()) return null;
   const head = l.jsx("h3", { children: "Party" });
   if (!v.profile)
     return l.jsxs("div", {
       id: "sec-party",
       className: "box wide cf-party",
-      children: [head, l.jsx("p", { className: "muted small", children: "Pick a profile (top of the page) to start a party or join one with a code." })],
+      children: [head, l.jsx("p", { className: "muted small", children: "Pick a profile (top of the page) to start a party or join one." })],
     });
   if (!cfCloud.canParty(c.id)) return null;
   const st = cfCloud.party(c.id),
@@ -41880,7 +41894,7 @@ function CfParty({ c }) {
         head,
         l.jsxs("p", {
           className: "muted small",
-          children: [c.name || "This hero", " isn't in a party. Start one and share its join code, or join a friend's. A hero can be in one party at a time."],
+          children: [c.name || "This hero", " isn't in a party. Start one, or join one your friends have started. A hero can be in one party at a time."],
         }),
         l.jsxs("div", {
           className: "cf-party-forms",
@@ -41912,28 +41926,39 @@ function CfParty({ c }) {
             }),
             l.jsxs("form", {
               className: "cf-party-form",
-              onSubmit: act("join", () => cfCloud.joinParty(c.id, code).then(() => setCode(""))),
+              onSubmit: act("join", () => cfCloud.joinParty(c.id, pick).then(() => setPick(""))),
               children: [
-                l.jsx("label", { htmlFor: "cf-party-code", children: "Join with a code" }),
+                l.jsx("label", { htmlFor: "cf-party-pick", children: "Join a party" }),
                 l.jsxs("div", {
                   className: "cf-party-row",
                   children: [
-                    l.jsx("input", {
-                      id: "cf-party-code",
-                      className: "cf-party-codein",
-                      value: code,
-                      maxLength: 12,
-                      autoCapitalize: "characters",
-                      autoComplete: "off",
-                      spellCheck: !1,
-                      placeholder: "ABC234",
-                      onChange: (e) => setCode(e.target.value.toUpperCase()),
+                    l.jsxs("select", {
+                      id: "cf-party-pick",
+                      value: pick,
+                      disabled: !list || !list.length,
+                      onChange: (e) => setPick(e.target.value),
+                      children: [
+                        l.jsx("option", {
+                          value: "",
+                          children: !list ? "Loading parties…" : list.length ? "Choose a party…" : "No parties yet",
+                        }),
+                        ...(list || []).map((x) =>
+                          l.jsx(
+                            "option",
+                            {
+                              value: x.id,
+                              children: `${x.name} (${x.members} ${x.members === 1 ? "hero" : "heroes"})`,
+                            },
+                            x.id,
+                          ),
+                        ),
+                      ],
                     }),
                     l.jsx("button", {
                       type: "submit",
                       className: "btn",
-                      disabled: !!work || code.replace(/[^A-Za-z0-9]/g, "").length < 6,
-                      children: work === "join" ? "Joining…" : "Join party",
+                      disabled: !!work || !pick,
+                      children: work === "join" ? "Joining…" : "Join",
                     }),
                   ],
                 }),
@@ -41944,7 +41969,6 @@ function CfParty({ c }) {
         errEl,
       ],
     });
-  const copy = () => navigator.clipboard?.writeText(p.code).then(() => setMsg(null), () => {});
   return l.jsxs("div", {
     id: "sec-party",
     className: "box wide cf-party in",
@@ -41953,19 +41977,9 @@ function CfParty({ c }) {
         className: "cf-party-top",
         children: [
           l.jsxs("h3", { children: ["Party: ", l.jsx("span", { className: "cf-party-name", children: p.name })] }),
-          l.jsxs("div", {
-            className: "cf-party-code",
-            children: [
-              l.jsx("span", { className: "muted small", children: "Join code" }),
-              l.jsx("button", {
-                type: "button",
-                className: "cf-party-codebtn",
-                title: "Copy the join code",
-                "aria-label": `Join code ${p.code.split("").join(" ")}. Copy`,
-                onClick: copy,
-                children: p.code,
-              }),
-            ],
+          l.jsxs("span", {
+            className: "muted small",
+            children: [p.members.length, " of 8 heroes"],
           }),
         ],
       }),

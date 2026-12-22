@@ -10800,14 +10800,9 @@ html:root .cf-play .cf-party-row {
   display: flex;
   gap: 8px;
 }
-html:root .cf-play .cf-party-row input {
+html:root .cf-play .cf-party-row :is(input, select) {
   flex: 1;
   min-width: 0;
-}
-html:root .cf-play .cf-party-codein {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 html:root .cf-play .cf-party-top {
   display: flex;
@@ -10818,21 +10813,6 @@ html:root .cf-play .cf-party-top {
 }
 html:root .cf-play .cf-party-top h3 {
   margin: 0;
-}
-html:root .cf-play .cf-party-code {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-html:root .cf-play .cf-party-codebtn {
-  font: 700 18px ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.18em;
-  padding: 3px 8px 3px 11px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
-  cursor: copy;
 }
 html:root .cf-play .cf-party-members {
   list-style: none;
