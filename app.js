@@ -41451,7 +41451,7 @@ function bj({
       n.length > 0 && l.jsx(CfStarters, { onPick: st }),
       l.jsx("p", {
         className: "cf-ver muted tiny",
-        children: "Character Forge v1.1",
+        children: "Character Forge v1.21",
       }),
     ],
   });

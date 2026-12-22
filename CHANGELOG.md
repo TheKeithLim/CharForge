@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.21 — 2026-12-22
 
 ### QA pass (phase 2: builder)
 - Built 288 heroes through the builder's own screens (every race and subrace with every class, levels 1–20, standard array and point buy, all 13 backgrounds), plus every subclass, then checked each finished hero's Play sheet and printed sheet. Also tested changing class, race and level after making picks, overlapping skills, point buy limits, rolling scores, starting gold, multiclassing, and every step on a phone.
@@ -24,22 +24,42 @@
 
 ### Play sheet
 - **Edit** beside max HP changes your maximum by hand (Aid, the Tough feat, a house rule). It's flagged ⚑ like other overrides, shows the calculated value, and **Use calculated** puts it back. At full HP you stay at full; otherwise current HP can't sit above the new maximum. On phones it's in the band under the pinned strip.
-
-### Paper sheet
-- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
-
-### Online profiles
-- Lower caps: 100 portraits (was 400) and 200 history copies a day (was 1,500), with a new limit of 60 a day for any one profile, so one profile saving over and over can't use up the day's backups for everyone. Run the updated `supabase/schema.sql` in Supabase to apply them.
-
-### Portraits
-- New uploads are stored at up to 600px on the longest side (was 360px), so the large portrait in Features is sharp on high-density screens. Portraits already uploaded stay at 360px until you upload them again.
-- A transparent picture that would be too big for the cloud (Safari saves those as PNG) is shrunk until it fits.
-
-### Play sheet
 - View tabs and the phone dock use drawn line icons (swords, d20, sparkle, backpack, scroll, quill), each in its own colour, so they look the same on every phone and computer instead of mixing emoji with text symbols.
 - Features view shows the portrait large: on PC in its own column beside the features (260px, stays in view as you scroll, tap to change); on phones the header portrait grows to 132px instead of adding a second copy.
 - Phone: the quick-link bar in Features stays pinned just below the HP strip while you scroll.
 - Features are grouped: **Class features**, **Racial traits**, **Background**, **Feats**. The quick links at the top jump to each group (on phones, followed by Notes, Personality, Appearance, Backstory).
+- AC, hit points, Initiative, Speed and Proficiency numbers are a size larger (PC band and phone strip).
+- Phone: there was a second set of Amount / Damage / Heal under the pinned strip. Now the pinned strip is the one place for them, and it gains Temp HP. The band below keeps hit dice, the −5 … +5 steps and death saves.
+- The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
+- Open/close arrows (Cast a Spell, its groups, the help links) sit after the text instead of before it.
+- Spell names are as bold as attack and feature names.
+- "Concentrating on…" moved from Resources into the Spellcasting panel. Characters with no spellcasting only see it, in Resources, while they're concentrating (on a potion, say).
+- Spell slots and limited uses are blue lozenges on small raised keys instead of purple boxes, so they look like buttons. A filled lozenge is one you still have; a used one turns hollow on a dashed key and moves to the end of the row. Tap a filled one to spend it, a hollow one to undo. In the Resources column the count ("3 left · 1 used") sits under the keys.
+- Dark mode is quieter: skill and save numbers only keep an outline when you're proficient, ability stripes are thinner, section rules are fine lines, and Damage, Heal and Cast are tinted instead of solid pastel.
+- The six ability plates in the PC header are a size smaller again. Phone plates are unchanged.
+
+### Paper sheet
+- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
+- Pages are plain white (no parchment), so the **Save ink** option is gone.
+- Paper defaults to **A4**. Letter is still in the Paper menu, and a size you pick is remembered.
+- Page 1: **Notes** moved to the right column under Equipment, which now has 10 blank lines. Bonus actions & reactions fills the rest of the middle column with lines to write on.
+- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
+
+### Online profiles
+- Lower caps: 100 portraits (was 400) and 200 history copies a day (was 1,500), with a new limit of 60 a day for any one profile, so one profile saving over and over can't use up the day's backups for everyone. Run the updated `supabase/schema.sql` in Supabase to apply them.
+- The ☁ header button opens a menu: every profile, the one in use ticked, each with its hero count. Pick one to switch this device to it, or "Manage profiles…" for the Profiles page. A browser with heroes but no profile asks before adding them to the profile you pick.
+- The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
+- Optional: once the site has a Supabase project set up (see the README), the ☁ Profiles button in the header lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
+- Anyone can see every profile and view or print its heroes, but heroes can only be edited or deleted from the profile they belong to.
+- Switching a device to another profile swaps the heroes shown. Unsynced changes must be saved first; the app says so.
+- History: before a hero is overwritten, the old copy is kept (at most one per 10 minutes of editing, and always before a delete or restore). Hero ⋯ menu → History… restores any copy. Deleted heroes come back from Profiles → Recently deleted heroes.
+- Deleting a profile removes it and its heroes for everyone; it can be restored for 30 days. Other devices using it are told, and keep their copies.
+- If two devices change the same hero at once, the first save wins, the other is kept in its History, and a note says so.
+- Portraits are stored once, not in every copy. Caps on profiles, heroes, history and saves keep the free tier from filling up.
+
+### Portraits
+- New uploads are stored at up to 600px on the longest side (was 360px), so the large portrait in Features is sharp on high-density screens. Portraits already uploaded stay at 360px until you upload them again.
+- A transparent picture that would be too big for the cloud (Safari saves those as PNG) is shrunk until it fits.
 
 ### Play sheet: portrait, story, resources
 - The portrait is bigger (124px on PC, 72px on phones, up from 32px). Tap it to add or change a photo.
@@ -55,29 +75,8 @@
 - Arcane Recovery reads "Once a day, after a short rest" instead of "Long rest".
 - Diviners: Portent dice have number fields. Type the d20 you rolled (or tap Roll), then **Use** when you replace a roll. A long rest clears them.
 
-### Play sheet
-- AC, hit points, Initiative, Speed and Proficiency numbers are a size larger (PC band and phone strip).
-- Phone: there was a second set of Amount / Damage / Heal under the pinned strip. Now the pinned strip is the one place for them, and it gains Temp HP. The band below keeps hit dice, the −5 … +5 steps and death saves.
-
 ### Play sheet, wide screens
 - Passive Perception, Investigation and Insight moved from the top of the checks column to between the saving throws and the skills they come from. On phones they stay under the ability plates.
-
-### Play sheet
-- The Spellcasting panel (save DC, spell attack, prepared) now sits above Resources.
-- Open/close arrows (Cast a Spell, its groups, the help links) sit after the text instead of before it.
-- Spell names are as bold as attack and feature names.
-- "Concentrating on…" moved from Resources into the Spellcasting panel. Characters with no spellcasting only see it, in Resources, while they're concentrating (on a potion, say).
-- Spell slots and limited uses are blue lozenges on small raised keys instead of purple boxes, so they look like buttons. A filled lozenge is one you still have; a used one turns hollow on a dashed key and moves to the end of the row. Tap a filled one to spend it, a hollow one to undo. In the Resources column the count ("3 left · 1 used") sits under the keys.
-- Dark mode is quieter: skill and save numbers only keep an outline when you're proficient, ability stripes are thinner, section rules are fine lines, and Damage, Heal and Cast are tinted instead of solid pastel.
-- The six ability plates in the PC header are a size smaller again. Phone plates are unchanged.
-
-### Paper sheet
-- Pages are plain white (no parchment), so the **Save ink** option is gone.
-- Paper defaults to **A4**. Letter is still in the Paper menu, and a size you pick is remembered.
-- Page 1: **Notes** moved to the right column under Equipment, which now has 10 blank lines. Bonus actions & reactions fills the rest of the middle column with lines to write on.
-
-### Fixed
-- Play sheet, wide screens: in a short window the Resources column was cut off below Spellcasting, and at the bottom of the page it slid up and hid the AC/HP strip. The strip now stays at the top of the column, and the panels under it scroll on their own when they don't fit. The column stops above the dice bar.
 
 ### Play sheet redesigned
 - **Header:** a large portrait and name (the name shrinks to fit, then wraps), with race, class and level, background and alignment under it. On wide screens the six abilities sit at the right as plates: the full ability name in its colour, the modifier large with a simple icon (arm, arrow, heart, book, eye, mask), and the score. Tap a plate to roll that ability check. Your class's key abilities get a small "Key" tag.
@@ -109,7 +108,6 @@
 - Fixed: in dark mode, picked skill and option chips and the Ritual / Concentration spell tags had dark text on a dark background. The paper sheet's headings no longer turn light in the on-screen preview in dark mode.
 
 ### Paper sheet: features, notes and spell text
-
 - **Portrait on page 1.** The character portrait now sits in page 1's header, next to the name, instead of on page 2.
 
 - **Full spell text on the paper sheet.** Before printing, pick **Spells: Short / Full text** in the print toolbar (remembered between prints). Short is the spell page with a one-line summary of each spell. Full text replaces those summaries, on the same spell page, with each spell's full SRD text: two columns on plain paper, a heading bar for each level, casting time, range, components and duration, and a box to tick for prepared spells. It runs onto more pages when there are many spells. Homebrew spells show their summary. There's no option to leave the spell page out any more.
@@ -127,19 +125,8 @@
 - The summary panel on the right is hidden on this step, since the card replaces it.
 - One way forward: the last button is "▶ Play", shaped like the header's Play (dark in light mode, gold in dark mode). The duplicate "Open character sheet", "Print a paper sheet" and the summary panel's "Open play sheet" are gone; printing is still the 🖨 Print tab in the header.
 
-### Paper sheet
-- Arcane Recovery says "once a day, after a short rest" on the printed sheet too (it said "long rest").
-
-### Online profiles
-- The ☁ header button opens a menu: every profile, the one in use ticked, each with its hero count. Pick one to switch this device to it, or "Manage profiles…" for the Profiles page. A browser with heroes but no profile asks before adding them to the profile you pick.
-- The profile in use is always in the header (☁ and its name, with a dot: green synced, amber syncing, red a problem); tap it to switch or manage profiles. The home page shows it in large type above your heroes. On a phone, a hero's pages show just ☁ and the dot, to leave room for Build / Play / Print.
-- Optional: once the site has a Supabase project set up (see the README), the ☁ Profiles button in the header lets each player make a profile and pick it on any device. Their heroes are stored online in the profile and follow it. No accounts or passwords. Heroes made before picking a profile are added to it; without a profile, heroes stay in that browser only.
-- Anyone can see every profile and view or print its heroes, but heroes can only be edited or deleted from the profile they belong to.
-- Switching a device to another profile swaps the heroes shown. Unsynced changes must be saved first; the app says so.
-- History: before a hero is overwritten, the old copy is kept (at most one per 10 minutes of editing, and always before a delete or restore). Hero ⋯ menu → History… restores any copy. Deleted heroes come back from Profiles → Recently deleted heroes.
-- Deleting a profile removes it and its heroes for everyone; it can be restored for 30 days. Other devices using it are told, and keep their copies.
-- If two devices change the same hero at once, the first save wins, the other is kept in its History, and a note says so.
-- Portraits are stored once, not in every copy. Caps on profiles, heroes, history and saves keep the free tier from filling up.
+### Fixed
+- Play sheet, wide screens: in a short window the Resources column was cut off below Spellcasting, and at the bottom of the page it slid up and hid the AC/HP strip. The strip now stays at the top of the column, and the panels under it scroll on their own when they don't fit. The column stops above the dice bar.
 
 ## v1.1 — 2026-12-11
 
