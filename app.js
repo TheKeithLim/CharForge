@@ -26799,7 +26799,10 @@ function hl(n, o = ia()) {
   ];
   for (const w of ke) w.parts.push(...kt);
   const gl = ke.reduce((w, X) => (gm(X.parts) > gm(w.parts) ? X : w), ke[0]),
-    yl = Yo(n, "ac", { ...Qa(gl.parts), label: gl.label }),
+    yl = Yo(n, "ac", {
+      ...Qa([...gl.parts, ...cfFx(n).filter((x) => Number(x.ac) > 0).map((x) => ({ label: x.name, value: Number(x.ac) }))]),
+      label: gl.label,
+    }),
     ra = gl.armor,
     ga = gl.shield,
     Xe = d?.speed ?? c?.speed ?? 30,
@@ -26902,6 +26905,10 @@ function hl(n, o = ia()) {
   for (const cf of cfF) {
     const v = Math.round(Number(cf.hp)) || 0;
     v && _a.push({ label: `${cf.name} (custom feat)`, value: v });
+  }
+  for (const fx of cfFx(n)) {
+    const v = Math.round(Number(fx.hp)) || 0;
+    v > 0 && _a.push({ label: fx.name, value: v });
   }
   const Ys = Yo(n, "maxHp", Qa(_a));
   Ys.value < 1 && (Ys.value = 1);
@@ -35321,7 +35328,7 @@ function hw(n, o) {
     (u["Sorcery Points"] -= back), c.push(`${back} sorcery point${back > 1 ? "s" : ""}`);
   }
   return {
-    play: { ...n, used: u },
+    play: cfRestFx({ ...n, used: u }, !1),
     message: c.length
       ? `Short rest finished. Recharged: ${c.join(", ")}.`
       : "Short rest finished.",
@@ -35355,6 +35362,10 @@ function fw(n, o, u = ia()) {
       deathSaves: { success: 0, fail: 0 },
       concentration: null,
       exhaustion: Math.max(0, ex - 1),
+      ...(() => {
+        const p2 = cfRestFx(n, !0);
+        return { effects: p2.effects, cfKeep: p2.cfKeep, cfEnded: p2.cfEnded };
+      })(),
     },
     message: `Long rest finished. HP full, spell slots and features restored${h ? `, ${h} hit ${h === 1 ? "die" : "dice"} back` : ""}${ex ? ", one level of exhaustion gone (if you ate and drank)" : ""}. Temporary HP are gone.`,
   };
@@ -38068,6 +38079,94 @@ function cfTakeItem(c, row, n) {
   n > 0 && (rm[k] = (Number(rm[k]) || 0) + n);
   return { ...c, extraItems: ex, play: { ...p, removed: rm } };
 }
+// ---- Buffs and debuffs (party phase 3) ----
+// play.effects: what's on a hero, [{id, name, type: buff|debuff, note, dur,
+// conc, spell, hp, ac, from, fromName, mine, at}]. `from` is the hero who sent
+// it (none when added here); `mine` marks the hero's own spell on themselves.
+// play.cfKeep: buffs this hero keeps up on others, by send key.
+// play.cfEnded: endings still to tell the other side about (sent by cfCloud).
+function cfFx(c) {
+  const f = c?.play?.effects;
+  return Array.isArray(f) ? f : [];
+}
+// Reminder text for the spells people cast most on each other.
+const cfFxText = {
+  Bless: { note: "+1d4 to attack rolls and saving throws" },
+  Bane: { note: "−1d4 to attack rolls and saving throws", type: "debuff" },
+  "Shield of Faith": { note: "+2 AC", ac: 2 },
+  Guidance: { note: "+1d4 to one ability check" },
+  Resistance: { note: "+1d4 to one saving throw" },
+  Aid: { note: "+5 hit points and hit point maximum (+5 per slot level above 2nd)" },
+  Sanctuary: { note: "Attackers must pass a Wisdom save or pick a new target" },
+  Heroism: { note: "Can't be frightened; temporary HP each turn equal to the caster's modifier" },
+  "Protection from Evil and Good": { note: "Aberrations, celestials, elementals, fey, fiends and undead have disadvantage to hit; they can't charm, frighten or possess" },
+};
+// Ready-made effects to add to yourself (a monster's Bane, a hag's Hex...).
+const cfFxPresets = [
+  { name: "Bane", type: "debuff", dur: "1 minute", conc: !0, note: cfFxText.Bane.note },
+  { name: "Hex", type: "debuff", dur: "1 hour", conc: !0, note: "Disadvantage on checks with one ability; the hexer deals an extra 1d6 necrotic to you" },
+  { name: "Bless", type: "buff", dur: "1 minute", conc: !0, note: cfFxText.Bless.note },
+  { name: "Guidance", type: "buff", dur: "1 minute", conc: !0, note: cfFxText.Guidance.note },
+  { name: "Resistance", type: "buff", dur: "1 minute", conc: !0, note: cfFxText.Resistance.note },
+  { name: "Shield of Faith", type: "buff", dur: "10 minutes", conc: !0, note: "+2 AC", ac: 2 },
+  { name: "Sanctuary", type: "buff", dur: "1 minute", note: cfFxText.Sanctuary.note },
+  { name: "Heroism", type: "buff", dur: "1 minute", conc: !0, note: cfFxText.Heroism.note },
+  { name: "Protection from Evil and Good", type: "buff", dur: "10 minutes", conc: !0, note: cfFxText["Protection from Evil and Good"].note },
+];
+// "1 minute" -> "1 min"; whether a duration is an hour or less (a short rest ends it).
+const cfDurShort = (d) =>
+  String(d || "")
+    .replace(/^Concentration,\s*up to\s*/i, "")
+    .replace(/minutes?/i, "min")
+    .replace(/hours?/i, "hr")
+    .replace(/rounds?/i, "rd");
+function cfDurHour(d) {
+  const t = String(d || "").toLowerCase();
+  if (/instant/.test(t)) return !0;
+  const m = t.match(/(\d+)\s*(round|rd|minute|min|hour|hr|day)/);
+  if (!m) return !1;
+  const n = Number(m[1]),
+    u = m[2];
+  return u.startsWith("r") ? !0 : u.startsWith("m") ? n <= 60 : u.startsWith("h") ? n <= 1 : !1;
+}
+// The effect a spell puts on its targets, at a slot level.
+function cfSpellFx(sp, slot) {
+  const t = cfFxText[sp.name] || {};
+  const fx = {
+    name: sp.name.slice(0, 40),
+    type: t.type || "buff",
+    note: (t.note || sp.summary || "").slice(0, 160),
+    dur: String(sp.duration || "").slice(0, 24),
+    conc: !!sp.concentration,
+    spell: sp.name.slice(0, 60),
+  };
+  sp.name === "Aid" && (fx.hp = Math.min(50, 5 * Math.max(1, (slot || 2) - 1)));
+  t.ac && (fx.ac = t.ac);
+  return fx;
+}
+// Buff spells that can go on someone else.
+const cfBuffsOthers = (sp) =>
+  cfSpellCat(sp) === "buff" && sp.rollKind !== "heal" && !/^self/i.test(sp.range || "") && !/^instant/i.test(sp.duration || "");
+// End effects (on this hero) and buffs it keeps up (on others) that `pick`
+// matches. Endings that the other side should hear about go into cfEnded.
+function cfEndFx(play, pick, why) {
+  const fx = Array.isArray(play?.effects) ? play.effects : [],
+    keep = play?.cfKeep || {};
+  const gone = fx.filter((x) => pick(x)),
+    kg = Object.keys(keep).filter((k) => pick({ ...keep[k], id: k, keep: !0 }));
+  if (!gone.length && !kg.length) return play;
+  const k2 = { ...keep };
+  kg.forEach((k) => delete k2[k]);
+  const ended = [
+    ...(play.cfEnded || []),
+    ...gone.filter((x) => x.from).map((x) => ({ dir: "t", ref: x.id, to: x.from, toName: x.fromName, name: x.name, why })),
+    ...kg.map((k) => ({ dir: "c", ref: k, to: keep[k].to, toName: keep[k].toName, name: keep[k].name, why })),
+  ];
+  return { ...play, effects: fx.filter((x) => !pick(x)), cfKeep: k2, cfEnded: ended };
+}
+// A rest: a long one ends everything, a short one what lasts an hour or less.
+const cfRestFx = (play, long) =>
+  cfEndFx(play, (x) => long || cfDurHour(x.dur), long ? "long rest" : "short rest");
 // Coins as one copper total (inventory.coinsCp, moved with play.coinsAdj).
 const cfRates = { pp: 1e3, gp: 100, ep: 50, sp: 10, cp: 1 };
 const cfCoinPayload = (n, unit) => ({ coins: Math.round(n) * cfRates[unit], n: Math.round(n), unit });
@@ -40787,6 +40886,7 @@ const cfCloud = (() => {
       const c = watch && st.party[watch];
       c && ((c.err = e.message), emit());
     });
+    fxTick();
     st.outbox.length && (await flush());
     await inboxTick();
     skip.size && kick(800);
@@ -40899,9 +40999,55 @@ const cfCloud = (() => {
       const v = Math.max(0, Kn(play, mx) - rec.g); // never below 0 HP
       np = { ...play, hp: v >= mx ? null : v };
     } else if (rec.k === "temp_hp" && rec.t1 > rec.t0) np = { ...play, temp: Math.min(play.temp || 0, rec.t0) };
+    else if (rec.k === "buff") np = { ...play, effects: cfFx(c).filter((x) => x.id !== rec.ref) };
     return { ...c, play: { ...np, cfApplied: ap } };
   }
   const itemName = cfGiftName;
+  function applyBuff(c, ev) {
+    const pl = ev.payload || {},
+      ref = ev.client_key;
+    if (cfFx(c).some((x) => x.id === ref)) return c;
+    const fx = { id: ref, name: pl.name, type: pl.type === "debuff" ? "debuff" : "buff", from: ev.from_hero, fromName: ev.from_name, at: Date.now() };
+    for (const k of ["note", "dur", "spell"]) pl[k] && (fx[k] = String(pl[k]));
+    pl.conc && (fx.conc = !0);
+    Number(pl.hp) > 0 && (fx.hp = Number(pl.hp));
+    Number(pl.ac) > 0 && (fx.ac = Number(pl.ac));
+    const p = c.play || {};
+    // Aid: the maximum goes up (from effects), and current HP with it.
+    const np = { ...p, effects: [...cfFx(c), fx], ...(fx.hp && p.hp != null ? { hp: p.hp + fx.hp } : {}) };
+    const ap = { ...(p.cfApplied || {}), [ev.id]: { k: "buff", ref, at: Date.now() } };
+    const keys = Object.keys(ap);
+    keys.length > 30 && keys.slice(0, keys.length - 30).forEach((k) => delete ap[k]);
+    return { ...c, play: { ...np, cfApplied: ap } };
+  }
+  // A buff ended by the other side: the effect comes off (target), or the
+  // caster's "keeping up" list loses it.
+  const endBuff = (c, ref) => {
+    const p = c.play || {},
+      k2 = { ...(p.cfKeep || {}) };
+    delete k2[ref];
+    return { ...c, play: { ...p, effects: cfFx(c).filter((x) => x.id !== ref), cfKeep: k2 } };
+  };
+  // Concentration that moved on ends the buffs it held; endings made here
+  // (rests, tapping one off) are sent to the other side, once each.
+  function fxTick() {
+    if (!me() || hold) return;
+    for (const c of get()) {
+      const p = c.play || {},
+        conc = p.concentration || null,
+        held = (x) => x.conc && (x.keep || x.mine) && x.spell && x.spell !== conc;
+      const p2 = cfEndFx(p, held, "concentration ended");
+      const ended = p2.cfEnded || [];
+      if (p2 === p && !ended.length) continue;
+      mut(c.id, (h) => ({ ...h, play: { ...cfEndFx(h.play || {}, held, "concentration ended"), cfEnded: [] } }));
+      for (const e of ended) {
+        const key = (e.dir + e.ref).slice(0, 64);
+        if (!e.to || st.outbox.some((o) => o.key === key) || st.sentIds[key]) continue;
+        st.outbox.push({ key, from: c.id, to: e.to, toName: e.toName, kind: "buff_end", payload: { ref: e.ref, name: e.name, dir: e.dir, ...(e.why ? { why: e.why } : {}) }, at: Date.now() });
+      }
+      (save(), emit());
+    }
+  }
   async function claim(id, action) {
     try {
       return (await api("cf_resolve", { p_profile: me(), p_event: id, p_action: action })) || {};
@@ -40933,6 +41079,32 @@ const cfCloud = (() => {
               ? `${ev.from_name} gave ${ev.to_name} ${ev.payload.amount} temporary HP.`
               : `${ev.from_name} offered ${ev.to_name} ${ev.payload.amount} temporary HP; ${ev.to_name} kept their ${rec?.t0} (they don't add up).`;
         (toast({ ev: ev.id, hero: ev.to_hero, msg: what, undo: "in", ttl: 6e4 }), nudgeHero(ev.to_hero));
+      } else if (ev.to_me && ev.status === "pending" && ev.kind === "buff") {
+        if (!heroOf(ev.to_hero)) continue;
+        const r = await claim(ev.id, "apply");
+        if (!r.ok) continue;
+        mut(ev.to_hero, (c) => applyBuff(c, ev));
+        (toast({ ev: ev.id, hero: ev.to_hero, msg: `${ev.from_name} put ${ev.payload?.name || "an effect"} on ${ev.to_name}${ev.payload?.note ? `: ${ev.payload.note}` : ""}.`, ttl: 8e3 }), nudgeHero(ev.to_hero));
+      } else if (ev.to_me && ev.status === "pending" && ev.kind === "buff_end") {
+        const c = heroOf(ev.to_hero);
+        if (!c) continue;
+        const ref = ev.payload?.ref,
+          here = cfFx(c).some((x) => x.id === ref) || !!c.play?.cfKeep?.[ref],
+          old = Date.now() - new Date(ev.created_at).getTime() > 6e4;
+        // Wait while the buff it ends hasn't reached this copy of the hero yet.
+        if (!here && (ev.ref_status === "pending" || (ev.ref_status === "applied" && !old))) continue;
+        const r = await claim(ev.id, "apply");
+        if (!r.ok || !here) continue;
+        const keeper = !!c.play?.cfKeep?.[ref];
+        mut(ev.to_hero, (h) => endBuff(h, ref));
+        const why = ev.payload?.why ? ` (${ev.payload.why})` : "";
+        toast({
+          ev: ev.id,
+          hero: ev.to_hero,
+          msg: keeper ? `${ev.payload?.name || "A buff"} on ${ev.from_name} ended${why}.` : `${ev.from_name}'s ${ev.payload?.name || "buff"} on ${ev.to_name} ended${why}.`,
+          ttl: 8e3,
+        });
+        nudgeHero(ev.to_hero);
       } else if (ev.to_me && ev.status === "undone") {
         // Only a device that has the record of applying it can reverse it (another
         // one may not have that copy of the hero yet; it will after a sync).
@@ -40940,7 +41112,7 @@ const cfCloud = (() => {
         const r = await claim(ev.id, "settle");
         if (!r.ok) continue;
         (mut(ev.to_hero, (c) => reverseHP(c, ev.id)),
-          toast({ ev: ev.id, hero: ev.to_hero, msg: `${ev.from_name}'s ${ev.kind === "heal" ? "healing" : "temporary HP"} on ${ev.to_name} was undone.`, ttl: 8e3 }),
+          toast({ ev: ev.id, hero: ev.to_hero, msg: `${ev.from_name}'s ${ev.kind === "heal" ? "healing" : ev.kind === "buff" ? ev.payload?.name || "buff" : "temporary HP"} on ${ev.to_name} was undone.`, ttl: 8e3 }),
           nudgeHero(ev.to_hero));
       } else if (ev.to_me && ev.status === "pending" && ev.kind === "give") {
         heroOf(ev.to_hero) && inc.push(ev);
@@ -40969,7 +41141,40 @@ const cfCloud = (() => {
       }
     }
     incoming = inc;
+    fxSync(res?.fx);
     emit();
+  }
+  // Put each hero's effects and kept-up buffs right against the buffs the server
+  // has in force: two devices changing a hero at once can drop or revive one
+  // (the server keeps one device's copy). Endings made here but not sent yet,
+  // and sends not made yet, are left alone.
+  function fxSync(list) {
+    if (!Array.isArray(list)) return;
+    const on = new Map(list.map((b) => [b.ref, b])),
+      waiting = (k) => st.outbox.some((o) => o.key === k);
+    for (const c of get()) {
+      const p = c.play || {},
+        ended = new Set((p.cfEnded || []).map((e) => e.ref)),
+        fx = cfFx(c),
+        keep = p.cfKeep || {};
+      const drop = fx.filter((f) => f.from && !on.has(f.id) && !waiting("t" + f.id)).map((f) => f.id),
+        add = list.filter(
+          (b) => b.to === c.id && b.status === "applied" && !fx.some((f) => f.id === b.ref) && !ended.has(b.ref) && !waiting("t" + b.ref) && !st.sentIds["t" + b.ref],
+        ),
+        kdrop = Object.keys(keep).filter((k) => !on.has(k) && !waiting(k)),
+        kadd = list.filter((b) => b.from === c.id && !keep[b.ref] && !ended.has(b.ref) && !waiting("c" + b.ref) && !st.sentIds["c" + b.ref]);
+      if (!drop.length && !add.length && !kdrop.length && !kadd.length) continue;
+      mut(c.id, (h) => {
+        const hp = h.play || {},
+          k2 = { ...(hp.cfKeep || {}) };
+        kdrop.forEach((k) => delete k2[k]);
+        for (const b of kadd)
+          k2[b.ref] = { to: b.to, toName: b.to_name, name: b.payload?.name, type: b.payload?.type, dur: b.payload?.dur, conc: !!b.payload?.conc, spell: b.payload?.spell, at: Date.parse(b.at) || Date.now() };
+        let h2 = { ...h, play: { ...hp, cfKeep: k2, effects: cfFx(h).filter((f) => !drop.includes(f.id)) } };
+        for (const b of add) h2 = applyBuff(h2, { ...b, client_key: b.ref, from_hero: b.from, from_name: b.from_name, id: "s" + b.ref });
+        return h2;
+      });
+    }
   }
   async function flush() {
     const left = [];
@@ -40988,7 +41193,9 @@ const cfCloud = (() => {
           continue;
         }
         // The server won't take it (not in the party any more, say): undo it here.
-        (o.kind === "give" && giveBack(o), note(`Couldn't send to ${o.toName || "that hero"}: ${e.message}`));
+        o.kind === "buff" && dropKeep(o.from, o.key);
+        o.kind === "give" && giveBack(o);
+        o.kind === "buff_end" || note(`Couldn't send to ${o.toName || "that hero"}: ${e.message}`);
       }
     }
     const ks = Object.keys(st.sentIds);
@@ -40997,6 +41204,12 @@ const cfCloud = (() => {
     // Couldn't reach the server: try again soon, not only at the 30-second sync.
     stop && kick(5e3);
   }
+  const dropKeep = (h, key) =>
+    mut(h, (c) => {
+      const k2 = { ...(c.play?.cfKeep || {}) };
+      delete k2[key];
+      return { ...c, play: { ...c.play, cfKeep: k2 } };
+    });
   function giveBack(o) {
     mut(o.from, (c) => {
       const out = { ...(c.play.cfOut || {}) };
@@ -41047,7 +41260,7 @@ const cfCloud = (() => {
       me() && st.parties?.length && cfRt.set(cfg(), st.parties, () => kick(150));
     },
     changed() {
-      me() && !hold && kick();
+      me() && !hold && (fxTick(), kick());
     },
     sync,
     dismiss(id) {
@@ -41156,12 +41369,59 @@ const cfCloud = (() => {
       queue({ key, from, to, toName, kind: "give", payload, at: Date.now() });
       return key;
     },
+    // Put a buff or debuff on up to 3 heroes (the caster may be one of them).
+    // fx: {name, type, note, dur, conc, spell, hp, ac}. Returns the send keys
+    // and the id of the effect put on the caster, for Undo.
+    sendBuff(from, targets, fx) {
+      const c = heroOf(from);
+      if (!c) throw new Error("That hero isn't on this device.");
+      if (!targets.length || targets.length > 3) throw new Error("Pick 1 to 3 heroes.");
+      const pl = { name: String(fx.name || "").trim().slice(0, 40), type: fx.type === "debuff" ? "debuff" : "buff" };
+      if (!pl.name) throw new Error("Give the effect a name.");
+      for (const k of ["note", "dur", "spell"]) fx[k] && (pl[k] = String(fx[k]).slice(0, k === "note" ? 160 : k === "dur" ? 24 : 60));
+      fx.conc && (pl.conc = !0);
+      Number(fx.hp) > 0 && (pl.hp = Math.min(50, Math.round(fx.hp)));
+      Number(fx.ac) > 0 && (pl.ac = Math.min(5, Math.round(fx.ac)));
+      const others = targets.filter((t) => t.hero !== from),
+        group = others.length > 1 ? uid().replace(/[^A-Za-z0-9_-]/g, "") : null,
+        now = Date.now(),
+        sends = others.map((t) => ({ key: uid().replace(/[^A-Za-z0-9_-]/g, ""), t })),
+        self = targets.some((t) => t.hero === from) ? { id: uid().replace(/[^A-Za-z0-9_-]/g, ""), ...pl, mine: !!pl.spell, at: now } : null;
+      mut(from, (h) => {
+        const p = h.play || {},
+          keep = { ...(p.cfKeep || {}) };
+        for (const { key, t } of sends)
+          keep[key] = { to: t.hero, toName: t.name, name: pl.name, type: pl.type, dur: pl.dur, conc: !!pl.conc, spell: pl.spell, at: now };
+        return {
+          ...h,
+          play: {
+            ...p,
+            cfKeep: keep,
+            ...(self ? { effects: [...cfFx(h), self], ...(self.hp && p.hp != null ? { hp: p.hp + self.hp } : {}) } : {}),
+          },
+        };
+      });
+      for (const { key, t } of sends)
+        st.outbox.push({ key, from, to: t.hero, toName: t.name, kind: "buff", payload: { ...pl, ...(group ? { group } : {}) }, at: now });
+      (save(), emit(), me() && !hold && (busy ? (again = !0) : sync()));
+      return { keys: sends.map((x) => x.key), self: self?.id || null };
+    },
+    // End an effect on hero h (tapped off), or a buff it keeps up on someone.
+    endEffect(h, id, why) {
+      mut(h, (c) => ({ ...c, play: cfEndFx(c.play || {}, (x) => x.id === id, why) }));
+    },
+    // Add an effect to yourself (a debuff from a monster, a potion...).
+    addSelfEffect(h, fx) {
+      const id = uid().replace(/[^A-Za-z0-9_-]/g, "");
+      mut(h, (c) => ({ ...c, play: { ...(c.play || {}), effects: [...cfFx(c), { id, ...fx, at: Date.now() }] } }));
+      return id;
+    },
     // The sender's Undo, within 10 seconds.
     async undoSend(key) {
       const i = st.outbox.findIndex((o) => o.key === key);
       if (i >= 0) {
         const [o] = st.outbox.splice(i, 1);
-        (o.kind === "give" && giveBack(o), save(), emit());
+        (o.kind === "give" && giveBack(o), o.kind === "buff" && dropKeep(o.from, o.key), save(), emit());
         return !0;
       }
       const s = st.sentIds[key];
@@ -41171,6 +41431,8 @@ const cfCloud = (() => {
         throw e;
       });
       if (!r.ok) throw new Error("Too late to undo: it was already resolved.");
+      const o = get().find((c) => c.play?.cfKeep?.[key]);
+      o && dropKeep(o.id, key);
       (await inboxTick().catch(() => {}), kick(200));
       return !0;
     },
@@ -42226,6 +42488,7 @@ function CfConditions({ play: o, setPlay: u }) {
           on.length === 0 &&
             !o.concentration &&
             !ex &&
+            !(Array.isArray(o.effects) && o.effects.length) &&
             l.jsx("span", {
               className: "muted small",
               children: "None right now",
@@ -42374,6 +42637,9 @@ const cfPartyLine = (e) => {
   if (e.kind === "heal") return `${who} healed ${e.to_name || "an ally"} for ${e.payload?.amount ?? "?"} HP${e.payload?.spell ? ` (${e.payload.spell})` : ""}${st}.`;
   if (e.kind === "temp_hp") return `${who} gave ${e.to_name || "an ally"} ${e.payload?.amount ?? "?"} temporary HP${st}.`;
   if (e.kind === "give") return `${who} gave ${e.to_name || "an ally"} ${cfGiftName(e.payload)}${st}.`;
+  if (e.kind === "buff") return `${who} put ${e.payload?.name || "an effect"} on ${e.to_name || "an ally"}${st}.`;
+  if (e.kind === "buff_end")
+    return `${e.payload?.dir === "t" ? `${e.to_name || "An ally"}'s ${e.payload?.name || "effect"} on ${who}` : `${who}'s ${e.payload?.name || "effect"} on ${e.to_name || "an ally"}`} ended${e.payload?.why ? ` (${e.payload.why})` : ""}.`;
   if (e.kind === "lead") return `${who} now runs the party.`;
   if (e.kind === "added") return `${by} added ${e.to_name || "a hero"}.`;
   if (e.kind === "removed") return `${by} removed ${e.to_name || "a hero"}.`;
@@ -42738,6 +43004,58 @@ function cfCastHealAt({ c, m, casters, setPlay, roller }, spell, to, want) {
   cfSendHeal(c.id, to, amt, spell.name);
   return `Cast ${spell.name} with a ${usePact ? "pact" : Xo[lvl] + "-level"} slot: ${amt} HP to ${cfAllies(c.id).find((x) => x.hero === to)?.name}.`;
 }
+// Cast a buff spell on up to 3 heroes (allies, and the caster as "me"): spend
+// a slot as for healing (cantrips need none), hold concentration, send.
+// Returns a message for the command bar or the form.
+function cfCastBuffAt({ c, m, casters, setPlay }, spell, to, want) {
+  const info = casters.find((x) => x.castable.some((y) => y.id === spell.id) || (x.cantrips || []).some((y) => y.id === spell.id));
+  if (!info) return `${c.name || "This hero"} can't cast ${spell.name} right now (not prepared).`;
+  if (!to.length) return "Pick who it goes on.";
+  if (to.length > 3) return "Up to 3 heroes at once.";
+  let lvl = 0,
+    usePact = !1;
+  const pact = m.pact,
+    pn = pact ? `Pact slots (level ${pact.level})` : "";
+  if (spell.level > 0) {
+    const free = wv(c.play, m),
+      pactLeft = pact ? Rm(c.play, pn, pact.slots) : 0;
+    lvl = null;
+    for (let i = Math.max(spell.level, want || 0); i <= 9; i++)
+      if ((free[i - 1] || 0) > 0 && (!want || i === want)) {
+        lvl = i;
+        break;
+      }
+    if (lvl == null && pact && pact.level >= spell.level && pactLeft > 0 && (!want || want === pact.level)) ((lvl = pact.level), (usePact = !0));
+    if (lvl == null) return `No ${want ? Xo[want] + "-level " : ""}slot left for ${spell.name}. Rest to recover slots.`;
+  }
+  // Slot and concentration first, in the same update as the send below. A new
+  // concentration spell ends the buffs the old one held (even the same spell).
+  setPlay((W) => {
+    let w = lvl ? (usePact ? oc(W, pn, (W.used[pn] ?? 0) + 1) : Sv(W, lvl, (W.slotsUsed[lvl - 1] ?? 0) + 1)) : W;
+    return spell.concentration
+      ? { ...cfEndFx(w, (x) => x.conc && (x.keep || x.mine), "cast again"), concentration: spell.name }
+      : w;
+  });
+  const fx = cfSpellFx(spell, lvl),
+    names = to.map((t) => (t.hero === c.id ? "you" : t.name));
+  try {
+    const r = cfCloud.sendBuff(c.id, to, fx);
+    cfCloud.toast({ msg: `${spell.name} on ${names.join(", ")}.`, undo: "out", keys: r.keys, hero: c.id, selfFx: r.self, ttl: 1e4 });
+  } catch (e) {
+    return e.message;
+  }
+  return `Cast ${spell.name}${lvl ? ` with a ${usePact ? "pact" : Xo[lvl] + "-level"} slot` : ""} on ${names.join(", ")}.`;
+}
+// A custom buff or debuff sent to allies (and/or put on yourself).
+function cfSendFx(c, to, fx) {
+  try {
+    const r = cfCloud.sendBuff(c.id, to, fx);
+    cfCloud.toast({ msg: `${fx.name} on ${to.map((t) => (t.hero === c.id ? "you" : t.name)).join(", ")}.`, undo: "out", keys: r.keys, hero: c.id, selfFx: r.self, ttl: 1e4 });
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
 // Closest match by name: exact, then starts with, then contains, then a near spelling.
 function cfClosest(q, list, key = (x) => x) {
   const t = String(q || "").trim().toLowerCase();
@@ -42767,6 +43085,139 @@ function cfClosest(q, list, key = (x) => x) {
     null
   );
 }
+// What's on an ally: buffs, debuffs, conditions, concentration (as last synced).
+function CfAllyFx({ x }) {
+  const fx = Array.isArray(x.fx) ? x.fx : [],
+    cond = Array.isArray(x.cond) ? x.cond : [],
+    exh = Number(x.exh) || 0;
+  if (!fx.length && !cond.length && !x.conc && !exh) return null;
+  const nm = (id) => (cfConds.find((y) => y[0] === id) || [id, id])[1];
+  return l.jsxs("span", {
+    className: "cf-ally-fx",
+    children: [
+      ...fx.map((f) =>
+        l.jsx("span", { className: "cf-fx-chip " + (f.type === "debuff" ? "debuff" : "buff"), title: f.note || "", children: f.name }, f.id),
+      ),
+      ...cond.map((id) => l.jsx("span", { className: "cf-fx-chip cond", children: nm(id) }, id)),
+      exh ? l.jsx("span", { className: "cf-fx-chip cond", children: `Exhaustion ${exh}` }) : null,
+      x.conc ? l.jsx("span", { className: "cf-fx-chip conc", title: "Concentrating", children: `✦ ${x.conc}` }) : null,
+    ],
+  });
+}
+// Your own buffs and debuffs (beside Conditions): tap × to end one; the buffs
+// you keep up on others; add one to yourself.
+function CfEffects({ play: o, setPlay: u }) {
+  const [add, setAdd] = Z.useState(!1),
+    [pick, setPick] = Z.useState(""),
+    [cfx, setCfx] = Z.useState({ name: "", note: "", type: "debuff", dur: "1 minute" }),
+    fx = Array.isArray(o.effects) ? o.effects : [],
+    keep = Object.entries(o.cfKeep || {}),
+    end = (id, why) => u((P) => cfEndFx(P, (x) => x.id === id, why));
+  const addIt = (e) => {
+    e.preventDefault();
+    const pre = cfFxPresets.find((x) => x.name === pick),
+      f = pre ? { ...pre } : { ...cfx, name: cfx.name.trim().slice(0, 40) };
+    if (!f.name) return;
+    const id = "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    (u((P) => ({ ...P, effects: [...(Array.isArray(P.effects) ? P.effects : []), { id, ...f, at: Date.now() }] })),
+      setAdd(!1),
+      setPick(""),
+      setCfx({ name: "", note: "", type: "debuff", dur: "1 minute" }));
+  };
+  return l.jsxs("div", {
+    className: "cf-fx",
+    children: [
+      l.jsxs("div", {
+        className: "cf-chiprow",
+        role: "list",
+        "aria-label": "Buffs and debuffs on you",
+        children: [
+          ...fx.map((f) =>
+            l.jsxs(
+              "span",
+              {
+                role: "listitem",
+                className: "cf-fx-chip " + (f.type === "debuff" ? "debuff" : "buff"),
+                title: [f.note, f.fromName && `from ${f.fromName}`].filter(Boolean).join(" — "),
+                children: [
+                  f.type === "debuff" ? "▼ " : "▲ ",
+                  l.jsx("strong", { children: f.name }),
+                  f.note ? `: ${f.note}` : "",
+                  f.dur ? l.jsx("em", { children: ` · ${cfDurShort(f.dur)}` }) : null,
+                  f.fromName ? l.jsx("em", { children: ` · ${f.fromName}` }) : null,
+                  l.jsx("button", { type: "button", className: "cf-fx-x", "aria-label": `End ${f.name}`, onClick: () => end(f.id, "ended"), children: "×" }),
+                ],
+              },
+              f.id,
+            ),
+          ),
+          l.jsx("button", {
+            type: "button",
+            className: "cf-cond cf-fx-add",
+            "aria-expanded": add,
+            onClick: () => setAdd(!add),
+            children: "+ Buff or debuff",
+          }),
+        ],
+      }),
+      keep.length > 0 &&
+        l.jsxs("div", {
+          className: "cf-chiprow",
+          role: "list",
+          "aria-label": "Buffs you keep up",
+          children: [
+            l.jsx("span", { className: "muted small", children: "You keep up:" }),
+            ...keep.map(([k, x]) =>
+              l.jsxs(
+                "span",
+                {
+                  role: "listitem",
+                  className: "cf-fx-chip keep " + (x.type === "debuff" ? "debuff" : "buff"),
+                  children: [
+                    `${x.name} on ${x.toName || "an ally"}`,
+                    x.dur ? l.jsx("em", { children: ` · ${cfDurShort(x.dur)}` }) : null,
+                    l.jsx("button", { type: "button", className: "cf-fx-x", "aria-label": `End ${x.name} on ${x.toName || "an ally"}`, onClick: () => end(k, "ended by the caster"), children: "×" }),
+                  ],
+                },
+                k,
+              ),
+            ),
+          ],
+        }),
+      add &&
+        l.jsxs("form", {
+          className: "cf-ally-form",
+          onSubmit: addIt,
+          children: [
+            l.jsxs("select", {
+              "aria-label": "Effect to add",
+              value: pick,
+              onChange: (e) => setPick(e.target.value),
+              children: [
+                l.jsx("option", { value: "", children: "Custom…" }),
+                ...cfFxPresets.map((x) => l.jsx("option", { value: x.name, children: `${x.name} (${x.type})` }, x.name)),
+              ],
+            }),
+            !pick &&
+              l.jsxs(l.Fragment, {
+                children: [
+                  l.jsx("input", { "aria-label": "Effect name", placeholder: "Name", maxLength: 40, value: cfx.name, onChange: (e) => setCfx({ ...cfx, name: e.target.value }) }),
+                  l.jsx("input", { "aria-label": "What it does", placeholder: "What it does", maxLength: 160, value: cfx.note, onChange: (e) => setCfx({ ...cfx, note: e.target.value }) }),
+                  l.jsxs("select", {
+                    "aria-label": "Buff or debuff",
+                    value: cfx.type,
+                    onChange: (e) => setCfx({ ...cfx, type: e.target.value }),
+                    children: [l.jsx("option", { value: "debuff", children: "Debuff" }), l.jsx("option", { value: "buff", children: "Buff" })],
+                  }),
+                  l.jsx("input", { "aria-label": "Duration", placeholder: "1 minute", maxLength: 24, className: "cf-ally-qty", value: cfx.dur, onChange: (e) => setCfx({ ...cfx, dur: e.target.value }) }),
+                ],
+              }),
+            l.jsx("button", { type: "submit", className: "btn small primary", children: "Add to me" }),
+          ],
+        }),
+    ],
+  });
+}
 // Ally cards at the top of the Turn view: tap one to send your healing to it.
 function CfAllyCards({ c, m, casters, setPlay }) {
   const v = useCloud(),
@@ -42777,6 +43228,9 @@ function CfAllyCards({ c, m, casters, setPlay }) {
     [item, setItem] = Z.useState(""),
     [qty, setQty] = Z.useState("1"),
     [unit, setUnit] = Z.useState("gp"),
+    [bsp, setBsp] = Z.useState(""),
+    [also, setAlso] = Z.useState([]),
+    [cfx, setCfx] = Z.useState({ name: "", note: "", type: "buff", dur: "1 minute" }),
     [err, setErr] = Z.useState(null);
   Z.useEffect(() => (cfCloud.watchParty(c.id), () => cfCloud.watchParty(null)), [c.id, v.profile?.id]);
   const allies = cfAllies(c.id);
@@ -42790,10 +43244,26 @@ function CfAllyCards({ c, m, casters, setPlay }) {
         return [];
       }
     })(),
-    healSpells = casters.flatMap((x) => x.castable).filter(cfHealsOthers);
+    healSpells = casters.flatMap((x) => x.castable).filter(cfHealsOthers),
+    buffSpells = casters
+      .flatMap((x) => [...(x.cantrips || []), ...x.castable])
+      .filter((s, i, a) => cfBuffsOthers(s) && a.findIndex((t) => t.id === s.id) === i);
   const send = (e) => {
     e.preventDefault();
     setErr(null);
+    if (mode === "buff") {
+      const to = [sel, ...also.map((h) => (h === c.id ? { hero: c.id, name: c.name || "you" } : allies.find((x) => x.hero === h))).filter(Boolean)];
+      if (to.length > 3) return setErr("Up to 3 heroes at once.");
+      if (bsp === "custom" || !buffSpells.length) {
+        if (!cfx.name.trim()) return setErr("Name the effect.");
+        const r = cfSendFx(c, to, { ...cfx, name: cfx.name.trim() });
+        return r ? setErr(r) : (setMode(null), setAlso([]), setCfx({ name: "", note: "", type: "buff", dur: "1 minute" }));
+      }
+      const sp = buffSpells.find((x) => x.id === bsp);
+      if (!sp) return setErr("Pick a spell, or Custom effect.");
+      const r = cfCastBuffAt({ c, m, casters, setPlay }, sp, to);
+      return /^Cast /.test(r) ? (setMode(null), setAlso([])) : setErr(r);
+    }
     if (mode === "coins") {
       const r = cfSendCoins(c, sel.hero, amt, unit);
       if (r === null) return;
@@ -42855,6 +43325,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
                     "aria-hidden": !0,
                     children: l.jsx("i", { style: { width: h.max ? `${Math.round((100 * h.hp) / h.max)}%` : "0" } }),
                   }),
+                  l.jsx(CfAllyFx, { x }),
                 ],
               }),
             },
@@ -42870,6 +43341,7 @@ function CfAllyCards({ c, m, casters, setPlay }) {
             ["temp", "Temp HP…", `/temp ${sel.name.split(" ")[0]} 5`],
             ["give", "Give…", `/give ${sel.name.split(" ")[0]} rope`],
             ["coins", "Give coins…", `/give ${sel.name.split(" ")[0]} 5 gp`],
+            ["buff", "Buff…", `/buff ${sel.name.split(" ")[0]} bless`],
           ].map(([k, t, tip]) =>
             l.jsx(
               "button",
@@ -42891,7 +43363,62 @@ function CfAllyCards({ c, m, casters, setPlay }) {
           className: "cf-ally-form",
           onSubmit: send,
           children: [
-            mode === "coins"
+            mode === "buff"
+              ? l.jsxs(l.Fragment, {
+                  children: [
+                    l.jsxs("select", {
+                      "aria-label": `Buff for ${sel.name}`,
+                      value: buffSpells.length ? bsp : "custom",
+                      onChange: (e) => setBsp(e.target.value),
+                      children: [
+                        buffSpells.length > 0 && l.jsx("option", { value: "", children: "Choose a spell…" }),
+                        ...buffSpells.map((sp) => l.jsx("option", { value: sp.id, children: `${sp.name}${sp.level ? ` (${Xo[sp.level]})` : " (cantrip)"}` }, sp.id)),
+                        l.jsx("option", { value: "custom", children: "Custom effect…" }),
+                      ],
+                    }),
+                    (bsp === "custom" || !buffSpells.length) &&
+                      l.jsxs("span", {
+                        className: "cf-fx-custom",
+                        children: [
+                          l.jsx("input", { "aria-label": "Effect name", placeholder: "Name", maxLength: 40, value: cfx.name, onChange: (e) => setCfx({ ...cfx, name: e.target.value }) }),
+                          l.jsx("input", { "aria-label": "What it does", placeholder: "What it does", maxLength: 160, value: cfx.note, onChange: (e) => setCfx({ ...cfx, note: e.target.value }) }),
+                          l.jsxs("select", {
+                            "aria-label": "Buff or debuff",
+                            value: cfx.type,
+                            onChange: (e) => setCfx({ ...cfx, type: e.target.value }),
+                            children: [l.jsx("option", { value: "buff", children: "Buff" }), l.jsx("option", { value: "debuff", children: "Debuff" })],
+                          }),
+                          l.jsx("input", { "aria-label": "Duration", placeholder: "1 minute", maxLength: 24, className: "cf-ally-qty", value: cfx.dur, onChange: (e) => setCfx({ ...cfx, dur: e.target.value }) }),
+                        ],
+                      }),
+                    l.jsxs("fieldset", {
+                      className: "cf-fx-also",
+                      children: [
+                        l.jsx("legend", { className: "muted small", children: `Also on (up to 3 with ${sel.name})` }),
+                        ...[{ hero: c.id, name: "Me" }, ...allies.filter((x) => x.hero !== sel.hero)].map((x) =>
+                          l.jsxs(
+                            "label",
+                            {
+                              className: "small",
+                              children: [
+                                l.jsx("input", {
+                                  type: "checkbox",
+                                  checked: also.includes(x.hero),
+                                  disabled: !also.includes(x.hero) && also.length >= 2,
+                                  onChange: (e) => setAlso(e.target.checked ? [...also, x.hero] : also.filter((y) => y !== x.hero)),
+                                }),
+                                " ",
+                                x.name,
+                              ],
+                            },
+                            x.hero,
+                          ),
+                        ),
+                      ],
+                    }),
+                  ],
+                })
+              : mode === "coins"
               ? l.jsxs(l.Fragment, {
                   children: [
                     l.jsx("input", {
@@ -42950,7 +43477,14 @@ function CfAllyCards({ c, m, casters, setPlay }) {
             l.jsx("button", {
               type: "submit",
               className: "btn small primary",
-              children: mode === "give" || mode === "coins" ? `Give to ${sel.name}` : `Send to ${sel.name}`,
+              children:
+                mode === "give" || mode === "coins"
+                  ? `Give to ${sel.name}`
+                  : mode === "buff"
+                    ? also.length
+                      ? `Put on ${also.length + 1} heroes`
+                      : `Put on ${sel.name}`
+                    : `Send to ${sel.name}`,
             }),
             err && l.jsx("span", { className: "cf-party-err small", role: "alert", children: err }),
           ],
@@ -42980,6 +43514,7 @@ function cfCommands(c, casters) {
     { cmd: "heal", args: "NAME AMOUNT", ex: "/heal bors 2d4+2", text: "Send healing (a number or dice)" },
     { cmd: "temp", args: "NAME AMOUNT", ex: "/temp bors 5", text: "Send temporary HP" },
     { cmd: "give", args: "NAME ITEM [how many]  or  NAME 5 gp", ex: "/give bors rope 1, /give bors 5 gp", text: "Give an item from your gear, or coins (pp, gp, ep, sp, cp)" },
+    { cmd: "buff", args: "NAME SPELL [NAME2 NAME3]", ex: "/buff bors bless mira me", text: "Cast a buff on up to 3 heroes (me for yourself)" },
     { cmd: "help", args: "", ex: "/help", text: "List these commands" },
   ].filter(Boolean);
 }
@@ -43003,6 +43538,9 @@ function CfCmdBar({ c, m, casters, setPlay }) {
   if (!open) return null;
   const cmds = cfCommands(c, casters),
     allies = cfAllies(c.id),
+    buffSpells = casters
+      .flatMap((x) => [...(x.cantrips || []), ...x.castable])
+      .filter((s, i, a) => cfBuffsOthers(s) && a.findIndex((t) => t.id === s.id) === i),
     rows = (() => {
       try {
         return hl(c).inventory.items;
@@ -43033,6 +43571,20 @@ function CfCmdBar({ c, m, casters, setPlay }) {
     }
     if (cmd.cmd === "give" && parts.length === 3 && /^\d+$/.test(parts[2]))
       return Object.keys(cfRates).map((u) => ({ label: `${parts[2]} ${u}`, hint: `you have ${ei(cfCoinsOf(c))}`, put: base + parts[1] + " " + parts[2] + " " + u }));
+    if (cmd.cmd === "buff" && parts.length === 3) {
+      const q = parts[2].toLowerCase().replace(/-/g, " ");
+      return buffSpells
+        .filter((sp) => !q || sp.name.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map((sp) => ({ label: sp.name, hint: cfFxText[sp.name]?.note || "", put: base + parts[1] + " " + sp.name.toLowerCase().replace(/\s+/g, "-") + " " }));
+    }
+    if (cmd.cmd === "buff" && parts.length > 3 && parts.length <= 5) {
+      const q = parts[parts.length - 1].toLowerCase(),
+        pre = base + parts.slice(1, -1).join(" ") + " ";
+      return [{ name: "me", profile: "yourself" }, ...allies]
+        .filter((x) => !q || x.name.toLowerCase().startsWith(q))
+        .map((x) => ({ label: x.name, hint: x.profile, put: pre + x.name.split(" ")[0].toLowerCase() + " " }));
+    }
     if (cmd.cmd === "give" && parts.length === 3) {
       const q = parts[2].toLowerCase();
       return rows
@@ -43046,6 +43598,19 @@ function CfCmdBar({ c, m, casters, setPlay }) {
   const run = () => {
     if (!cmd) return setOut(cmds.length ? `No command “/${word}”. Try /help.` : "");
     if (cmd.cmd === "help") return setOut(cmds.map((x) => `/${x.cmd} ${x.args} — ${x.text}, e.g. ${x.ex}`).join("\n"));
+    if (cmd.cmd === "buff") {
+      const ws = parts.slice(1).filter(Boolean);
+      if (ws.length < 2) return setOut("Who, and which spell? For example /buff bors bless");
+      const sp = cfClosest(ws[1].replace(/-/g, " "), buffSpells, (x) => x.name);
+      if (!sp) return setOut(buffSpells.length ? `You can't cast “${ws[1]}” on others now. You can: ${buffSpells.map((x) => x.name).join(", ")}.` : "You have no buff spells to cast on others right now.");
+      const to = [];
+      for (const w of [ws[0], ...ws.slice(2)]) {
+        const t = /^(me|self|myself)$/i.test(w) ? { hero: c.id, name: c.name || "you" } : cfClosest(w, allies, (x) => x.name);
+        if (!t) return setOut(`No ally called “${w}”. Party: ${allies.map((x) => x.name).join(", ")}.`);
+        to.some((y) => y.hero === t.hero) || to.push(t);
+      }
+      return setOut(cfCastBuffAt({ c, m, casters, setPlay }, sp, to));
+    }
     const who = cfClosest(parts[1], allies, (x) => x.name);
     if (!who) return setOut(allies.length ? `No ally called “${parts[1] || ""}”. Party: ${allies.map((x) => x.name).join(", ")}.` : "Nobody else is in your party.");
     if (cmd.cmd === "hw" || cmd.cmd === "cw") {
@@ -43151,7 +43716,16 @@ function CfPartyToasts() {
       msg: t.msg,
       acts: [
         ...(t.undo === "in" ? [["Undo", () => cfCloud.undoIncoming(t.ev).then(() => cfCloud.dropToast(t.id))]] : []),
-        ...(t.undo === "out" && Date.now() - t.at < 1e4 ? [["Undo", () => cfCloud.undoSend(t.key).then(() => cfCloud.dropToast(t.id))]] : []),
+        ...(t.undo === "out" && Date.now() - t.at < 1e4
+          ? [
+              [
+                "Undo",
+                () =>
+                  Promise.all((t.keys || [t.key]).filter(Boolean).map((k) => cfCloud.undoSend(k)))
+                    .then(() => (t.selfFx && cfCloud.endEffect(t.hero, t.selfFx), cfCloud.dropToast(t.id))),
+              ],
+            ]
+          : []),
         ["Dismiss", () => cfCloud.dropToast(t.id)],
       ],
     })),
@@ -43570,7 +44144,7 @@ function CfBand({ m, play, setPlay, c, update }) {
     cfH(
       "div",
       { className: "vt cond" },
-      l.jsx(CfConditions, { play, setPlay }),
+      l.jsxs("div", { className: "cf-conds-wrap", children: [l.jsx(CfConditions, { play, setPlay }), l.jsx(CfEffects, { play, setPlay })] }),
     ),
   );
 }

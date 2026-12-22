@@ -460,7 +460,10 @@ language sql stable security definer set search_path = public, pg_temp as $$
                'profile', pr.name, 'profile_id', m.profile_id, 'joined_at', m.joined_at,
                -- HP as last saved (cfSum is written by the app with each save).
                'hp', h.data->'play'->'hp', 'temp', h.data->'play'->'temp',
-               'max', h.data->'cfSum'->'max', 'ac', h.data->'cfSum'->'ac')
+               'max', h.data->'cfSum'->'max', 'ac', h.data->'cfSum'->'ac',
+               -- What's on them: buffs and debuffs, conditions, concentration.
+               'fx', h.data->'play'->'effects', 'cond', h.data->'play'->'conditions',
+               'exh', h.data->'play'->'exhaustion', 'conc', h.data->'play'->'concentration')
              order by m.joined_at)
         from public.cf_party_members m
         join public.cf_heroes h on h.id = m.hero_id and not h.deleted
@@ -682,7 +685,7 @@ create or replace function public.cf_expire() returns void
 language sql security definer set search_path = public, pg_temp as $$
   update public.cf_events set status = 'expired', resolved_at = now(),
          settled_at = case when kind = 'give' then null else now() end
-   where status = 'pending' and created_at < now() - interval '24 hours';
+   where status = 'pending' and kind <> 'buff_end' and created_at < now() - interval '24 hours';
 $$;
 
 -- Send healing, temporary HP or an item to another hero in your party.
@@ -691,10 +694,15 @@ $$;
 -- heal / temp_hp payload: {"amount": 1-999, "spell"?: text, "roll"?: text}
 -- give payload: {"item": {"name": ..., ...}, "qty": 1-999}
 --           or coins: {"coins": copper 1-10,000,000, "n": the amount typed, "unit": pp|gp|ep|sp|cp}
+-- buff payload: {"name": 1-40, "type": buff|debuff, "note"?: <=160, "dur"?: <=24, "conc"?: bool,
+--                "spell"?: <=60, "hp"?: 0-50 (Aid), "ac"?: 0-5, "group"?: key (one cast, at most 3 targets)}
+-- buff_end payload: {"ref": the buff's key, "name"?: <=40, "why"?: <=60}. It ends the
+--   buff (caster to target) or tells the caster it ended (target to caster). It never
+--   expires, so it still reaches a device that was offline.
 create or replace function public.cf_send(p_profile uuid, p_from text, p_to text, p_kind text,
                                           p_payload jsonb, p_key text) returns json
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare pid uuid; e public.cf_events; amt int; q int; rate int;
+declare pid uuid; e public.cf_events; amt int; q int; rate int; t text;
 begin
   perform public.cf_own_hero(p_profile, p_from);
   if p_key is null or p_key !~ '^[A-Za-z0-9_-]{8,64}$' then raise exception 'cf:bad-key' using errcode = 'P0001'; end if;
@@ -704,7 +712,7 @@ begin
   end if;
   perform public.cf_tick();
   perform public.cf_expire();
-  if p_kind not in ('heal', 'temp_hp', 'give') then raise exception 'cf:bad-kind' using errcode = 'P0001'; end if;
+  if p_kind not in ('heal', 'temp_hp', 'give', 'buff', 'buff_end') then raise exception 'cf:bad-kind' using errcode = 'P0001'; end if;
   select party_id into pid from public.cf_party_members where hero_id = p_from;
   if pid is null or p_to = p_from
      or not exists (select 1 from public.cf_party_members m join public.cf_heroes h on h.id = m.hero_id and not h.deleted
@@ -715,6 +723,34 @@ begin
   if p_kind in ('heal', 'temp_hp') then
     amt := case when jsonb_typeof(p_payload->'amount') = 'number' then (p_payload->>'amount')::numeric::int end;
     if amt is null or amt not between 0 and 999 then raise exception 'cf:bad-payload' using errcode = 'P0001'; end if;
+  elsif p_kind = 'buff' then
+    if char_length(coalesce(p_payload->>'name', '')) not between 1 and 40
+       or coalesce(p_payload->>'type', '') not in ('buff', 'debuff') then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+    foreach t in array array['note', 'dur', 'spell', 'group'] loop
+      if p_payload ? t and (jsonb_typeof(p_payload->t) is distinct from 'string'
+         or char_length(p_payload->>t) > case t when 'note' then 160 when 'dur' then 24 when 'spell' then 60 else 64 end) then
+        raise exception 'cf:bad-payload' using errcode = 'P0001';
+      end if;
+    end loop;
+    if (p_payload ? 'conc' and jsonb_typeof(p_payload->'conc') is distinct from 'boolean')
+       or (p_payload ? 'hp' and (jsonb_typeof(p_payload->'hp') is distinct from 'number' or (p_payload->>'hp') !~ '^[0-9]{1,2}$'
+                                 or (p_payload->>'hp')::int > 50))
+       or (p_payload ? 'ac' and (jsonb_typeof(p_payload->'ac') is distinct from 'number' or (p_payload->>'ac') !~ '^[0-5]$')) then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+    -- One cast reaches at most 3 heroes.
+    if p_payload ? 'group' and (select count(*) from public.cf_events where from_hero = p_from and kind = 'buff'
+                                   and payload->>'group' = p_payload->>'group') >= 3 then
+      raise exception 'cf:too-many' using errcode = 'P0001';
+    end if;
+  elsif p_kind = 'buff_end' then
+    if coalesce(p_payload->>'ref', '') !~ '^[A-Za-z0-9_-]{8,64}$'
+       or (p_payload ? 'name' and char_length(p_payload->>'name') > 40)
+       or (p_payload ? 'why' and char_length(p_payload->>'why') > 60) then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
   elsif p_payload ? 'coins' then
     -- Coins: whole copper, 1 cp to 100,000 gp, and the amount as the sender
     -- typed it (n of unit) for the log, which must come to the same copper.
@@ -761,18 +797,45 @@ begin
     select json_agg(x order by x.id) from (
       select e.id, e.kind, e.status, e.created_at, e.applied_at, e.from_hero, e.to_hero, e.payload, e.party_id,
              e.client_key,
+             -- For a buff_end: where the buff it ends stands (pending, applied, ...).
+             case when e.kind = 'buff_end' then (
+               select b.status from public.cf_events b
+                where b.kind = 'buff' and b.client_key = e.payload->>'ref'
+                  and ((b.from_hero = e.from_hero and b.to_hero = e.to_hero)
+                    or (b.from_hero = e.to_hero and b.to_hero = e.from_hero))
+                limit 1) end as ref_status,
              coalesce(nullif(btrim(hf.data->>'name'), ''), 'An unnamed hero') as from_name,
              coalesce(nullif(btrim(ht.data->>'name'), ''), 'An unnamed hero') as to_name,
              ht.profile_id = p_profile as to_me
         from public.cf_events e
         join public.cf_heroes hf on hf.id = e.from_hero
         join public.cf_heroes ht on ht.id = e.to_hero
-       where e.kind in ('heal', 'temp_hp', 'give')
+       where e.kind in ('heal', 'temp_hp', 'give', 'buff', 'buff_end')
          and ((ht.profile_id = p_profile and not ht.deleted
                and (e.status = 'pending' or (e.status = 'undone' and e.applied_at is not null and e.settled_at is null)))
            or (hf.profile_id = p_profile and e.kind = 'give' and e.status <> 'pending' and e.settled_at is null))
        order by e.id
-       limit 100) x), '[]'::json));
+       limit 100) x), '[]'::json),
+    -- Buffs in force to or from your heroes (sent or on, not ended or undone, last
+    -- 30 days), so every device can put its copy of a hero right after two
+    -- devices changed it at once.
+    'fx', coalesce((
+    select json_agg(y order by y.at) from (
+      select b.client_key as ref, b.from_hero as "from", b.to_hero as "to", b.status, b.payload, b.created_at as at,
+             coalesce(nullif(btrim(hf.data->>'name'), ''), 'An unnamed hero') as from_name,
+             coalesce(nullif(btrim(ht.data->>'name'), ''), 'An unnamed hero') as to_name
+        from public.cf_events b
+        join public.cf_heroes hf on hf.id = b.from_hero
+        join public.cf_heroes ht on ht.id = b.to_hero
+       where b.kind = 'buff' and b.status in ('pending', 'applied') and b.created_at > now() - interval '30 days'
+         and (hf.profile_id = p_profile or ht.profile_id = p_profile)
+         and not exists (select 1 from public.cf_events x
+                          where x.kind = 'buff_end' and x.status in ('pending', 'applied')
+                            and x.payload->>'ref' = b.client_key
+                            and ((x.from_hero = b.from_hero and x.to_hero = b.to_hero)
+                              or (x.from_hero = b.to_hero and x.to_hero = b.from_hero)))
+       order by b.id desc
+       limit 200) y), '[]'::json));
 end $$;
 
 -- Act on a send. Each step changes the row only if it's still in the state the
@@ -790,7 +853,7 @@ begin
   perform public.cf_live(p_profile);
   perform public.cf_tick();
   perform public.cf_expire();
-  select * into e from public.cf_events where id = p_event and kind in ('heal', 'temp_hp', 'give') for update;
+  select * into e from public.cf_events where id = p_event and kind in ('heal', 'temp_hp', 'give', 'buff', 'buff_end') for update;
   if not found then raise exception 'cf:no-event' using errcode = 'P0001'; end if;
   select profile_id into tp from public.cf_heroes where id = e.to_hero;
   select profile_id into fp from public.cf_heroes where id = e.from_hero;
@@ -809,7 +872,7 @@ begin
            settled_at = case when kind = 'give' then null when applied_at is null then now() else null end
      where id = e.id and (status = 'pending' or (status = 'applied' and kind <> 'give'));
     get diagnostics n = row_count;
-  elsif p_action = 'undo' and tp = p_profile and e.kind <> 'give' then
+  elsif p_action = 'undo' and tp = p_profile and e.kind in ('heal', 'temp_hp') then
     if e.applied_at < now() - interval '1 hour' then raise exception 'cf:too-late' using errcode = 'P0001'; end if;
     update public.cf_events set status = 'undone', resolved_at = now(), settled_at = null
      where id = e.id and status = 'applied';

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Parties (phase 3): buffs and debuffs
+- **Buff…** on an ally's card: cast your buff spells that can target others (Bless, Shield of Faith, Aid, Guidance, Heroism, Sanctuary, Resistance, Protection from Evil and Good…) on that ally and up to two more, yourself included, or send a custom effect (name, what it does, buff or debuff, duration). Also `/buff NAME SPELL [NAME2 NAME3]`, with Tab completing spells and names (`me` for yourself). Slots are spent as for healing; a concentration spell becomes what you concentrate on.
+- Effects are reminder chips ("Bless: +1d4 to attack rolls and saving throws · 1 min · Mira"), shown under Conditions on your sheet and on each hero's party card along with their conditions and concentration. Debuffs are dashed, red and marked ▼. Aid raises HP and max HP; Shield of Faith adds 2 to AC. Durations are shown, not timed.
+- **+ Buff or debuff** adds one to yourself, ready-made (Bane, Hex, Bless…) or custom. Your sheet also lists the buffs you keep up on others, each with × to end it.
+- A buff ends, everywhere and once: when either side taps it off; when the caster's concentration ends, moves to another spell or the spell is cast again (on every target, including one that's offline when it happens); on a long rest; on a short rest if it lasts an hour or less. The caster's Undo (10 seconds) takes a cast off all its targets.
+- Database: new kinds `buff` and `buff_end` in `cf_send`, `cf_inbox` and `cf_resolve`, with checks on every field, at most 3 heroes per cast, and endings that never expire. Party members now include their effects, conditions and concentration. Run `supabase/schema.sql` again.
+
 ### Parties: giving coins
 - Give coins… on an ally's card (an amount and pp, gp, ep, sp or cp), or `/give bors 5 gp` (Tab completes the coin). The giver confirms; the coins leave their purse at once and show under "On its way" in Gear; the ally accepts or declines; declined, cancelled or not answered in 24 hours, they come back. Each happens once, even with two of the ally's devices open.
 - You can't give more than you have, or part of a coin. The database also checks the amount: whole copper, 1 cp to 100,000 gp, matching what was typed.

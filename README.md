@@ -141,6 +141,18 @@ Coins go the same way (Give coins…, or `/give bors 5 gp`): pp, gp, ep, sp or
 cp, never more than the hero has. They leave the purse at once and show "on
 their way" until accepted, and come back if declined or after 24 hours.
 
+Buffs and debuffs: tap an ally, then **Buff…**, to cast one of your buff spells
+that can go on others (Bless, Shield of Faith, Aid…) on them and up to two
+more (yourself included), or to send a custom effect. Or type
+`/buff bors bless mira me`. The slot is spent as for healing. Each hero's
+buffs, debuffs, conditions and concentration show on their party card and,
+for your own hero, under Conditions, where you can also add one to yourself
+(a monster's Bane, say) and see the buffs you keep up on others. They're
+reminders, except that Aid raises HP and max HP and Shield of Faith adds 2 to
+AC. A buff ends when either side taps it off, when the caster's concentration
+ends or moves to another spell (on every target, even one that's offline),
+on a long rest, or on a short rest if it lasts an hour or less.
+
 **Setting it up**
 
 1. Create a free project at https://supabase.com.
