@@ -8978,7 +8978,8 @@ html:root .cf-play .cf-band .vt.cond {
   text-align: left;
   padding: 8px 14px;
 }
-html:root .cf-play .cf-band .vt.cond > * {
+html:root .cf-play .cf-band .vt.cond > *,
+html:root .cf-play .cf-band .vt.cond > .cf-conds-wrap > .cf-conds {
   margin: 0;
   border: 0;
   padding: 0;
@@ -11116,3 +11117,47 @@ html:root .cf-play .cf-onway ul {
     max-width: none;
   }
 }
+
+/* Party phase 3: buffs and debuffs. Buffs are solid (--ok); debuffs dashed and
+   blood red with a ▼, so they read apart at a glance and without colour. */
+.cf-fx { margin-top: 0.15rem; }
+.cf-conds-wrap { min-width: 0; width: 100%; }
+.cf-fx-chip {
+  display: inline-block;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  padding: 0.25rem 0.6rem;
+  border-radius: 14px;
+  border: 1px solid var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
+  max-width: 100%;
+}
+.cf-fx-chip em { font-style: normal; color: var(--muted); }
+.cf-fx-chip.debuff {
+  border: 1px dashed var(--blood);
+  background: var(--blood-soft);
+}
+.cf-fx-chip.debuff strong { color: var(--blood); }
+.cf-fx-chip.cond { border-color: var(--line-strong); background: transparent; color: var(--ink-soft); }
+.cf-fx-chip.conc { border-color: var(--brass); color: var(--brass); background: transparent; }
+.cf-fx-chip.keep { background: transparent; }
+.cf-fx-x {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  min-width: 28px;
+  min-height: 28px;
+  margin: -0.3rem -0.45rem -0.3rem 0.1rem;
+  vertical-align: middle;
+  border-radius: 999px;
+}
+.cf-fx-x:hover { color: var(--ink); background: var(--line); }
+.cf-fx-add { border-style: dashed; }
+.cf-ally-fx { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-top: 0.3rem; }
+.cf-ally-fx .cf-fx-chip { font-size: 0.7rem; padding: 0.05rem 0.4rem; }
+.cf-fx-custom { display: contents; }
+.cf-fx-also { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; align-items: center; flex-basis: 100%; }
+.cf-fx-also legend { float: left; margin-right: 0.5rem; padding: 0; }
