@@ -10786,7 +10786,7 @@ html:root .cf-vward {
 /* Party panel (Story view): start / join a party, members, party log */
 html:root .cf-play .cf-party-forms {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 34rem);
   gap: 10px 20px;
   margin-top: 6px;
 }
@@ -10871,4 +10871,26 @@ html:root .cf-play .cf-party-err {
   html:root .cf-play .cf-party-forms {
     grid-template-columns: 1fr;
   }
+}
+html:root .cf-play .cf-party-rm {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+html:root .cf-play .cf-party-rm:hover {
+  color: var(--blood);
+  background: var(--paper);
+}
+html:root .cf-play .cf-party-add {
+  max-width: 34rem;
+  margin: 0 0 12px;
+}
+html:root .cf-play .cf-party-add p {
+  margin: 4px 0 0;
 }

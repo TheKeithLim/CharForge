@@ -1,4 +1,4 @@
-// Party panel, phase 1: start a party, pick it from the list on another device and join,
+// Party panel, phase 1: start a party, add heroes to it, see them on another device,
 // see the same members and log on both, leave. Runs against the same local
 // Supabase stand-in as cloud.spec.mjs (skipped without it).
 import { test, expect } from "@playwright/test";
@@ -34,11 +34,17 @@ async function heroOn(browser, base, heroName) {
   return { page, prof, id, panel: page.locator("#sec-party") };
 }
 
-test("start a party, pick it from the list on another device and join, both see the same members and log, then leave", async ({ browser }) => {
+test("the creator adds heroes; both devices see the same members and log; a member leaves; the creator removes one", async ({ browser }) => {
   const a = await heroOn(browser, "pa", "Aria");
   await expect(a.panel.getByText("Aria isn't in a party.")).toBeVisible();
+  // There's no way to join a party yourself: only Start a party.
+  await expect(a.panel.getByRole("combobox")).toHaveCount(0);
   // The Party quick link leads to the panel.
   await expect(a.page.locator(".cf-jump").getByRole("button", { name: "Party" })).toBeVisible();
+
+  // Bors's player, on another device and profile, has a second hero, Cade.
+  const b = await heroOn(browser, "pb", "Bors");
+  await rpc("cf_save", { p_profile: profileId(b.prof), p_id: `t-cade-${b.id}`, p_base_rev: 0, p_data: { name: "Cade", level: 2 } });
 
   const pname = `T-Lanterns-${Math.random().toString(36).slice(2, 6)}`;
   parties.push(pname);
@@ -47,48 +53,51 @@ test("start a party, pick it from the list on another device and join, both see 
   await expect(a.panel.getByRole("heading", { name: `Party: ${pname}` })).toBeVisible();
   await expect(a.panel).toContainText("1 of 8 heroes");
   const pid = sql(`select id from cf_parties where name = '${pname}'`);
-  await expect(a.panel.getByRole("list", { name: "Party members" }).getByRole("listitem")).toHaveText([/Aria.*\(you\)/]);
-  await expect(a.panel.getByRole("list", { name: "Party log" })).toContainText(`Aria started the party “${pname}”.`);
+  expect(sql(`select created_by_profile = '${profileId(a.prof)}' and created_by_hero = '${a.id}' from cf_parties where id = '${pid}'`)).toBe("t");
+  const memb = (x) => x.panel.getByRole("list", { name: "Party members" }).getByRole("listitem");
+  await expect(memb(a)).toHaveText([/Aria.*\(you\)/]);
 
-  // Another device, another profile: the party is in the list, with its size; pick it and join.
-  const b = await heroOn(browser, "pb", "Bors");
-  const pickList = b.panel.getByLabel("Join a party");
-  await expect(b.panel.getByRole("button", { name: "Join", exact: true })).toBeDisabled();
-  await expect(pickList.locator("option", { hasText: pname })).toHaveText(`${pname} (1 hero)`);
-  await pickList.selectOption({ label: `${pname} (1 hero)` });
-  await b.panel.getByRole("button", { name: "Join", exact: true }).click();
+  // The creator picks heroes (anyone's) from the list and adds them.
+  const pick = a.panel.getByLabel("Add a hero");
+  await expect(pick.locator("option", { hasText: "Bors" })).toHaveText(`Bors (${b.prof})`);
+  await expect(pick.locator("option", { hasText: "Aria" })).toHaveCount(0);
+  await pick.selectOption({ label: `Bors (${b.prof})` });
+  await a.panel.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(memb(a)).toHaveText([/Aria/, /Bors/]);
+  await pick.selectOption({ label: `Cade (${b.prof})` });
+  await a.panel.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(memb(a)).toHaveText([/Aria/, /Bors/, /Cade/]);
+
+  // Bors's device picks up the party on its sync loop: same members, same log, no creator controls.
+  await poll(async () => (await wake(b.page), await memb(b).count())).toBe(3);
   await expect(b.panel.getByRole("heading", { name: `Party: ${pname}` })).toBeVisible();
-
-  // Both devices show the same party, members and log (A picks it up on the sync loop).
-  const members = [/Aria/, /Bors/];
-  await expect(b.panel.getByRole("list", { name: "Party members" }).getByRole("listitem")).toHaveText(members);
-  await expect(b.panel.getByRole("list", { name: "Party members" })).toContainText(`(${a.prof})`);
-  await poll(async () => (await wake(a.page), await a.panel.getByRole("list", { name: "Party members" }).getByRole("listitem").count())).toBe(2);
+  await expect(b.panel.getByLabel("Add a hero")).toHaveCount(0);
+  await expect(b.panel.getByRole("button", { name: /^Remove / })).toHaveCount(0);
   const logOf = (p) => p.panel.getByRole("list", { name: "Party log" }).getByRole("listitem").allTextContents();
   const lines = (xs) => xs.map((x) => x.replace(/^\S+( [AP]M)?\s/, ""));
+  expect(lines(await logOf(b))).toEqual(["Aria added Cade.", "Aria added Bors.", `Aria started the party “${pname}”.`]);
   expect(lines(await logOf(a))).toEqual(lines(await logOf(b)));
-  expect(lines(await logOf(b))).toEqual(["Bors joined the party.", `Aria started the party “${pname}”.`]);
 
-  // Bors leaves: B is back to the start/join forms, A sees it in the log.
+  // The creator removes a wrong add.
+  a.page.once("dialog", (d) => d.accept());
+  await a.panel.getByRole("button", { name: "Remove Cade from the party" }).click();
+  await expect(memb(a)).toHaveText([/Aria/, /Bors/]);
+  await expect(a.panel.getByRole("list", { name: "Party log" }).getByRole("listitem").first()).toContainText("Aria removed Cade.");
+
+  // Bors's player takes Bors out; the creator sees it in the log.
   b.page.once("dialog", (d) => d.accept());
   await b.panel.getByRole("button", { name: "Leave party" }).click();
   await expect(b.panel.getByText("Bors isn't in a party.")).toBeVisible();
   await a.panel.getByRole("button", { name: "Refresh" }).click();
-  await expect(a.panel.getByRole("list", { name: "Party members" }).getByRole("listitem")).toHaveText([/Aria/]);
+  await expect(memb(a)).toHaveText([/Aria/]);
   await expect(a.panel.getByRole("list", { name: "Party log" }).getByRole("listitem").first()).toContainText("Bors left the party.");
-  expect(sql(`select count(*) from cf_party_members m join cf_parties p on p.id = m.party_id where p.name = '${pname}'`)).toBe("1");
 
-  // B's list shows the party again, now with 1 hero.
-  await expect(b.panel.getByLabel("Join a party").locator("option", { hasText: pname })).toHaveText(`${pname} (1 hero)`);
-
-  // The last one out closes the party: it leaves the list, and can't be joined.
+  // The last one out closes the party: nothing can be added to it any more.
   a.page.once("dialog", (d) => d.accept());
   await a.panel.getByRole("button", { name: "Leave party" }).click();
   await expect(a.panel.getByText("Aria isn't in a party.")).toBeVisible();
-  expect(sql(`select deleted_at is not null from cf_parties where name = '${pname}'`)).toBe("t");
-  expect((await rpc("cf_party_list", {})).body.map((x) => x.name)).not.toContain(pname);
-  await expect(a.panel.getByLabel("Join a party").locator("option", { hasText: pname })).toHaveCount(0);
-  const r = await rpc("cf_party_join", { p_profile: profileId(b.prof), p_hero: b.id, p_party: pid });
+  expect(sql(`select deleted_at is not null from cf_parties where id = '${pid}'`)).toBe("t");
+  const r = await rpc("cf_party_add", { p_profile: profileId(a.prof), p_party: pid, p_hero: b.id });
   expect(r.body.message).toBe("cf:no-party");
 });
 
@@ -111,7 +120,7 @@ test("the party stays on screen offline, from the copy saved on this device", as
   await offline(a.page, false);
 });
 
-test("without a profile the panel says how to start; a party needs your own hero", async ({ browser }) => {
+test("without a profile the panel says how to start; only the creator adds or removes, only a hero's own profile leaves", async ({ browser }) => {
   const page = await device(browser, { viewport: { width: 1280, height: 900 } });
   await page.goto("./");
   await page.locator(".cf-starter", { hasText: "Champion Fighter" }).click();
@@ -121,26 +130,42 @@ test("without a profile the panel says how to start; a party needs your own hero
   await view(page, "Story");
   await expect(page.locator("#sec-party")).toContainText("Pick a profile");
 
-  // The server checks the profile owns the hero, on create, join and leave.
   const ana = uniq("pq"),
     bo = uniq("pr");
   const A = (await rpc("cf_add_profile", { p_name: ana })).body.id,
     B = (await rpc("cf_add_profile", { p_name: bo })).body.id;
-  await rpc("cf_save", { p_profile: A, p_id: "t-party-a", p_base_rev: 0, p_data: { name: "A" } });
-  await rpc("cf_save", { p_profile: B, p_id: "t-party-b", p_base_rev: 0, p_data: { name: "B" } });
-  const pname = `T-Own-${Math.random().toString(36).slice(2, 6)}`;
-  parties.push(pname);
-  expect((await rpc("cf_party_create", { p_profile: B, p_hero: "t-party-a", p_name: pname })).body.message).toBe("cf:no-hero");
+  for (const [P, h] of [[A, "t-party-a"], [B, "t-party-b"], [B, "t-party-b2"], [B, "t-party-c"]])
+    await rpc("cf_save", { p_profile: P, p_id: h, p_base_rev: 0, p_data: { name: h } });
+  const pname = `T-Own-${Math.random().toString(36).slice(2, 6)}`,
+    other = `T-Other-${Math.random().toString(36).slice(2, 6)}`;
+  parties.push(pname, other);
+  const msg = async (fn, args) => (await rpc(fn, args)).body.message;
+  // Create: only with your own hero, and only one party per hero.
+  expect(await msg("cf_party_create", { p_profile: B, p_hero: "t-party-a", p_name: pname })).toBe("cf:no-hero");
   const p = (await rpc("cf_party_create", { p_profile: A, p_hero: "t-party-a", p_name: pname })).body;
-  expect((await rpc("cf_party_join", { p_profile: A, p_hero: "t-party-b", p_party: p.id })).body.message).toBe("cf:no-hero");
-  expect((await rpc("cf_party_create", { p_profile: A, p_hero: "t-party-a", p_name: "Two" })).body.message).toBe("cf:in-party");
-  // Open party names are unique (case aside), so the list can't show two the same.
-  expect((await rpc("cf_party_create", { p_profile: B, p_hero: "t-party-b", p_name: pname.toUpperCase() })).body.message).toBe("cf:party-name-taken");
-  expect((await rpc("cf_party_join", { p_profile: B, p_hero: "t-party-b", p_party: p.id })).status).toBe(200);
-  expect((await rpc("cf_party_list", {})).body.find((x) => x.id === p.id)).toEqual({ id: p.id, name: pname, members: 2 });
-  expect((await rpc("cf_party_leave", { p_profile: A, p_hero: "t-party-b" })).body.message).toBe("cf:no-hero");
-  // Another party's members can't read this party's log.
-  expect((await rpc("cf_party_log", { p_profile: B, p_hero: "t-party-b", p_after: 0 })).body.map((e) => e.kind)).toEqual(["created", "joined"]);
+  expect(p.creator_profile).toBe(A);
+  expect(await msg("cf_party_create", { p_profile: A, p_hero: "t-party-a", p_name: "Two" })).toBe("cf:in-party");
+  // Add: only the creator's profile, and not a hero that's in another party.
+  expect(await msg("cf_party_add", { p_profile: B, p_party: p.id, p_hero: "t-party-b" })).toBe("cf:not-creator");
+  expect((await rpc("cf_party_add", { p_profile: A, p_party: p.id, p_hero: "t-party-b" })).status).toBe(200);
+  expect((await rpc("cf_party_add", { p_profile: A, p_party: p.id, p_hero: "t-party-b" })).status).toBe(200); // again: nothing changes
+  const q = (await rpc("cf_party_create", { p_profile: B, p_hero: "t-party-c", p_name: other })).body;
+  expect(await msg("cf_party_add", { p_profile: A, p_party: p.id, p_hero: "t-party-c" })).toBe("cf:other-party");
+  expect(await msg("cf_party_add", { p_profile: A, p_party: p.id, p_hero: "no-such-hero" })).toBe("cf:no-hero");
+  // The hero list for the creator says which party each hero is in.
+  const list = (await rpc("cf_party_heroes", {})).body;
+  expect(list.find((h) => h.hero === "t-party-c")).toMatchObject({ party: q.id, party_name: other, profile: bo });
+  expect(list.find((h) => h.hero === "t-party-b2")).toMatchObject({ party: null, profile: bo });
+  // Remove: only the creator's profile. Leave: only the hero's own profile.
+  expect((await rpc("cf_party_add", { p_profile: A, p_party: p.id, p_hero: "t-party-b2" })).status).toBe(200);
+  expect(await msg("cf_party_remove", { p_profile: B, p_party: p.id, p_hero: "t-party-b2" })).toBe("cf:not-creator");
+  expect(await msg("cf_party_leave", { p_profile: A, p_hero: "t-party-b" })).toBe("cf:no-hero");
+  expect((await rpc("cf_party_remove", { p_profile: A, p_party: p.id, p_hero: "t-party-b2" })).status).toBe(200);
+  expect(await msg("cf_party_remove", { p_profile: A, p_party: p.id, p_hero: "t-party-b2" })).toBe("cf:not-member");
+  expect((await rpc("cf_party_leave", { p_profile: B, p_hero: "t-party-b" })).body).toBe(true);
+  // Each party's log is its own.
+  expect((await rpc("cf_party_log", { p_profile: A, p_hero: "t-party-a", p_after: 0 })).body.map((e) => e.kind)).toEqual(["created", "added", "added", "removed", "left"]);
+  expect((await rpc("cf_party_log", { p_profile: B, p_hero: "t-party-c", p_after: 0 })).body.map((e) => e.kind)).toEqual(["created"]);
 });
 
 test("party tables are closed to the website's key; parties, members and log lines are capped", async () => {
@@ -154,15 +179,15 @@ test("party tables are closed to the website's key; parties, members and log lin
       insert into cf_profiles (id, name) values ('00000000-0000-0000-0000-0000000000c1', 'T-cap-party');
       insert into cf_heroes (id, profile_id, data) select 't-cap-h' || i, '00000000-0000-0000-0000-0000000000c1', '{}' from generate_series(1, 10) i;
       select cf_party_create('00000000-0000-0000-0000-0000000000c1', 't-cap-h1', 'Cap')->>'id' as pid \\gset
-      select count(cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h' || i, :'pid')) from generate_series(2, 8) i;
-      do $$ begin perform cf_party_join('00000000-0000-0000-0000-0000000000c1', 't-cap-h9', (select id from cf_parties where name = 'Cap'));
+      select count(cf_party_add('00000000-0000-0000-0000-0000000000c1', :'pid', 't-cap-h' || i)) from generate_series(2, 8) i;
+      do $$ begin perform cf_party_add('00000000-0000-0000-0000-0000000000c1', (select id from cf_parties where name = 'Cap'), 't-cap-h9');
         exception when others then insert into refused values (1, sqlerrm); end $$;
       -- Fill the party's log to its daily cap: leaving still works, without a line.
       insert into cf_events (party_id, kind) select id, 'note' from cf_parties, generate_series(1, 92);
       select cf_party_leave('00000000-0000-0000-0000-0000000000c1', 't-cap-h8'), (select count(*) from cf_events);
       do $$ begin insert into cf_events (party_id, kind, payload) select id, 'note', jsonb_build_object('x', repeat('a', 9000)) from cf_parties;
         exception when others then insert into refused values (2, split_part(sqlerrm, '"', 4)); end $$;
-      insert into cf_parties (name) select 'f' || i from generate_series(2, 20) i;
+      insert into cf_parties (name, created_by_profile, created_by_hero) select 'f' || i, '00000000-0000-0000-0000-0000000000c1', 'x' from generate_series(2, 20) i;
       do $$ begin perform cf_party_create('00000000-0000-0000-0000-0000000000c1', 't-cap-h10', 'One too many');
         exception when others then insert into refused values (3, sqlerrm); end $$;
       -- Old log lines and long-closed parties go in the nightly prune.
@@ -183,7 +208,7 @@ test("the party log shows a steal only to the thief, and to the target only when
       insert into cf_profiles (id, name) values ('00000000-0000-0000-0000-0000000000d1', 'T-steal');
       insert into cf_heroes (id, profile_id, data) select 't-st-' || x, '00000000-0000-0000-0000-0000000000d1', '{}' from unnest(array['thief','mark','other']) x;
       select cf_party_create('00000000-0000-0000-0000-0000000000d1', 't-st-thief', 'Steal')->>'id' as pid \\gset
-      select count(cf_party_join('00000000-0000-0000-0000-0000000000d1', 't-st-' || x, :'pid')) from unnest(array['mark','other']) x;
+      select count(cf_party_add('00000000-0000-0000-0000-0000000000d1', :'pid', 't-st-' || x)) from unnest(array['mark','other']) x;
       insert into cf_events (party_id, from_hero, to_hero, kind, payload)
         select id, 't-st-thief', 't-st-mark', 'steal', '{"caught":false}'::jsonb from cf_parties where name = 'Steal'
         union all select id, 't-st-thief', 't-st-mark', 'steal', '{"caught":true}'::jsonb from cf_parties where name = 'Steal';

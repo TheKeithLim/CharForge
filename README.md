@@ -69,9 +69,9 @@ The tests (in `tests/`) cover the things that have broken before:
   switching profiles, viewing (not changing) another profile's heroes,
   clashing edits, history and restore, deleting and restoring heroes and
   profiles, and what the public key can't do
-- parties (`tests/party.spec.mjs`): starting a party, picking it from the
-  list on another device and joining, both devices seeing the same members and log, leaving,
-  ownership checks, caps, and who sees which log lines
+- parties (`tests/party.spec.mjs`): starting a party, its creator adding
+  and removing heroes, another device seeing the same members and log,
+  leaving, who may do what, caps, and who sees which log lines
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
 project, and are skipped otherwise. CI starts them (the `cloud` job); to run
@@ -105,13 +105,13 @@ after that it's gone for good. Old copies are thinned out nightly: all of the
 last 30 days are kept, then one a day, then one a week after 6 months.
 
 **Parties.** On the Play sheet's Story view (Features on a phone), a hero
-with a profile can start a party (just a name) or pick one from the list of
-open parties and join it. A hero is in one party at a time, up to 8 to a
-party. The panel lists the members and a shared party log (who started the
-party, joined and left), refreshed every 30 seconds while the sheet is open.
-Like profiles, any party can be joined by anyone using the site. When the
-last hero leaves, the party closes and drops off the list. Log lines are kept
-30 days.
+with a profile can start a party (just a name). Whoever started it then adds
+heroes to it, anyone's, picked from the list of heroes, and can take them out
+again (to undo a wrong add). Players don't join by themselves, but each can
+take their own hero out. A hero is in one party at a time, up to 8 to a party.
+The panel lists the members and a shared party log (started, added, removed,
+left), refreshed every 30 seconds while the sheet is open. When the last hero
+is out, the party closes. Log lines are kept 30 days.
 
 **Setting it up**
 

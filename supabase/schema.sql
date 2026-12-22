@@ -15,9 +15,9 @@
 --   restored by anyone for 30 days. Only cf_prune(), run nightly by the
 --   database, removes anything for good.
 -- * Caps (see cf_limits) stop anyone from filling the free tier.
--- * Parties: a character can be in one party. Anyone can see the list of
---   parties and join one, like profiles: this is for a group that trusts each
---   other. The party log is a shared, read-only record that only the party
+-- * Parties: a character can be in one party. The profile that starts a party
+--   adds heroes to it (anyone's) and can take them out; a hero's own profile
+--   can take it out of its party. The party log is a shared, read-only record that only the party
 --   functions write to; lines older than 30 days are removed by cf_prune().
 --
 -- Upgrading from the group-code version: this drops the old group tables and
@@ -87,11 +87,11 @@ create table if not exists public.cf_rate (
 create table if not exists public.cf_parties (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 40),
+  created_by_profile uuid not null references public.cf_profiles (id) on delete cascade,
+  created_by_hero text not null,                      -- the hero it was started with
   created_at timestamptz not null default now(),
   deleted_at timestamptz                              -- set when the last member leaves
 );
--- Open party names are unique, so the list to join from is unambiguous.
-create unique index if not exists cf_parties_name on public.cf_parties (lower(btrim(name))) where deleted_at is null;
 
 create table if not exists public.cf_party_members (
   hero_id text primary key references public.cf_heroes (id) on delete cascade,
@@ -431,6 +431,7 @@ create or replace function public.cf_party_json(p_party uuid) returns json
 language sql stable security definer set search_path = public, pg_temp as $$
   select json_build_object(
     'id', p.id, 'name', p.name, 'created_at', p.created_at,
+    'creator_profile', p.created_by_profile, 'creator_hero', p.created_by_hero,
     'members', coalesce((
       select json_agg(json_build_object(
                'hero', m.hero_id, 'name', coalesce(nullif(btrim(h.data->>'name'), ''), 'An unnamed hero'),
@@ -457,55 +458,96 @@ begin
   if exists (select 1 from public.cf_party_members where hero_id = p_hero) then
     raise exception 'cf:in-party' using errcode = 'P0001';
   end if;
-  if exists (select 1 from public.cf_parties where deleted_at is null and lower(btrim(name)) = lower(btrim(p_name))) then
-    raise exception 'cf:party-name-taken' using errcode = 'P0001';
-  end if;
   -- Parties left empty count until cf_prune() removes them, so making and
   -- leaving parties over and over can't get past the cap.
   if (select count(*) from public.cf_parties) >= (public.cf_limits()->>'parties')::int then
     raise exception 'cf:full' using errcode = 'P0001';
   end if;
-  insert into public.cf_parties (name) values (btrim(p_name))
+  insert into public.cf_parties (name, created_by_profile, created_by_hero)
+  values (btrim(p_name), p_profile, p_hero)
   returning id into pid;
   insert into public.cf_party_members (hero_id, party_id, profile_id) values (p_hero, pid, p_profile);
   perform public.cf_event(pid, p_hero, null, 'created', json_build_object('party', btrim(p_name))::jsonb, 'applied', false);
   return public.cf_party_json(pid);
 end $$;
 
--- Every open party, for the list to join from.
-create or replace function public.cf_party_list() returns json
+-- The party, locked, if it's open and p_profile started it.
+create or replace function public.cf_my_party(p_profile uuid, p_party uuid) returns public.cf_parties
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare p public.cf_parties;
+begin
+  perform public.cf_live(p_profile);
+  select * into p from public.cf_parties where id = p_party and deleted_at is null for update;
+  if not found then raise exception 'cf:no-party' using errcode = 'P0001'; end if;
+  if p.created_by_profile <> p_profile then raise exception 'cf:not-creator' using errcode = 'P0001'; end if;
+  return p;
+end $$;
+
+-- Every hero, for the party's creator to add from: whose it is, and the party
+-- it's in, if any.
+create or replace function public.cf_party_heroes() returns json
 language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(json_agg(json_build_object('id', p.id, 'name', p.name, 'members',
-           (select count(*) from public.cf_party_members m
-              join public.cf_heroes h on h.id = m.hero_id and not h.deleted
-             where m.party_id = p.id))
-           order by lower(p.name)), '[]'::json)
-    from public.cf_parties p where p.deleted_at is null;
+  select coalesce(json_agg(json_build_object(
+           'hero', h.id, 'name', coalesce(nullif(btrim(h.data->>'name'), ''), 'An unnamed hero'),
+           'level', h.data->'level', 'class', h.data->>'classId', 'profile', pr.name,
+           'party', m.party_id, 'party_name', pa.name)
+           order by lower(pr.name), lower(h.data->>'name')), '[]'::json)
+    from public.cf_heroes h
+    join public.cf_profiles pr on pr.id = h.profile_id and pr.deleted_at is null
+    left join public.cf_party_members m on m.hero_id = h.id
+    left join public.cf_parties pa on pa.id = m.party_id
+   where not h.deleted;
 $$;
 
--- Join a party picked from the list. Joining the party you're already in does nothing.
-create or replace function public.cf_party_join(p_profile uuid, p_hero text, p_party uuid) returns json
+-- The party's creator adds a hero (anyone's). Adding one already in this party
+-- does nothing; one in another party is refused.
+create or replace function public.cf_party_add(p_profile uuid, p_party uuid, p_hero text) returns json
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare pid uuid; cur uuid;
+declare p public.cf_parties; owner uuid; cur uuid;
 begin
-  perform public.cf_own_hero(p_profile, p_hero);
+  p := public.cf_my_party(p_profile, p_party);   -- locked: adds go one at a time
   perform public.cf_tick();
-  -- Locked, so joins to one party go one at a time (the member cap holds).
-  select id into pid from public.cf_parties where id = p_party and deleted_at is null for update;
-  if not found then raise exception 'cf:no-party' using errcode = 'P0001'; end if;
+  select h.profile_id into owner from public.cf_heroes h
+    join public.cf_profiles pr on pr.id = h.profile_id and pr.deleted_at is null
+   where h.id = p_hero and not h.deleted;
+  if not found then raise exception 'cf:no-hero' using errcode = 'P0001'; end if;
   select party_id into cur from public.cf_party_members where hero_id = p_hero;
-  if cur = pid then return public.cf_party_json(pid); end if;
-  if cur is not null then raise exception 'cf:in-party' using errcode = 'P0001'; end if;
-  if (select count(*) from public.cf_party_members where party_id = pid)
+  if cur = p.id then return public.cf_party_json(p.id); end if;
+  if cur is not null then raise exception 'cf:other-party' using errcode = 'P0001'; end if;
+  if (select count(*) from public.cf_party_members where party_id = p.id)
      >= (public.cf_limits()->>'party_members')::int then
     raise exception 'cf:party-full' using errcode = 'P0001';
   end if;
-  insert into public.cf_party_members (hero_id, party_id, profile_id) values (p_hero, pid, p_profile);
-  perform public.cf_event(pid, p_hero, null, 'joined', '{}'::jsonb, 'applied', false);
-  return public.cf_party_json(pid);
+  insert into public.cf_party_members (hero_id, party_id, profile_id) values (p_hero, p.id, owner);
+  perform public.cf_event(p.id, p.created_by_hero, p_hero, 'added',
+          json_build_object('by', (select name from public.cf_profiles where id = p_profile))::jsonb, 'applied', false);
+  return public.cf_party_json(p.id);
 end $$;
 
--- Leave your party. The last one out closes it.
+-- Close the party if nobody is left in it.
+create or replace function public.cf_party_close_empty(p_party uuid) returns void
+language sql security definer set search_path = public, pg_temp as $$
+  update public.cf_parties set deleted_at = now()
+   where id = p_party and deleted_at is null
+     and not exists (select 1 from public.cf_party_members where party_id = p_party);
+$$;
+
+-- The party's creator takes a hero out (to undo a wrong add, say).
+create or replace function public.cf_party_remove(p_profile uuid, p_party uuid, p_hero text) returns json
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare p public.cf_parties;
+begin
+  p := public.cf_my_party(p_profile, p_party);
+  perform public.cf_tick();
+  delete from public.cf_party_members where hero_id = p_hero and party_id = p.id;
+  if not found then raise exception 'cf:not-member' using errcode = 'P0001'; end if;
+  perform public.cf_event(p.id, p.created_by_hero, p_hero, 'removed',
+          json_build_object('by', (select name from public.cf_profiles where id = p_profile))::jsonb, 'applied', false);
+  perform public.cf_party_close_empty(p.id);
+  return public.cf_party_json(p.id);
+end $$;
+
+-- Take your own hero out of its party. The last one out closes it.
 create or replace function public.cf_party_leave(p_profile uuid, p_hero text) returns boolean
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare pid uuid;
@@ -516,9 +558,7 @@ begin
   returning party_id into pid;
   if pid is null then return false; end if;
   perform public.cf_event(pid, p_hero, null, 'left', '{}'::jsonb, 'applied', false);
-  if not exists (select 1 from public.cf_party_members where party_id = pid) then
-    update public.cf_parties set deleted_at = now() where id = pid;
-  end if;
+  perform public.cf_party_close_empty(pid);
   return true;
 end $$;
 
@@ -595,7 +635,7 @@ end $$;
 revoke execute on function public.cf_tick(), public.cf_live(uuid), public.cf_prune(), public.cf_limits(),
   public.cf_keep(text, uuid, jsonb, boolean, timestamptz, text),
   public.cf_own_hero(uuid, text), public.cf_event(uuid, text, text, text, jsonb, text, boolean),
-  public.cf_party_json(uuid)
+  public.cf_party_json(uuid), public.cf_my_party(uuid, uuid), public.cf_party_close_empty(uuid)
   from public, anon, authenticated;
 grant execute on function
   public.cf_profiles(), public.cf_deleted_profiles(), public.cf_add_profile(text),
@@ -604,7 +644,8 @@ grant execute on function
   public.cf_save(uuid, text, integer, jsonb, boolean, boolean),
   public.cf_history(uuid, text), public.cf_deleted_heroes(uuid), public.cf_version(uuid, bigint),
   public.cf_put_portrait(text, text), public.cf_get_portraits(text[]),
-  public.cf_party_list(), public.cf_party_create(uuid, text, text), public.cf_party_join(uuid, text, uuid),
+  public.cf_party_heroes(), public.cf_party_create(uuid, text, text),
+  public.cf_party_add(uuid, uuid, text), public.cf_party_remove(uuid, uuid, text),
   public.cf_party_leave(uuid, text), public.cf_party_members(uuid, text),
   public.cf_party_log(uuid, text, bigint)
   to anon, authenticated;
