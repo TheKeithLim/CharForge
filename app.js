@@ -37262,8 +37262,10 @@ const Aw = (n) =>
     ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"][n],
   zy = (n) => n.replace(/([0-9d]+)([+-])(\d+)/g, "$1 $2 $3").replace(/-/g, "−"),
   Xo = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
-function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn }) {
-  const h = pr(),
+function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn, heroId: cfHid }) {
+  const cfTo = useTarget(cfHid),
+    cfToAlly = cfTo && cfAllies(cfHid).find((x) => x.hero === cfTo),
+    h = pr(),
     [m, b] = Z.useState(null),
     [cfToast, setCfToast] = Z.useState(null),
     cfTm = Z.useRef(0),
@@ -37305,9 +37307,9 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn }) {
         q.rollKind === "attack" &&
           h?.d20(`${q.name} (spell attack)`, p.attack.value));
       const ae = Fo(q, { slot: ee ?? q.level, mod: n.mod, charLevel: o.level });
-      (ae &&
-        h?.damage(`${q.name}${q.rollKind === "heal" ? " (healing)" : ""}`, ae),
-        b(null));
+      const cfR = ae && h?.damage(`${q.name}${q.rollKind === "heal" ? " (healing)" : ""}`, ae);
+      // With an ally chosen on the ally cards, the healing goes to them.
+      (cfR && cfToAlly && cfHealsOthers(q) && cfSendHeal(cfHid, cfToAlly.hero, cfR.total, q.name), b(null));
     },
     k = (q) =>
       !(q.concentration && u.concentration && u.concentration !== q.name) ||
@@ -37482,10 +37484,15 @@ function Cw({ info: n, d: o, play: u, setPlay: c, onEdit: d, turn: cfTurn }) {
             type: "button",
             className: `btn small cf-cast ${heal ? "heal" : ""}`,
             onClick: () => b(W.id),
-            "aria-label": `Cast ${W.name}`,
+            "aria-label": `Cast ${W.name}${heal && cfToAlly && cfHealsOthers(W) ? ` at ${cfToAlly.name}` : ""}`,
+            title:
+              heal && cfToAlly && cfHealsOthers(W)
+                ? `Heals ${cfToAlly.name}${cfSpellCmd[W.id] ? `. Or type /${cfSpellCmd[W.id]} ${cfToAlly.name.split(" ")[0].toLowerCase()}` : ""}`
+                : void 0,
             children: [
               "Cast",
               r && l.jsx("small", { children: zy(r) }),
+              heal && cfToAlly && cfHealsOthers(W) && l.jsx("small", { className: "cf-cast-to", children: "→ " + cfToAlly.name }),
             ],
           });
         return l.jsxs(
@@ -37972,6 +37979,79 @@ function cfSaveHB(item) {
     try {
       localStorage.setItem(lv, JSON.stringify(nb));
     } catch {}
+}
+// ---- Moving items between heroes (party Give) ----
+// The payload describes the item so the receiving device can add it even if it
+// doesn't know it: SRD items by id; custom items, and homebrew the other device
+// may not have, as their whole definition.
+function cfItemPayload(c, row, qty) {
+  const n = Math.max(1, Math.min(row.qty, Math.round(Number(qty)) || 1)),
+    id = row.itemId;
+  if (id && id.startsWith("cx-")) {
+    const ci = (c.play?.customItems || []).find((x) => "cx-" + (x.id || x.name) === id);
+    const { id: _i, qty: _q, ...def } = ci || { name: row.name };
+    return { item: { name: row.name, def }, qty: n };
+  }
+  if (id) {
+    const hb = (tc.items || []).find((x) => x.id === id);
+    return { item: hb ? { name: row.name, id, def: (({ qty: _q, ...d }) => d)(hb) } : { name: row.name, id }, qty: n };
+  }
+  return { item: { name: row.name }, qty: n };
+}
+// Take n of an inventory row out of hero c (as the Gear list's "−" does).
+function cfTakeItem(c, row, n) {
+  const p = c.play ?? {},
+    id = row.itemId,
+    k = id || "n:" + row.name;
+  if (id && id.startsWith("cx-")) {
+    const ci = (Array.isArray(p.customItems) ? p.customItems : [])
+      .map((x) => ("cx-" + (x.id || x.name) === id ? { ...x, qty: (x.qty || 0) - n } : x))
+      .filter((x) => x.qty > 0);
+    return { ...c, play: { ...p, customItems: ci } };
+  }
+  const rm = { ...(p.removed ?? {}) },
+    ex = { ...(c.extraItems ?? {}) };
+  if (id) {
+    const r = Math.min(ex[id] || 0, n);
+    ((ex[id] = (ex[id] || 0) - r), ex[id] || delete ex[id], (n -= r));
+  }
+  n > 0 && (rm[k] = (Number(rm[k]) || 0) + n);
+  return { ...c, extraItems: ex, play: { ...p, removed: rm } };
+}
+// Add an item from a payload to hero c. It arrives unequipped, unless the hero
+// already has that item (equipped or not, which then stays as it was).
+function cfPutItem(c, pl) {
+  const p = c.play ?? {},
+    n = Math.max(1, Math.round(Number(pl?.qty)) || 1),
+    it = pl?.item || {},
+    un = { ...(p.unequipped ?? {}) };
+  let had = !1;
+  try {
+    had = hl(c).inventory.items.some((x) => (x.itemId || "n:" + x.name) === (it.id || "n:" + it.name));
+  } catch {}
+  const known = it.id && Jl(it.id) && !(it.def && !(tc.items || []).some((x) => x.id === it.id));
+  if (!known && it.def) {
+    const nid = qy();
+    un["cx-" + nid] = !0;
+    return {
+      ...c,
+      play: { ...p, unequipped: un, customItems: [...(Array.isArray(p.customItems) ? p.customItems : []), { ...it.def, name: it.def.name || it.name, id: nid, qty: n }] },
+    };
+  }
+  if (known) {
+    const rm = { ...(p.removed ?? {}) },
+      ex = { ...(c.extraItems ?? {}) };
+    let left = n;
+    const r = Math.min(Number(rm[it.id]) || 0, left);
+    ((rm[it.id] = (Number(rm[it.id]) || 0) - r), rm[it.id] || delete rm[it.id], (left -= r));
+    left > 0 && (ex[it.id] = (ex[it.id] || 0) + left);
+    had || (un[it.id] = !0);
+    return { ...c, extraItems: ex, play: { ...p, removed: rm, unequipped: un } };
+  }
+  const ci = [...(Array.isArray(p.customItems) ? p.customItems : [])],
+    i = ci.findIndex((x) => x.name === it.name);
+  i >= 0 ? (ci[i] = { ...ci[i], qty: (ci[i].qty || 0) + n }) : ci.push({ id: qy(), name: it.name, qty: n, kind: "gear", weight: 0 });
+  return { ...c, play: { ...p, customItems: ci } };
 }
 function cfArmorLine(a) {
   return a.type === "shield"
@@ -38638,6 +38718,31 @@ function CfInventory({ c: n, d: m, update: o }) {
         }),
       m.inventory.items.length === 0 &&
         l.jsx("p", { className: "muted small", children: "Nothing yet." }),
+      // Items given to a party member that they haven't accepted yet.
+      Object.keys(n.play?.cfOut || {}).length > 0 &&
+        l.jsxs("div", {
+          className: "cf-onway",
+          children: [
+            l.jsx("h4", { children: "On its way" }),
+            l.jsx("ul", {
+              "aria-label": "Items on their way",
+              children: Object.entries(n.play.cfOut).map(([k2, o2]) =>
+                l.jsxs(
+                  "li",
+                  {
+                    children: [
+                      l.jsx("strong", { children: o2.payload?.item?.name }),
+                      o2.payload?.qty > 1 ? ` ×${o2.payload.qty}` : "",
+                      ` → ${o2.toName || "an ally"}`,
+                      l.jsx("span", { className: "muted small", children: " · waiting for them to accept (it comes back if they decline, or after 24 hours)" }),
+                    ],
+                  },
+                  k2,
+                ),
+              ),
+            }),
+          ],
+        }),
       cfGroups(m.inventory.items, canEquip).map(([gt, gi]) =>
         l.jsxs(
           Z.Fragment,
@@ -40266,6 +40371,82 @@ function CfStarters({ onPick, first }) {
 // server side: no passwords, anyone can view any profile, and a character can
 // only be changed from its own profile.
 const CF_CLOUD_KEY = "cf.cloud.v2";
+// Supabase Realtime, Broadcast only: a tiny Phoenix-protocol client. Party
+// members' devices join one channel per party and send each other a "nudge"
+// when something changes, so the others sync at once instead of within 30
+// seconds. Nudges carry nothing; everything still comes from the database.
+const cfRt = (() => {
+  let ws = null,
+    ref = 0,
+    hb = 0,
+    retry = 0,
+    cfg = null,
+    onNudge = () => {};
+  const want = new Set(),
+    joined = new Set(),
+    owed = new Map(); // nudges for channels not joined yet: topic -> when
+  const bcast = (t) => send(t, "broadcast", { type: "broadcast", event: "nudge", payload: {} });
+  const send = (topic, event, payload, jr) =>
+    ws?.readyState === 1 && ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: jr })) !== !1;
+  const jwt = (k) => k.split(".").length === 3;
+  const join = (t) => {
+    const r = String(ref + 1);
+    send(
+      t,
+      "phx_join",
+      {
+        config: { broadcast: { self: !1, ack: !1 }, presence: { key: "" }, postgres_changes: [], private: !1 },
+        ...(jwt(cfg.key) ? { access_token: cfg.key } : {}),
+      },
+      r,
+    ) && (joined.add(t), owed.has(t) && (Date.now() - owed.get(t) < 3e4 && bcast(t), owed.delete(t)));
+  };
+  function open() {
+    if (ws || !cfg || !want.size || typeof WebSocket > "u") return;
+    try {
+      ws = new WebSocket(
+        cfg.url.replace(/^http/, "ws").replace(/\/+$/, "") +
+          "/realtime/v1/websocket?apikey=" + encodeURIComponent(cfg.key) + "&vsn=1.0.0",
+      );
+    } catch {
+      return (ws = null);
+    }
+    ws.onopen = () => {
+      ((retry = 0), joined.clear(), want.forEach(join));
+      (clearInterval(hb), (hb = setInterval(() => send("phoenix", "heartbeat", {}), 25e3)));
+    };
+    ws.onmessage = (m) => {
+      let d;
+      try {
+        d = JSON.parse(m.data);
+      } catch {
+        return;
+      }
+      d && d.event === "broadcast" && d.payload?.event === "nudge" && onNudge(d.topic);
+    };
+    ws.onclose = () => {
+      (clearInterval(hb), (ws = null), joined.clear());
+      want.size && setTimeout(open, Math.min(3e4, 1e3 * 2 ** retry++));
+    };
+    ws.onerror = () => {};
+  }
+  const topic = (pid) => "realtime:cf-party-" + pid;
+  return {
+    // The parties to listen to (ids), and where to send nudges.
+    set(c, ids, f) {
+      ((cfg = c), (onNudge = f));
+      const next = new Set((c ? ids : []).map(topic));
+      for (const t of [...want]) next.has(t) || (want.delete(t), joined.has(t) && (send(t, "phx_leave", {}), joined.delete(t)));
+      for (const t of next) want.has(t) || (want.add(t), ws?.readyState === 1 && join(t));
+      want.size ? open() : ws && (ws.onclose = null, ws.close(), (ws = null), clearInterval(hb));
+    },
+    nudge(pid) {
+      const t = topic(pid);
+      joined.has(t) ? bcast(t) : owed.set(t, Date.now());
+    },
+    live: () => ws?.readyState === 1,
+  };
+})();
 const cfCloud = (() => {
   const cfg = () => {
     const c = window.CF_CLOUD || {};
@@ -40273,6 +40454,9 @@ const cfCloud = (() => {
   };
   const blank = () => ({
     profile: null, cursor: null, rev: {}, sent: {}, dead: {}, ph: {}, snap: {}, up: {}, at: 0, party: {},
+    // Sends to party members not yet accepted by the server, and the event id of
+    // each one sent (by its key), for Undo. Both survive a reload.
+    outbox: [], sentIds: {}, parties: [],
   });
   let st = (() => {
     try {
@@ -40290,7 +40474,9 @@ const cfCloud = (() => {
     err = null,
     hold = !1,
     notes = [],
-    watch = null;
+    watch = null,
+    toasts = [],
+    incoming = [];
   const subs = new Set();
   const save = () => {
     try {
@@ -40336,7 +40522,10 @@ const cfCloud = (() => {
     try {
       j = t ? JSON.parse(t) : null;
     } catch {}
-    if (!r.ok) throw fail((j && j.message) || "HTTP " + r.status);
+    if (!r.ok) {
+      const e = fail((j && j.message) || "HTTP " + r.status);
+      throw ((e.status = r.status), e);
+    }
     return j;
   }
   const fnv = (s) => {
@@ -40377,7 +40566,17 @@ const cfCloud = (() => {
       go();
     });
   // The copy sent to the server: portraits are stored once and referred to by hash.
-  async function toWire(c) {
+  // What party members see of this hero without loading all of it.
+  const sum = (c) => {
+    try {
+      const m = hl(c);
+      return { max: m.maxHp.value, ac: m.ac.value };
+    } catch {
+      return void 0;
+    }
+  };
+  async function toWire(c0) {
+    const c = { ...c0, cfSum: sum(c0) };
     const p = c.details?.portrait;
     if (!isImg(p)) return c;
     const k = pk(p);
@@ -40400,6 +40599,7 @@ const cfCloud = (() => {
     return list.map((h) => {
       const d = structuredClone(h.data),
         x = ref(d);
+      d && delete d.cfSum;
       let ph = null;
       if (x) {
         const src = byHash(x);
@@ -40481,7 +40681,7 @@ const cfCloud = (() => {
         (put((xs) => xs.map((x) => (x.id === c.id ? { ...x, id: n } : x))), skip.add(c.id), kick(300));
         continue;
       }
-      if (r.ok) ((st.rev[c.id] = r.rev), (st.sent[c.id] = k), delete st.snap[c.id], delete st.dead[c.id]);
+      if (r.ok) ((st.rev[c.id] = r.rev), (st.sent[c.id] = k), delete st.snap[c.id], delete st.dead[c.id], nudgeHero(c.id));
       else if (r.conflict)
         (await applyRemote([{ id: c.id, rev: r.rev, data: r.data, deleted: r.deleted }], !0), skip.add(c.id));
       save();
@@ -40521,6 +40721,8 @@ const cfCloud = (() => {
       const c = watch && st.party[watch];
       c && ((c.err = e.message), emit());
     });
+    st.outbox.length && (await flush());
+    await inboxTick();
     skip.size && kick(800);
   }
   // ---- Party (phase 1: members and a read-only log) ----
@@ -40538,10 +40740,13 @@ const cfCloud = (() => {
     }
     let log = p && cur.p && cur.p.id === p.id ? cur.log : [];
     if (p) {
-      const after = log.length ? log[log.length - 1].id : 0;
-      const more = (await api("cf_party_log", { p_profile: me(), p_hero: h, p_after: after })) || [];
-      const seen = new Set(log.map((x) => x.id));
-      log = [...log, ...more.filter((x) => !seen.has(x.id))].slice(-200);
+      const after = log.length ? Math.max(...log.map((x) => x.id)) : 0,
+        // Lines whose status changed since (server time), e.g. a heal undone.
+        changed = log.reduce((t, x) => (x.resolved_at && x.resolved_at > t ? x.resolved_at : t), "") || (log.length ? log[0].created_at : null);
+      const more = (await api("cf_party_log", { p_profile: me(), p_hero: h, p_after: after, p_changed: changed })) || [];
+      const byId = new Map(log.map((x) => [x.id, x]));
+      for (const x of more) byId.set(x.id, x);
+      log = [...byId.values()].sort((a, b) => a.id - b.id).slice(-200);
     }
     ((st.party[h] = { p, log, at: Date.now() }), save(), emit());
   }
@@ -40559,6 +40764,184 @@ const cfCloud = (() => {
     const r = await api(fn, { p_profile: me(), p_hero: h, ...args });
     await partyLoad(h);
     return r;
+  }
+  // ---- Party sends (phase 2): heal, temp HP, give ----
+  // Nothing here changes another player's hero. A send goes to the server; the
+  // target's own devices claim it there (only one wins) and then change their
+  // own hero. Items: this device takes the item out of the sender's gear at
+  // once and keeps it in play.cfOut "on its way" until the target accepts it,
+  // or it comes back (declined, cancelled, 24 hours), claimed so it can't come
+  // back twice.
+  const heroOf = (id) => get().find((c) => c.id === id);
+  const mut = (id, f) => {
+    let done = !1;
+    put((cs) =>
+      cs.map((c) => (c.id === id ? ((done = !0), { ...f(c), updatedAt: new Date().toISOString() }) : c)),
+    );
+    return (kick(400), done);
+  };
+  const maxOf = (c) => {
+    try {
+      return hl(c).maxHp.value;
+    } catch {
+      return 1;
+    }
+  };
+  const partyOfHero = (h) => st.party[h]?.p?.id || null;
+  // Tell the parties this profile's heroes are in that something changed.
+  const nudgeHero = (h) => {
+    const pid = partyOfHero(h);
+    for (const x of new Set([pid, ...(st.parties || [])])) x && cfRt.nudge(x);
+  };
+  const toast = (t) => {
+    const x = { id: "t" + Date.now() + Math.random(), at: Date.now(), ...t };
+    ((toasts = [...toasts.filter((y) => !t.ev || y.ev !== t.ev), x].slice(-6)), emit());
+    t.ttl && setTimeout(() => cfCloud.dropToast(x.id), t.ttl);
+    return x.id;
+  };
+  // Worth trying again later: no network, the server busy or down, rate limits.
+  // Anything else (the server refused it) won't go better on a retry.
+  const isNet = (e) => e.code === "offline" || e.code === "cf:rate" || !e.status || e.status >= 500 || e.status === 429 || e.status === 408;
+  // Change a hero for a send to it, keeping what's needed to reverse it.
+  function applyHP(c, ev) {
+    const play = c.play,
+      mx = maxOf(c),
+      amt = Math.max(0, Math.floor(Number(ev.payload?.amount) || 0));
+    const rec = { k: ev.kind, at: Date.now() };
+    let np;
+    if (ev.kind === "heal") {
+      const before = Kn(play, mx);
+      np = jv(play, amt, mx).play;
+      rec.g = Kn(np, mx) - before;
+    } else {
+      ((rec.t0 = play.temp || 0), (np = uw(play, amt).play), (rec.t1 = np.temp || 0));
+    }
+    const ap = { ...(play.cfApplied || {}), [ev.id]: rec };
+    const keys = Object.keys(ap);
+    keys.length > 30 && keys.slice(0, keys.length - 30).forEach((k) => delete ap[k]);
+    return { c: { ...c, play: { ...np, cfApplied: ap } }, rec };
+  }
+  function reverseHP(c, evId) {
+    const play = c.play,
+      rec = play.cfApplied?.[evId];
+    if (!rec) return c;
+    const mx = maxOf(c),
+      ap = { ...play.cfApplied };
+    delete ap[evId];
+    let np = play;
+    if (rec.k === "heal" && rec.g > 0) {
+      const v = Math.max(0, Kn(play, mx) - rec.g); // never below 0 HP
+      np = { ...play, hp: v >= mx ? null : v };
+    } else if (rec.k === "temp_hp" && rec.t1 > rec.t0) np = { ...play, temp: Math.min(play.temp || 0, rec.t0) };
+    return { ...c, play: { ...np, cfApplied: ap } };
+  }
+  const itemName = (pl) => `${pl.item?.name || "an item"}${pl.qty > 1 ? ` ×${pl.qty}` : ""}`;
+  async function claim(id, action) {
+    try {
+      return (await api("cf_resolve", { p_profile: me(), p_event: id, p_action: action })) || {};
+    } catch (e) {
+      if (isNet(e)) throw e;
+      return { ok: !1, err: e };
+    }
+  }
+  async function inboxTick() {
+    const res = await api("cf_inbox", { p_profile: me() });
+    st.parties = res?.parties || [];
+    cfRt.set(cfg(), st.parties, () => kick(150));
+    const evs = res?.events || [];
+    const inc = [];
+    for (const ev of evs) {
+      if (ev.to_me && ev.status === "pending" && (ev.kind === "heal" || ev.kind === "temp_hp")) {
+        if (!heroOf(ev.to_hero)) continue; // not on this device yet: another sync will have it
+        const r = await claim(ev.id, "apply");
+        if (!r.ok) continue;
+        let rec;
+        mut(ev.to_hero, (c) => {
+          const x = applyHP(c, ev);
+          return ((rec = x.rec), x.c);
+        });
+        const what =
+          ev.kind === "heal"
+            ? `${ev.from_name} healed ${ev.to_name} for ${rec?.g ?? ev.payload.amount} HP${ev.payload.spell ? ` (${ev.payload.spell})` : ""}.`
+            : rec && rec.t1 > rec.t0
+              ? `${ev.from_name} gave ${ev.to_name} ${ev.payload.amount} temporary HP.`
+              : `${ev.from_name} offered ${ev.to_name} ${ev.payload.amount} temporary HP; ${ev.to_name} kept their ${rec?.t0} (they don't add up).`;
+        (toast({ ev: ev.id, hero: ev.to_hero, msg: what, undo: "in", ttl: 6e4 }), nudgeHero(ev.to_hero));
+      } else if (ev.to_me && ev.status === "undone") {
+        // Only a device that has the record of applying it can reverse it (another
+        // one may not have that copy of the hero yet; it will after a sync).
+        if (!heroOf(ev.to_hero)?.play?.cfApplied?.[ev.id]) continue;
+        const r = await claim(ev.id, "settle");
+        if (!r.ok) continue;
+        (mut(ev.to_hero, (c) => reverseHP(c, ev.id)),
+          toast({ ev: ev.id, hero: ev.to_hero, msg: `${ev.from_name}'s ${ev.kind === "heal" ? "healing" : "temporary HP"} on ${ev.to_name} was undone.`, ttl: 8e3 }),
+          nudgeHero(ev.to_hero));
+      } else if (ev.to_me && ev.status === "pending" && ev.kind === "give") {
+        heroOf(ev.to_hero) && inc.push(ev);
+      } else if (!ev.to_me && ev.kind === "give") {
+        // An item this profile sent: accepted, or back to the sender. As above,
+        // only where this copy of the hero holds it "on its way".
+        if (!heroOf(ev.from_hero)?.play?.cfOut?.[ev.client_key]) continue;
+        const r = await claim(ev.id, "settle");
+        if (!r.ok) continue;
+        const back = ev.status !== "applied";
+        mut(ev.from_hero, (c) => {
+          const out = { ...(c.play.cfOut || {}) },
+            o = out[ev.client_key];
+          delete out[ev.client_key];
+          const c2 = { ...c, play: { ...c.play, cfOut: out } };
+          return back && o ? cfPutItem(c2, o.payload) : c2;
+        });
+        toast({
+          ev: ev.id,
+          hero: ev.from_hero,
+          msg: back
+            ? `${itemName(ev.payload)} came back to ${ev.from_name}: ${ev.to_name} ${ev.status === "declined" ? "declined it" : ev.status === "expired" ? "didn't take it within 24 hours" : "— the gift was cancelled"}.`
+            : `${ev.to_name} accepted ${itemName(ev.payload)} from ${ev.from_name}.`,
+          ttl: 8e3,
+        });
+      }
+    }
+    incoming = inc;
+    emit();
+  }
+  async function flush() {
+    const left = [];
+    let stop = !1;
+    for (const o of st.outbox) {
+      if (stop) {
+        left.push(o);
+        continue;
+      }
+      try {
+        const r = await api("cf_send", { p_profile: me(), p_from: o.from, p_to: o.to, p_kind: o.kind, p_payload: o.payload, p_key: o.key });
+        ((st.sentIds[o.key] = { id: r.id, at: Date.now() }), nudgeHero(o.from));
+      } catch (e) {
+        if (isNet(e)) {
+          ((stop = !0), left.push(o));
+          continue;
+        }
+        // The server won't take it (not in the party any more, say): undo it here.
+        (o.kind === "give" && giveBack(o), note(`Couldn't send to ${o.toName || "that hero"}: ${e.message}`));
+      }
+    }
+    const ks = Object.keys(st.sentIds);
+    ks.length > 50 && ks.slice(0, ks.length - 50).forEach((k) => delete st.sentIds[k]);
+    ((st.outbox = left), save(), emit());
+    // Couldn't reach the server: try again soon, not only at the 30-second sync.
+    stop && kick(5e3);
+  }
+  function giveBack(o) {
+    mut(o.from, (c) => {
+      const out = { ...(c.play.cfOut || {}) };
+      if (!out[o.key]) return c;
+      delete out[o.key];
+      return cfPutItem({ ...c, play: { ...c.play, cfOut: out } }, o.payload);
+    });
+  }
+  function queue(o) {
+    ((st.outbox = [...st.outbox, o]), save(), emit());
+    me() && !hold && (busy ? (again = !0) : sync());
   }
   function sync() {
     if (!cfg() || !me() || hold) return Promise.resolve();
@@ -40591,10 +40974,11 @@ const cfCloud = (() => {
     configured: () => !!cfg(),
     localCount: () => (get ? get().length : 0),
     on: (f) => (subs.add(f), () => subs.delete(f)),
-    view: () => ({ profile: st.profile, at: st.at, err, busy: !!busy, notes }),
+    view: () => ({ profile: st.profile, at: st.at, err, busy: !!busy, notes, toasts, incoming, outbox: st.outbox }),
     me,
     bind(g, s) {
       ((get = g), (set = s), kick(500));
+      me() && st.parties?.length && cfRt.set(cfg(), st.parties, () => kick(150));
     },
     changed() {
       me() && !hold && kick();
@@ -40664,6 +41048,68 @@ const cfCloud = (() => {
           e.message = "There's no room for more parties online. Parties left empty in the last 30 days still count.";
         throw e;
       }),
+    // Send healing or temporary HP from hero `from` to party member `to`. Returns
+    // the send's key, for Undo. Works offline: it goes when the server can take it.
+    sendHP(from, to, toName, kind, amount, extra = {}) {
+      const key = uid().replace(/[^A-Za-z0-9_-]/g, "");
+      queue({ key, from, to, toName, kind, payload: { amount: Math.max(0, Math.round(amount)), ...extra }, at: Date.now() });
+      return key;
+    },
+    // Give part or all of an inventory row to a party member. The item leaves
+    // the sender's gear now and waits "on its way" in play.cfOut.
+    give(from, to, toName, row, qty) {
+      const c = heroOf(from);
+      if (!c) throw new Error("That hero isn't on this device.");
+      const key = uid().replace(/[^A-Za-z0-9_-]/g, ""),
+        payload = cfItemPayload(c, row, qty);
+      mut(from, (h) => {
+        const h2 = cfTakeItem(h, row, payload.qty);
+        return { ...h2, play: { ...h2.play, cfOut: { ...(h2.play.cfOut || {}), [key]: { to, toName, payload, at: Date.now() } } } };
+      });
+      queue({ key, from, to, toName, kind: "give", payload, at: Date.now() });
+      return key;
+    },
+    // The sender's Undo, within 10 seconds.
+    async undoSend(key) {
+      const i = st.outbox.findIndex((o) => o.key === key);
+      if (i >= 0) {
+        const [o] = st.outbox.splice(i, 1);
+        (o.kind === "give" && giveBack(o), save(), emit());
+        return !0;
+      }
+      const s = st.sentIds[key];
+      if (!s) throw new Error("That can't be undone any more.");
+      const r = await api("cf_resolve", { p_profile: me(), p_event: s.id, p_action: "undo" }).catch((e) => {
+        if (e.code === "cf:too-late") e.message = "Too late to undo: it's been more than 10 seconds.";
+        throw e;
+      });
+      if (!r.ok) throw new Error("Too late to undo: it was already resolved.");
+      (await inboxTick().catch(() => {}), kick(200));
+      return !0;
+    },
+    // The target's Undo, from the toast.
+    async undoIncoming(evId) {
+      const r = await api("cf_resolve", { p_profile: me(), p_event: evId, p_action: "undo" });
+      if (!r.ok) throw new Error("That was already undone.");
+      await inboxTick();
+    },
+    async accept(ev) {
+      const r = await claim(ev.id, "apply");
+      if (!r.ok) {
+        await inboxTick();
+        throw new Error(r.err?.message || `It's no longer on offer (${r.status || "gone"}).`);
+      }
+      (mut(ev.to_hero, (c) => cfPutItem(c, ev.payload)), (incoming = incoming.filter((x) => x.id !== ev.id)), emit());
+      (nudgeHero(ev.to_hero), kick(300));
+    },
+    async decline(ev) {
+      await claim(ev.id, "decline");
+      ((incoming = incoming.filter((x) => x.id !== ev.id)), emit(), nudgeHero(ev.to_hero), kick(300));
+    },
+    dropToast(id) {
+      ((toasts = toasts.filter((t) => t.id !== id)), emit());
+    },
+    toast,
     // The creator adds or removes any hero; h is the hero on screen, whose party it is.
     partyHeroes: () => api("cf_party_heroes"),
     async addToParty(h, party, hero) {
@@ -41837,9 +42283,14 @@ const cfPartyLine = (e) => {
   if (e.kind === "created") return `${who} started the party${e.payload?.party ? ` “${e.payload.party}”` : ""}.`;
   if (e.kind === "joined") return `${who} joined the party.`;
   const by = e.from_name || e.payload?.by || "Someone";
+  const st = { pending: " (waiting)", declined: " (declined)", expired: " (expired)", undone: " (undone)" }[e.status] || "";
+  if (e.kind === "heal") return `${who} healed ${e.to_name || "an ally"} for ${e.payload?.amount ?? "?"} HP${e.payload?.spell ? ` (${e.payload.spell})` : ""}${st}.`;
+  if (e.kind === "temp_hp") return `${who} gave ${e.to_name || "an ally"} ${e.payload?.amount ?? "?"} temporary HP${st}.`;
+  if (e.kind === "give") return `${who} gave ${e.to_name || "an ally"} ${e.payload?.item?.name || "an item"}${e.payload?.qty > 1 ? ` ×${e.payload.qty}` : ""}${st}.`;
+  if (e.kind === "lead") return `${who} now runs the party.`;
   if (e.kind === "added") return `${by} added ${e.to_name || "a hero"}.`;
   if (e.kind === "removed") return `${by} removed ${e.to_name || "a hero"}.`;
-  if (e.kind === "left") return `${who} left the party.`;
+  if (e.kind === "left") return e.payload?.why === "deleted" ? `${who} was deleted, so left the party.` : `${who} left the party.`;
   return `${who}: ${e.kind}${e.to_name ? ` → ${e.to_name}` : ""}.`;
 };
 const cfPartyTime = (t) => {
@@ -42085,6 +42536,501 @@ function CfParty({ c }) {
       }),
       errEl,
     ],
+  });
+}
+// ---- Party actions (phase 2): ally cards, healing, giving, slash commands ----
+// The ally a hero's healing goes to, remembered per hero on this device.
+const cfTarget = (() => {
+  const subs = new Set(),
+    k = (h) => "cf.target." + h;
+  return {
+    get(h) {
+      try {
+        return localStorage.getItem(k(h)) || null;
+      } catch {
+        return null;
+      }
+    },
+    set(h, t) {
+      try {
+        t ? localStorage.setItem(k(h), t) : localStorage.removeItem(k(h));
+      } catch {}
+      subs.forEach((f) => f());
+    },
+    on: (f) => (subs.add(f), () => subs.delete(f)),
+  };
+})();
+function useTarget(h) {
+  const [, bump] = Z.useState(0);
+  Z.useEffect(() => cfTarget.on(() => bump((x) => x + 1)), []);
+  return h ? cfTarget.get(h) : null;
+}
+// The other members of hero h's party, with HP as last synced.
+const cfAllies = (h) => (cfCloud.party(h)?.p?.members || []).filter((x) => x.hero !== h);
+const cfAllyHp = (x) => {
+  const max = Number(x.max) || 0,
+    hp = x.hp == null ? max : Math.max(0, Number(x.hp) || 0);
+  return { hp, max, temp: Number(x.temp) || 0, miss: max ? max - hp : 0 };
+};
+// Healing spells that can go to someone else (not Self, not temporary HP).
+const cfHealsOthers = (sp) => sp.rollKind === "heal" && !/^self/i.test(sp.range || "") && !/temporary hit points/i.test(sp.summary || "");
+const cfSpellCmd = { "cure-wounds": "cw", "healing-word": "hw" };
+// Send rolled healing from hero `h` to its chosen ally; shows a toast with Undo.
+function cfSendHeal(h, to, amount, spell) {
+  const ally = cfAllies(h).find((x) => x.hero === to);
+  if (!ally) return null;
+  const key = cfCloud.sendHP(h, to, ally.name, "heal", amount, spell ? { spell } : {});
+  cfCloud.toast({ msg: `Sent ${amount} HP of healing to ${ally.name}${spell ? ` (${spell})` : ""}.`, undo: "out", key, ttl: 1e4 });
+  return key;
+}
+function cfSendTemp(h, to, amount) {
+  const ally = cfAllies(h).find((x) => x.hero === to);
+  if (!ally) return null;
+  const key = cfCloud.sendHP(h, to, ally.name, "temp_hp", amount);
+  cfCloud.toast({ msg: `Sent ${amount} temporary HP to ${ally.name}.`, undo: "out", key, ttl: 1e4 });
+  return key;
+}
+function cfSendGive(c, to, row, qty) {
+  const ally = cfAllies(c.id).find((x) => x.hero === to);
+  if (!ally) return null;
+  const n = Math.max(1, Math.min(row.qty, Math.round(Number(qty)) || 1));
+  if (!window.confirm(`Give ${row.name}${n > 1 ? ` ×${n}` : ""} to ${ally.name}? It shows as on its way until they accept it.`)) return null;
+  const key = cfCloud.give(c.id, to, ally.name, row, n);
+  cfCloud.toast({ msg: `${row.name}${n > 1 ? ` ×${n}` : ""} is on its way to ${ally.name}.`, undo: "out", key, ttl: 1e4 });
+  return key;
+}
+// Roll a dice expression ("2d4+2") or take a plain number.
+function cfAmount(expr, roller, label) {
+  const t = String(expr || "").trim();
+  if (/^\d+$/.test(t)) return Number(t);
+  if (!/^\d*d\d+([+-]\d+)?$/i.test(t.replace(/\s+/g, ""))) return null;
+  const r = roller?.damage(label, t.replace(/\s+/g, ""));
+  return r ? r.total : null;
+}
+// Cast a healing spell at an ally: spend the lowest slot that works (or the
+// level asked for), roll, send. Returns a message for the command bar.
+function cfCastHealAt({ c, m, casters, setPlay, roller }, spell, to, want) {
+  const info = casters.find((x) => x.castable.some((y) => y.id === spell.id));
+  if (!info) return `${c.name || "This hero"} can't cast ${spell.name} right now (not prepared).`;
+  const free = wv(c.play, m),
+    pact = m.pact,
+    pn = pact ? `Pact slots (level ${pact.level})` : "",
+    pactLeft = pact ? Rm(c.play, pn, pact.slots) : 0;
+  let lvl = null,
+    usePact = !1;
+  for (let i = Math.max(spell.level, want || 0); i <= 9; i++)
+    if ((free[i - 1] || 0) > 0 && (!want || i === want)) {
+      lvl = i;
+      break;
+    }
+  if (lvl == null && pact && pact.level >= spell.level && pactLeft > 0 && (!want || want === pact.level)) ((lvl = pact.level), (usePact = !0));
+  if (lvl == null) return `No ${want ? Xo[want] + "-level " : ""}slot left for ${spell.name}. Rest to recover slots.`;
+  setPlay((W) => (usePact ? oc(W, pn, (W.used[pn] ?? 0) + 1) : Sv(W, lvl, (W.slotsUsed[lvl - 1] ?? 0) + 1)));
+  const expr = Fo(spell, { slot: lvl, mod: info.mod, charLevel: m.level });
+  const r = expr && roller?.damage(`${spell.name} (healing)`, expr);
+  const amt = r ? r.total : 0;
+  cfSendHeal(c.id, to, amt, spell.name);
+  return `Cast ${spell.name} with a ${usePact ? "pact" : Xo[lvl] + "-level"} slot: ${amt} HP to ${cfAllies(c.id).find((x) => x.hero === to)?.name}.`;
+}
+// Closest match by name: exact, then starts with, then contains, then a near spelling.
+function cfClosest(q, list, key = (x) => x) {
+  const t = String(q || "").trim().toLowerCase();
+  if (!t) return null;
+  const nm = (x) => key(x).toLowerCase();
+  const lev = (a, b) => {
+    const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let p = d[0];
+      d[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const t2 = d[j];
+        ((d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1))), (p = t2));
+      }
+    }
+    return d[b.length];
+  };
+  return (
+    list.find((x) => nm(x) === t) ||
+    list.find((x) => nm(x).startsWith(t)) ||
+    list.find((x) => nm(x).split(/\s+/).some((w) => w.startsWith(t))) ||
+    list.find((x) => nm(x).includes(t)) ||
+    list
+      .map((x) => [x, Math.min(lev(t, nm(x)), lev(t, nm(x).split(/\s+/)[0]))])
+      .filter(([, d]) => d <= Math.max(1, Math.floor(t.length / 3)))
+      .sort((a, b) => a[1] - b[1])[0]?.[0] ||
+    null
+  );
+}
+// Ally cards at the top of the Turn view: tap one to send your healing to it.
+function CfAllyCards({ c, m, casters, setPlay }) {
+  const v = useCloud(),
+    target = useTarget(c.id),
+    roller = pr(),
+    [mode, setMode] = Z.useState(null),
+    [amt, setAmt] = Z.useState(""),
+    [item, setItem] = Z.useState(""),
+    [qty, setQty] = Z.useState("1"),
+    [err, setErr] = Z.useState(null);
+  Z.useEffect(() => (cfCloud.watchParty(c.id), () => cfCloud.watchParty(null)), [c.id, v.profile?.id]);
+  const allies = cfAllies(c.id);
+  if (!cfCloud.canParty(c.id) || !allies.length) return null;
+  const list = allies.slice().sort((a, b) => cfAllyHp(b).miss - cfAllyHp(a).miss || a.name.localeCompare(b.name)),
+    sel = allies.find((x) => x.hero === target) || null,
+    rows = (() => {
+      try {
+        return hl(c).inventory.items;
+      } catch {
+        return [];
+      }
+    })(),
+    healSpells = casters.flatMap((x) => x.castable).filter(cfHealsOthers);
+  const send = (e) => {
+    e.preventDefault();
+    setErr(null);
+    if (mode === "give") {
+      const row = rows.find((r) => (r.itemId || "n:" + r.name) === item);
+      if (!row) return setErr("Pick an item to give.");
+      cfSendGive(c, sel.hero, row, qty) && (setMode(null), setItem(""), setQty("1"));
+      return;
+    }
+    const n = cfAmount(amt, roller, mode === "temp" ? "Temporary HP" : "Healing");
+    if (n == null) return setErr("Type a number, or dice like 2d4+2.");
+    (mode === "temp" ? cfSendTemp(c.id, sel.hero, n) : cfSendHeal(c.id, sel.hero, n)) && (setMode(null), setAmt(""));
+  };
+  return l.jsxs("div", {
+    className: "cf-allies no-print",
+    children: [
+      l.jsxs("div", {
+        className: "cf-allies-head",
+        children: [
+          l.jsx("h3", { children: "Allies" }),
+          l.jsx("span", {
+            className: "muted small",
+            children: sel
+              ? healSpells.length
+                ? `Your healing spells go to ${sel.name}.`
+                : `${sel.name} is chosen.`
+              : "Tap an ally, then a healing spell, to heal them.",
+          }),
+          l.jsx(CfCmdBtn, {}),
+        ],
+      }),
+      l.jsx("ul", {
+        className: "cf-ally-list",
+        "aria-label": "Allies (most hurt first)",
+        children: list.map((x) => {
+          const h = cfAllyHp(x),
+            on = x.hero === target;
+          return l.jsx(
+            "li",
+            {
+              children: l.jsxs("button", {
+                type: "button",
+                className: "cf-ally" + (on ? " on" : "") + (h.max && h.hp === 0 ? " down" : ""),
+                "aria-pressed": on,
+                "aria-label": `${x.name}, ${h.max ? `${h.hp} of ${h.max} HP` : "HP not known yet"}${h.temp ? `, ${h.temp} temporary` : ""}`,
+                title: on ? "Tap again to stop sending your healing here" : `Send your healing to ${x.name}. Or type /heal ${x.name.split(" ")[0]} 7`,
+                onClick: () => (cfTarget.set(c.id, on ? null : x.hero), setMode(null), setErr(null)),
+                children: [
+                  l.jsx("strong", { children: x.name }),
+                  l.jsxs("span", {
+                    className: "cf-ally-hp",
+                    children: [h.max ? `${h.hp}/${h.max}` : "—", h.temp ? l.jsx("em", { children: ` +${h.temp}` }) : null],
+                  }),
+                  l.jsx("span", {
+                    className: "cf-ally-bar",
+                    "aria-hidden": !0,
+                    children: l.jsx("i", { style: { width: h.max ? `${Math.round((100 * h.hp) / h.max)}%` : "0" } }),
+                  }),
+                ],
+              }),
+            },
+            x.hero,
+          );
+        }),
+      }),
+      sel &&
+        l.jsxs("div", {
+          className: "cf-ally-acts",
+          children: [
+            ["heal", "Heal…", `/heal ${sel.name.split(" ")[0]} 2d4+2`],
+            ["temp", "Temp HP…", `/temp ${sel.name.split(" ")[0]} 5`],
+            ["give", "Give…", `/give ${sel.name.split(" ")[0]} rope`],
+          ].map(([k, t, tip]) =>
+            l.jsx(
+              "button",
+              {
+                type: "button",
+                className: "btn small" + (mode === k ? " on" : ""),
+                "aria-expanded": mode === k,
+                title: `Or type ${tip}`,
+                onClick: () => (setMode(mode === k ? null : k), setErr(null)),
+                children: t,
+              },
+              k,
+            ),
+          ),
+        }),
+      sel &&
+        mode &&
+        l.jsxs("form", {
+          className: "cf-ally-form",
+          onSubmit: send,
+          children: [
+            mode === "give"
+              ? l.jsxs(l.Fragment, {
+                  children: [
+                    l.jsxs("select", {
+                      "aria-label": `Item to give ${sel.name}`,
+                      value: item,
+                      onChange: (e) => setItem(e.target.value),
+                      children: [
+                        l.jsx("option", { value: "", children: "Choose an item…" }),
+                        ...rows.map((r) =>
+                          l.jsx(
+                            "option",
+                            { value: r.itemId || "n:" + r.name, children: `${r.name}${r.qty > 1 ? ` ×${r.qty}` : ""}${r.equipped && (rr[r.itemId] || ir[r.itemId]) ? " — equipped" : ""}` },
+                            r.itemId || "n:" + r.name,
+                          ),
+                        ),
+                      ],
+                    }),
+                    l.jsx("input", {
+                      type: "number",
+                      min: 1,
+                      "aria-label": "How many",
+                      className: "cf-ally-qty",
+                      value: qty,
+                      onChange: (e) => setQty(e.target.value),
+                    }),
+                  ],
+                })
+              : l.jsx("input", {
+                  "aria-label": mode === "temp" ? `Temporary HP for ${sel.name}` : `Healing for ${sel.name}`,
+                  placeholder: "7 or 2d4+2",
+                  value: amt,
+                  autoFocus: !0,
+                  onChange: (e) => setAmt(e.target.value),
+                }),
+            l.jsx("button", {
+              type: "submit",
+              className: "btn small primary",
+              children: mode === "give" ? `Give to ${sel.name}` : `Send to ${sel.name}`,
+            }),
+            err && l.jsx("span", { className: "cf-party-err small", role: "alert", children: err }),
+          ],
+        }),
+      l.jsx(CfCmdBar, { c, m, casters, setPlay }),
+    ],
+  });
+}
+// The slash command bar: press / on the Turn view (or the / button).
+let cfCmdOpen = null;
+function CfCmdBtn() {
+  return l.jsx("button", {
+    type: "button",
+    className: "cf-cmd-btn",
+    title: "Commands: type / (try /help)",
+    "aria-label": "Commands",
+    onClick: () => cfCmdOpen?.(),
+    children: "/",
+  });
+}
+function cfCommands(c, casters) {
+  const spells = casters.flatMap((x) => x.castable);
+  const has = (id) => spells.some((s) => s.id === id);
+  return [
+    has("healing-word") && { cmd: "hw", args: "NAME [slot level]", ex: "/hw bors", text: "Cast Healing Word at an ally" },
+    has("cure-wounds") && { cmd: "cw", args: "NAME [slot level]", ex: "/cw bors 2", text: "Cast Cure Wounds at an ally" },
+    { cmd: "heal", args: "NAME AMOUNT", ex: "/heal bors 2d4+2", text: "Send healing (a number or dice)" },
+    { cmd: "temp", args: "NAME AMOUNT", ex: "/temp bors 5", text: "Send temporary HP" },
+    { cmd: "give", args: "NAME ITEM [how many]", ex: "/give bors rope 1", text: "Give an item from your gear" },
+    { cmd: "help", args: "", ex: "/help", text: "List these commands" },
+  ].filter(Boolean);
+}
+function CfCmdBar({ c, m, casters, setPlay }) {
+  const [open, setOpen] = Z.useState(!1),
+    [txt, setTxt] = Z.useState("/"),
+    [out, setOut] = Z.useState(null),
+    inp = Z.useRef(null),
+    roller = pr();
+  Z.useEffect(() => {
+    cfCmdOpen = () => (setOpen(!0), setTxt("/"), setOut(null), setTimeout(() => inp.current?.focus(), 0));
+    const k = (e) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+      (e.preventDefault(), cfCmdOpen());
+    };
+    document.addEventListener("keydown", k);
+    return () => (document.removeEventListener("keydown", k), (cfCmdOpen = null));
+  }, []);
+  if (!open) return null;
+  const cmds = cfCommands(c, casters),
+    allies = cfAllies(c.id),
+    rows = (() => {
+      try {
+        return hl(c).inventory.items;
+      } catch {
+        return [];
+      }
+    })(),
+    parts = txt.replace(/^\//, "").split(/\s+/),
+    word = parts[0].toLowerCase(),
+    cmd = cmds.find((x) => x.cmd === word) || (parts.length > 1 ? cfClosest(word, cmds, (x) => x.cmd) : null);
+  // What Tab / a tap would complete to, for the word being typed.
+  const sugg = (() => {
+    if (parts.length === 1) return cmds.filter((x) => x.cmd.startsWith(word)).map((x) => ({ label: `/${x.cmd} ${x.args}`, hint: x.text, put: `/${x.cmd} ` }));
+    if (!cmd || cmd.cmd === "help") return [];
+    const base = "/" + cmd.cmd + " ";
+    if (parts.length === 2) {
+      const q = parts[1].toLowerCase();
+      return allies
+        .filter((x) => !q || x.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || x.name.toLowerCase().startsWith(q))
+        .map((x) => ({ label: x.name, hint: x.profile, put: base + x.name.split(" ")[0].toLowerCase() + " " }));
+    }
+    if (cmd.cmd === "give" && parts.length === 3) {
+      const q = parts[2].toLowerCase();
+      return rows
+        .filter((r) => !q || r.name.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map((r) => ({ label: r.name, hint: r.qty > 1 ? `you have ${r.qty}` : "", put: base + parts[1] + " " + r.name.toLowerCase().replace(/\s+/g, "-") + " " }));
+    }
+    return [];
+  })();
+  const close = () => (setOpen(!1), setOut(null));
+  const run = () => {
+    if (!cmd) return setOut(cmds.length ? `No command “/${word}”. Try /help.` : "");
+    if (cmd.cmd === "help") return setOut(cmds.map((x) => `/${x.cmd} ${x.args} — ${x.text}, e.g. ${x.ex}`).join("\n"));
+    const who = cfClosest(parts[1], allies, (x) => x.name);
+    if (!who) return setOut(allies.length ? `No ally called “${parts[1] || ""}”. Party: ${allies.map((x) => x.name).join(", ")}.` : "Nobody else is in your party.");
+    if (cmd.cmd === "hw" || cmd.cmd === "cw") {
+      const sp = $n[cmd.cmd === "hw" ? "healing-word" : "cure-wounds"];
+      setOut(cfCastHealAt({ c, m, casters, setPlay, roller }, sp, who.hero, parts[2] ? Number(parts[2]) || null : null));
+      return cfTarget.set(c.id, who.hero);
+    }
+    if (cmd.cmd === "heal" || cmd.cmd === "temp") {
+      const n = cfAmount(parts.slice(2).join(""), roller, cmd.cmd === "temp" ? "Temporary HP" : "Healing");
+      if (n == null) return setOut(`How much? For example /${cmd.cmd} ${who.name.split(" ")[0].toLowerCase()} 2d4+2`);
+      (cmd.cmd === "temp" ? cfSendTemp(c.id, who.hero, n) : cfSendHeal(c.id, who.hero, n), cfTarget.set(c.id, who.hero));
+      return setOut(`Sent ${n} ${cmd.cmd === "temp" ? "temporary HP" : "HP"} to ${who.name}.`);
+    }
+    if (cmd.cmd === "give") {
+      let qn = 1,
+        it = parts.slice(2);
+      /^\d+$/.test(it[it.length - 1] || "") && it.length > 1 && (qn = Number(it.pop()));
+      const row = cfClosest(it.join(" ").replace(/-/g, " "), rows, (r) => r.name);
+      if (!row) return setOut(`You don't have “${it.join(" ")}”. Your gear: ${rows.slice(0, 8).map((r) => r.name).join(", ")}…`);
+      return cfSendGive(c, who.hero, row, qn) ? close() : setOut("Not sent.");
+    }
+  };
+  return l.jsxs("div", {
+    className: "cf-cmd",
+    role: "dialog",
+    "aria-label": "Command",
+    children: [
+      l.jsx("input", {
+        ref: inp,
+        "aria-label": "Command",
+        "aria-autocomplete": "list",
+        className: "cf-cmd-in",
+        value: txt,
+        spellCheck: !1,
+        autoComplete: "off",
+        onChange: (e) => (setTxt(e.target.value.startsWith("/") ? e.target.value : "/" + e.target.value), setOut(null)),
+        onKeyDown: (e) => {
+          if (e.key === "Escape") return (e.preventDefault(), close());
+          if (e.key === "Tab" && sugg.length) return (e.preventDefault(), setTxt(sugg[0].put));
+          if (e.key === "Enter") return (e.preventDefault(), run());
+        },
+      }),
+      sugg.length > 0 &&
+        l.jsx("ul", {
+          className: "cf-cmd-sugg",
+          role: "listbox",
+          children: sugg.map((x, i) =>
+            l.jsx(
+              "li",
+              {
+                role: "option",
+                "aria-selected": i === 0,
+                children: l.jsxs("button", {
+                  type: "button",
+                  onMouseDown: (e) => e.preventDefault(),
+                  onClick: () => (setTxt(x.put), inp.current?.focus()),
+                  children: [l.jsx("strong", { children: x.label }), x.hint && l.jsx("span", { className: "muted small", children: " " + x.hint })],
+                }),
+              },
+              x.label + i,
+            ),
+          ),
+        }),
+      out && l.jsx("pre", { className: "cf-cmd-out small", role: "status", children: out }),
+      l.jsx("p", { className: "muted small cf-cmd-tip", children: "Tab completes, Enter runs, Esc closes. /help lists the commands." }),
+    ],
+  });
+}
+// Party toasts: healing you got (with Undo), items offered to you (Accept /
+// Decline), your own sends (Undo for 10 seconds).
+function CfPartyToasts() {
+  const v = useCloud(),
+    [busy, setBusy] = Z.useState(null),
+    [err, setErr] = Z.useState(null);
+  if (!cfCloud.configured() || !v.profile) return null;
+  const go = (id, f) => async () => {
+    (setBusy(id), setErr(null));
+    try {
+      await f();
+    } catch (e) {
+      setErr({ id, m: e.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const items = [
+    ...v.incoming.map((ev) => ({
+      id: "g" + ev.id,
+      msg: `${ev.from_name} wants to give ${ev.to_name} ${ev.payload?.item?.name || "an item"}${ev.payload?.qty > 1 ? ` ×${ev.payload.qty}` : ""}.`,
+      acts: [
+        ["Accept", () => cfCloud.accept(ev)],
+        ["Decline", () => cfCloud.decline(ev)],
+      ],
+    })),
+    ...v.toasts.map((t) => ({
+      id: t.id,
+      msg: t.msg,
+      acts: [
+        ...(t.undo === "in" ? [["Undo", () => cfCloud.undoIncoming(t.ev).then(() => cfCloud.dropToast(t.id))]] : []),
+        ...(t.undo === "out" && Date.now() - t.at < 1e4 ? [["Undo", () => cfCloud.undoSend(t.key).then(() => cfCloud.dropToast(t.id))]] : []),
+        ["Dismiss", () => cfCloud.dropToast(t.id)],
+      ],
+    })),
+  ];
+  if (!items.length) return null;
+  return l.jsx("div", {
+    className: "cf-ptoasts no-print",
+    role: "region",
+    "aria-label": "Party messages",
+    children: items.map((x) =>
+      l.jsxs(
+        "div",
+        {
+          className: "cf-ptoast",
+          role: "status",
+          children: [
+            l.jsx("span", { children: x.msg }),
+            l.jsx("span", {
+              className: "cf-ptoast-acts",
+              children: x.acts.map(([t, f]) =>
+                l.jsx("button", { type: "button", className: "btn small", disabled: busy === x.id, onClick: go(x.id, f), children: t }, t),
+              ),
+            }),
+            err?.id === x.id && l.jsx("span", { className: "cf-party-err small", role: "alert", children: err.m }),
+          ],
+        },
+        x.id,
+      ),
+    ),
   });
 }
 // ---------------------------------------------------------------------------
@@ -43110,6 +44056,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
             setPlay,
             onEdit,
             turn: b,
+            heroId: c.id,
           }),
         ),
       ),
@@ -43122,6 +44069,7 @@ function CfActs({ m, c, setPlay, casters, onEdit }) {
   return cfH(
     "section",
     { id: "sec-combat", className: "cf-colact", "aria-label": "Actions in combat" },
+    l.jsx(CfAllyCards, { c, m, casters, setPlay }),
     m.attacksPerAction > 1 &&
       l.jsxs("p", {
         className: "small cf-xatk",
@@ -43914,6 +44862,7 @@ function Ow({
                               play: n.play,
                               setPlay: j,
                               onEdit: d,
+                              heroId: n.id,
                             }),
                           ],
                         },
@@ -44418,6 +45367,7 @@ function Hw() {
                     ],
                   }),
                 l.jsx(CfProfileBtn, { on: y === "profiles", go: p }),
+                l.jsx(CfPartyToasts, {}),
                 l.jsx(CfSettings, {
                   go: p,
                   rules: n,

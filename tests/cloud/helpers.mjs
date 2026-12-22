@@ -26,9 +26,38 @@ export async function rpc(fn, args) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
+// A stand-in for Supabase Realtime (Broadcast only), shared by every device in
+// a test run: it answers joins and heartbeats and passes each broadcast to the
+// other sockets on the same channel, like the real thing with self: false.
+const hub = new Map();
+export const rtSent = [];
+async function realtime(ctx) {
+  await ctx.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    const mine = new Set();
+    ws.onMessage((raw) => {
+      if (ctx.cfOffline) return;
+      const m = JSON.parse(String(raw));
+      const reply = () =>
+        ws.send(JSON.stringify({ topic: m.topic, event: "phx_reply", payload: { status: "ok", response: {} }, ref: m.ref, join_ref: m.join_ref }));
+      if (m.event === "phx_join") {
+        (hub.get(m.topic) || hub.set(m.topic, new Set()).get(m.topic)).add(ws);
+        (mine.add(m.topic), reply());
+      } else if (m.event === "phx_leave") (hub.get(m.topic)?.delete(ws), mine.delete(m.topic), reply());
+      else if (m.event === "heartbeat") reply();
+      else if (m.event === "broadcast") {
+        rtSent.push(m);
+        for (const o of hub.get(m.topic) || [])
+          o !== ws && o.send(JSON.stringify({ topic: m.topic, event: "broadcast", payload: m.payload, ref: null }));
+      }
+    });
+    ws.onClose(() => mine.forEach((t) => hub.get(t)?.delete(ws)));
+  });
+}
+
 /** A browser "device" whose copy of the site points at the local stand-in. */
 export async function device(browser, opts = {}) {
   const ctx = await browser.newContext({ serviceWorkers: "block", ...opts });
+  await realtime(ctx);
   await ctx.route("**/cloud-config.js", (r) =>
     r.fulfill({
       contentType: "text/javascript",
