@@ -790,3 +790,34 @@ test("Drow Magic and Infernal Legacy: once-per-long-rest spells with no slot", a
   await go(page, "#/print/t-tief");
   await expect(page.locator(".pp-res", { hasText: "Hellish Rebuke (Infernal Legacy)" })).toHaveCount(1);
 });
+
+test("printed sheet: Portent has a write-in box per die (2 at wizard 3, 3 at 14), not tick boxes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await startHero(page, "Wizard");
+  const K = "character-forge.characters.v1";
+  for (const [level, n] of [
+    [3, 2],
+    [14, 3],
+  ]) {
+    await page.evaluate(
+      ([K, level]) => {
+        const cs = JSON.parse(localStorage.getItem(K));
+        Object.assign(cs[0], { id: "t-div", subclassId: "divination", level });
+        localStorage.setItem(K, JSON.stringify(cs));
+      },
+      [K, level],
+    );
+    await page.reload();
+    await go(page, "#/print/t-div");
+    const row = page.locator(".pp-res", { hasText: "Portent dice" });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator(".pp-writein")).toHaveCount(n);
+    await expect(row.locator(".pp-box, .pp-circle")).toHaveCount(0);
+    await expect(row).toContainText("long rest");
+    await expect(row).toContainText("Write each d20 after a long rest; cross it out when you use it");
+    // Big enough to hand-write a two-digit number.
+    const box = await row.locator(".pp-writein").first().boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(24);
+    expect(box.height).toBeGreaterThanOrEqual(18);
+  }
+});

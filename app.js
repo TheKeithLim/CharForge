@@ -28373,13 +28373,21 @@ function gj({ c: n, d: o, tips: u }) {
                         l.jsxs(
                           "li",
                           {
-                            className: "pp-res",
+                            className: d.name === "Portent dice" ? "pp-res pp-portent" : "pp-res",
                             children: [
                               l.jsxs("span", {
                                 children: [d.name, d.die ? ` (${d.die})` : ""],
                               }),
                               d.max >= 99
                                 ? l.jsx("span", { className: "pp-small", children: "Unlimited" })
+                                : d.name === "Portent dice"
+                                ? // One box per die, to write in each d20 rolled.
+                                  l.jsx("span", {
+                                    className: "pp-writeins",
+                                    children: Array.from({ length: d.max }, (u, c) =>
+                                      l.jsx("span", { className: "pp-writein", "aria-label": `Portent die ${c + 1}` }, c),
+                                    ),
+                                  })
                                 : d.max <= 12
                                 ? l.jsx(Yn, { n: d.max })
                                 : l.jsxs("span", {
@@ -28389,6 +28397,11 @@ function gj({ c: n, d: o, tips: u }) {
                               l.jsx("i", {
                                 children: cfResetText(d),
                               }),
+                              d.name === "Portent dice" &&
+                                l.jsx("i", {
+                                  className: "pp-hint",
+                                  children: "Write each d20 after a long rest; cross it out when you use it",
+                                }),
                             ],
                           },
                           d.name,

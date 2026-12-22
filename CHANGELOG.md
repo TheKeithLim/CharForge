@@ -21,6 +21,7 @@
 
 ### Fixed
 - Life clerics' healing spells now include Disciple of Life (+2 + the slot's level, for spells of 1st level and up): on the Cast buttons, in each slot's hover text ("Heals 2d8 + 7 (includes Disciple of Life: +4)"), and in the roll, which shows the working ("5 + 3 modifier + 3 Disciple of Life = 11"). At 17th level Supreme Healing rolls every die at its maximum, and the roll says so. Healing sent to an ally includes it. Upcast healing now reads "2d8 + 7" rather than "1d8 + 3+1d8".
+- Printed sheet: Portent dice get a write-in box per die (2, or 3 with Greater Portent at 14th level) in Limited uses, instead of tick boxes, so the d20s rolled after a long rest can be written down.
 - Tests: the online tests' start-up check waited a full minute every run, because it called a function from the old group-code version.
 
 ## v1.21 — 2026-12-22
