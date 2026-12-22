@@ -435,3 +435,153 @@ test("phase 1 gaps: when the creator leaves the oldest member runs the party; a 
   await wake(b.page);
   await expect(b.page.getByRole("list", { name: "Party log" })).toContainText("Cato was deleted, so left the party.");
 });
+
+// ---- Coins ----
+// What a hero has, in copper, as its own device shows it ("You have 12 gp 5 sp").
+async function purse(x) {
+  const p = x.page;
+  await view(p, "Turn");
+  const card = p.getByRole("list", { name: "Allies (most hurt first)" }).getByRole("button").first();
+  (await card.getAttribute("aria-pressed")) === "true" || (await card.click());
+  const btn = p.getByRole("button", { name: "Give coins…" });
+  (await btn.getAttribute("aria-expanded")) === "true" || (await btn.click());
+  const t = await p.locator(".cf-ally-form").getByText(/^You have /).textContent();
+  await btn.click();
+  const r = { pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 };
+  return [...t.matchAll(/(\d+) (pp|gp|ep|sp|cp)/g)].reduce((s, [, n, u]) => s + Number(n) * r[u], 0);
+}
+// Select an ally's card (tapping a selected card deselects it).
+async function pickAlly(page, name) {
+  const card = page.getByRole("button", { name: new RegExp(`^${name}, `) });
+  (await card.getAttribute("aria-pressed")) === "true" || (await card.click());
+}
+const setCoins = (x, cpAdj) =>
+  x.page.evaluate(
+    ([k, id, a]) => {
+      const cs = JSON.parse(localStorage.getItem(k));
+      const c = cs.find((y) => y.id === id);
+      ((c.play.coinsAdj = a), (c.updatedAt = new Date().toISOString()));
+      localStorage.setItem(k, JSON.stringify(cs));
+    },
+    [CHARS, x.id, cpAdj],
+  );
+const gifts = (to) => JSON.parse(sql(`select coalesce(json_agg(json_build_object('status', status, 'settled', settled_at is not null, 'coins', payload->'coins') order by id), '[]') from cf_events where to_hero = '${to}' and kind = 'give'`));
+
+test("Give coins: they leave at once, show on their way, and arrive once even when two of the target's devices accept together", async ({ browser }) => {
+  const a = await heroOn(browser, "k-a", "Champion Fighter", "Bors");
+  const b = await heroOn(browser, "k-b", "Life Cleric", "Mira");
+  await setCoins(a, 2000); // + 20 gp on top of his starting coins
+  await a.page.reload();
+  await party(a, b);
+  const b2 = await sameProfile(browser, b);
+  await b2.page.waitForTimeout(1200);
+  const aHad = await purse(a),
+    bHad = await purse(b);
+  // The ally card's Give coins…: 5 gp, confirmed.
+  await pickAlly(a.page, "Mira");
+  await a.page.getByRole("button", { name: "Give coins…" }).click();
+  await a.page.getByLabel("Coins to give Mira").fill("5");
+  await a.page.getByLabel("Coin type").selectOption("gp");
+  a.page.once("dialog", (d) => (expect(d.message()).toContain("Give 5 gp to Mira?"), d.accept()));
+  await a.page.getByRole("button", { name: "Give to Mira" }).click();
+  await expect(toasts(a.page)).toContainText("5 gp is on its way to Mira.");
+  expect(await purse(a)).toBe(aHad - 500);
+  await view(a.page, "Gear");
+  await expect(a.page.getByRole("list", { name: "Items on their way" })).toContainText("5 gp → Mira");
+  // Both of Mira's devices are offered it; both accept at once.
+  const offer = (x) => toasts(x.page).getByText("Bors wants to give Mira 5 gp.").locator("..");
+  for (const x of [b, b2]) await expect(offer(x)).toBeVisible({ timeout: 8000 });
+  await Promise.all([b, b2].map((x) => offer(x).getByRole("button", { name: "Accept" }).click()));
+  for (let i = 0; i < 3; i++) (await wake(a.page), await wake(b.page), await wake(b2.page), await a.page.waitForTimeout(500));
+  // Exactly 5 gp more on Mira (on both devices), 5 gp less on Bors.
+  await poll(async () => (await wake(b2.page), purse(b2))).toBe(bHad + 500);
+  expect(await purse(b)).toBe(bHad + 500);
+  await poll(async () => (await wake(a.page), (await gear(a)).out)).toBe(0);
+  expect(await purse(a)).toBe(aHad - 500);
+  await expect(toasts(a.page)).toContainText("Mira accepted 5 gp from Bors.");
+  expect(gifts(b.id)).toEqual([{ status: "applied", settled: true, coins: 500 }]);
+  await view(b.page, "Story");
+  await expect(b.page.getByRole("list", { name: "Party log" })).toContainText("Bors gave Mira 5 gp.");
+});
+
+test("Give coins: Decline and the 24 hours bring them back; no more than you have; the server checks the amount", async ({ browser }) => {
+  const a = await heroOn(browser, "kd-a", "Champion Fighter", "Bors");
+  const b = await heroOn(browser, "kd-b", "Life Cleric", "Mira");
+  await party(a, b);
+  const aHad = await purse(a);
+  expect(aHad).toBeGreaterThan(30);
+  // /give with coins, autocompleting the unit.
+  await expect(a.page.getByRole("list", { name: "Allies (most hurt first)" })).toBeVisible();
+  await a.page.locator("body").press("/");
+  const box = a.page.getByRole("dialog", { name: "Command" }).getByRole("textbox", { name: "Command" });
+  await box.fill("/give mira 3 s");
+  await expect(a.page.getByRole("dialog", { name: "Command" }).getByRole("option")).toHaveText([/3 sp/]);
+  await box.press("Tab");
+  await expect(box).toHaveValue("/give mira 3 sp");
+  a.page.once("dialog", (d) => d.accept());
+  await box.press("Enter");
+  expect(await purse(a)).toBe(aHad - 30);
+  const offer = toasts(b.page).getByText("Bors wants to give Mira 3 sp.").locator("..");
+  await offer.getByRole("button", { name: "Decline" }).click();
+  await poll(async () => (await wake(a.page), purse(a))).toBe(aHad);
+  await expect(toasts(a.page)).toContainText("3 sp came back to Bors: Mira declined it.");
+  // Not answered in 24 hours: back again.
+  a.page.once("dialog", (d) => d.accept());
+  await cmd(a.page, "/give mira 2cp");
+  expect(await purse(a)).toBe(aHad - 2);
+  await poll(() => gifts(b.id).filter((e) => e.status === "pending").length).toBe(1);
+  sql(`update cf_events set created_at = now() - interval '25 hours' where to_hero = '${b.id}' and status = 'pending'`);
+  await poll(async () => (await wake(a.page), purse(a))).toBe(aHad);
+  await expect(toasts(a.page)).toContainText("didn't take it within 24 hours");
+  expect(gifts(b.id).map((e) => e.status)).toEqual(["declined", "expired"]);
+  // More than he has: refused on the device, nothing sent.
+  const out = await cmd(a.page, "/give mira 9999 pp");
+  await expect(out.getByRole("status")).toContainText("You have only");
+  await pickAlly(a.page, "Mira");
+  await a.page.getByRole("button", { name: "Give coins…" }).click();
+  await a.page.getByLabel("Coins to give Mira").fill("1.5");
+  await a.page.getByRole("button", { name: "Give to Mira" }).click();
+  await expect(a.page.locator(".cf-ally-form").getByRole("alert")).toContainText("whole number");
+  expect(gifts(b.id).length).toBe(2);
+  expect(await purse(a)).toBe(aHad);
+  // The server takes only whole copper, 1 to 10,000,000, matching the amount typed.
+  const send = (payload) =>
+    rpc("cf_send", { p_profile: profileId(a.prof), p_from: a.id, p_to: b.id, p_kind: "give", p_payload: payload, p_key: "k" + Math.random().toString(36).slice(2, 12) });
+  for (const bad of [
+    { coins: 0, n: 0, unit: "cp" },
+    { coins: 12.5, n: 12.5, unit: "cp" },
+    { coins: 500, n: 4, unit: "gp" },
+    { coins: 20000000, n: 20000, unit: "pp" },
+    { coins: 100, n: 1, unit: "xp" },
+    { coins: "100", n: 1, unit: "gp" },
+  ])
+    expect((await send(bad)).body?.message, JSON.stringify(bad)).toBe("cf:bad-payload");
+  expect((await send({ coins: 100, n: 1, unit: "gp" })).body?.status).toBe("pending");
+});
+
+test("Give coins offline: they leave the purse, wait in the queue, and go once", async ({ browser }) => {
+  const a = await heroOn(browser, "ko-a", "Champion Fighter", "Bors");
+  const b = await heroOn(browser, "ko-b", "Life Cleric", "Mira");
+  await party(a, b);
+  const aHad = await purse(a),
+    bHad = await purse(b);
+  await offline(a.page, true);
+  a.page.once("dialog", (d) => d.accept());
+  await cmd(a.page, "/give mira 1 gp");
+  expect(await purse(a)).toBe(aHad - 100);
+  await a.page.waitForTimeout(800);
+  expect(gifts(b.id)).toEqual([]);
+  expect((await storage(a.page, "cf.cloud.v2")).outbox.length).toBe(1);
+  await offline(a.page, false);
+  await wake(a.page);
+  await poll(() => gifts(b.id).length).toBe(1);
+  await poll(async () => (await wake(a.page), (await storage(a.page, "cf.cloud.v2")).outbox.length)).toBe(0);
+  await wake(b.page);
+  await toasts(b.page).getByText("Bors wants to give Mira 1 gp.").locator("..").getByRole("button", { name: "Accept" }).click();
+  await poll(async () => (await wake(b.page), purse(b))).toBe(bHad + 100);
+  await poll(async () => (await wake(a.page), (await gear(a)).out)).toBe(0);
+  for (let i = 0; i < 2; i++) (await wake(a.page), await wake(b.page), await a.page.waitForTimeout(500));
+  expect(gifts(b.id).length).toBe(1);
+  expect(await purse(a)).toBe(aHad - 100);
+  expect(await purse(b)).toBe(bHad + 100);
+});

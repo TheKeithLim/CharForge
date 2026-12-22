@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Parties: giving coins
+- Give coins… on an ally's card (an amount and pp, gp, ep, sp or cp), or `/give bors 5 gp` (Tab completes the coin). The giver confirms; the coins leave their purse at once and show under "On its way" in Gear; the ally accepts or declines; declined, cancelled or not answered in 24 hours, they come back. Each happens once, even with two of the ally's devices open.
+- You can't give more than you have, or part of a coin. The database also checks the amount: whole copper, 1 cp to 100,000 gp, matching what was typed.
+- Messages and the party log show the amount as typed ("5 gp"). A hero's coins are still one total, shown in gp, sp and cp, so 2 pp given arrive as 20 gp.
+- Database: `cf_send` accepts coin gifts. Run `supabase/schema.sql` again.
+
 ### Parties (phase 1)
 - The Play sheet's Story view (Features on a phone) has a Party panel, with a Party quick link. A hero with a profile can start a party (just a name).
 - Whoever started the party adds heroes to it, picked from a list of everyone's heroes (heroes already in another party are shown but can't be picked), and can take a hero out again, to undo a wrong add. Players don't join by themselves; each can take their own hero out with Leave party. A hero is in one party at a time, up to 8 heroes to a party.
