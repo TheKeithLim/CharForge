@@ -40271,7 +40271,9 @@ const cfCloud = (() => {
     const c = window.CF_CLOUD || {};
     return c.url && c.key ? c : null;
   };
-  const blank = () => ({ profile: null, cursor: null, rev: {}, sent: {}, dead: {}, ph: {}, snap: {}, up: {}, at: 0 });
+  const blank = () => ({
+    profile: null, cursor: null, rev: {}, sent: {}, dead: {}, ph: {}, snap: {}, up: {}, at: 0, party: {},
+  });
   let st = (() => {
     try {
       localStorage.removeItem("cf.cloud.v1");
@@ -40287,7 +40289,8 @@ const cfCloud = (() => {
     timer = 0,
     err = null,
     hold = !1,
-    notes = [];
+    notes = [],
+    watch = null;
   const subs = new Set();
   const save = () => {
     try {
@@ -40301,6 +40304,11 @@ const cfCloud = (() => {
     "cf:not-yours": "That hero belongs to another profile.",
     "cf:rate": "Lots of saves this minute. Syncing will carry on shortly.",
     "cf:full": "The online storage is full, so this couldn't be saved online. It's still saved on this device.",
+    "cf:no-hero": "This hero isn't saved in your profile online yet. Wait for it to sync, then try again.",
+    "cf:in-party": "This hero is already in a party. Leave it first.",
+    "cf:no-party": "No party has that join code. Check it with the person who shared it.",
+    "cf:party-full": "That party is full (8 heroes).",
+    "cf:bad-name": "Give the party a name (up to 40 characters).",
     offline: "Offline. Changes are saved on this device and will sync when you're back online.",
   };
   const fail = (code) => {
@@ -40506,7 +40514,50 @@ const cfCloud = (() => {
     st.cursor = res.now;
     await pushLocal(skip);
     ((st.at = Date.now()), (err = null), save());
+    await partyTick().catch((e) => {
+      const c = watch && st.party[watch];
+      c && ((c.err = e.message), emit());
+    });
     skip.size && kick(800);
+  }
+  // ---- Party (phase 1: members and a read-only log) ----
+  // st.party[heroId] caches the last answer, so the panel still shows the
+  // party offline: { p: party with members, or null; log: lines; at: when }.
+  const mine = (h) => get().some((c) => c.id === h);
+  async function partyLoad(h) {
+    const cur = st.party[h] || { p: null, log: [] };
+    let p;
+    try {
+      p = await api("cf_party_members", { p_profile: me(), p_hero: h });
+    } catch (e) {
+      if (e.code !== "cf:no-hero") throw e;
+      p = null;
+    }
+    let log = p && cur.p && cur.p.id === p.id ? cur.log : [];
+    if (p) {
+      const after = log.length ? log[log.length - 1].id : 0;
+      const more = (await api("cf_party_log", { p_profile: me(), p_hero: h, p_after: after })) || [];
+      const seen = new Set(log.map((x) => x.id));
+      log = [...log, ...more.filter((x) => !seen.has(x.id))].slice(-200);
+    }
+    ((st.party[h] = { p, log, at: Date.now() }), save(), emit());
+  }
+  // Called by sync(): refresh the party of the hero on screen, if it's in one
+  // (or once, to find out whether it is).
+  async function partyTick() {
+    const h = watch;
+    if (!h || !mine(h)) return;
+    const c = st.party[h];
+    if (c && !c.p && Date.now() - (c.at || 0) < 5 * 60000) return;
+    await partyLoad(h);
+  }
+  // Party actions first save the hero, which the server must have.
+  async function partyAct(h, fn, args) {
+    if (!me()) throw new Error("Pick a profile first.");
+    (await settle().catch(() => {}), busy && (await busy));
+    const r = await api(fn, { p_profile: me(), p_hero: h, ...args });
+    await partyLoad(h);
+    return r;
   }
   function sync() {
     if (!cfg() || !me() || hold) return Promise.resolve();
@@ -40598,6 +40649,22 @@ const cfCloud = (() => {
       ((st = blank()), save(), emit());
     },
     restoreProfile: (id) => api("cf_restore_profile", { p_profile: id }),
+    // The party panel: which hero is on screen, its cached party, and actions.
+    party: (h) => (me() && st.party[h]) || null,
+    canParty: (h) => !!(cfg() && me() && mine(h)),
+    watchParty(h) {
+      watch = h;
+      h && me() && !hold && partyLoad(h).catch((e) => ((st.party[h] = { ...(st.party[h] || { p: null, log: [] }), err: e.message }), emit()));
+    },
+    refreshParty: (h) => partyLoad(h),
+    createParty: (h, name) =>
+      partyAct(h, "cf_party_create", { p_name: name }).catch((e) => {
+        if (e.code === "cf:full")
+          e.message = "There's no room for more parties online. Parties left empty in the last 30 days still count.";
+        throw e;
+      }),
+    joinParty: (h, code) => partyAct(h, "cf_party_join", { p_code: code }),
+    leaveParty: (h) => partyAct(h, "cf_party_leave", {}),
     // Another profile's heroes, to view (not saved on this device).
     async others(id) {
       const list = (await api("cf_profile_heroes", { p_profile: id })) || [];
@@ -41750,6 +41817,228 @@ function CfNotes({ c: n, update: o }) {
         placeholder: "Quest leads, NPC names, loot to split, reminders…",
         ...dr,
       }),
+    ],
+  });
+}
+// Party panel (phase 1): start a party, join one with its code, leave, see who
+// is in it and the party log. One party per hero; the log is read-only here.
+const cfPartyLine = (e) => {
+  const who = e.from_name || "Someone";
+  if (e.kind === "created") return `${who} started the party${e.payload?.party ? ` “${e.payload.party}”` : ""}.`;
+  if (e.kind === "joined") return `${who} joined the party.`;
+  if (e.kind === "left") return `${who} left the party.`;
+  return `${who}: ${e.kind}${e.to_name ? ` → ${e.to_name}` : ""}.`;
+};
+const cfPartyTime = (t) => {
+  const d = new Date(t);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString([], { day: "numeric", month: "short" });
+};
+function CfParty({ c }) {
+  const v = useCloud(),
+    [name, setName] = Z.useState(""),
+    [code, setCode] = Z.useState(""),
+    [work, setWork] = Z.useState(null),
+    [msg, setMsg] = Z.useState(null);
+  Z.useEffect(() => (cfCloud.watchParty(c.id), () => cfCloud.watchParty(null)), [c.id, v.profile?.id]);
+  if (!cfCloud.configured()) return null;
+  const head = l.jsx("h3", { children: "Party" });
+  if (!v.profile)
+    return l.jsxs("div", {
+      id: "sec-party",
+      className: "box wide cf-party",
+      children: [head, l.jsx("p", { className: "muted small", children: "Pick a profile (top of the page) to start a party or join one with a code." })],
+    });
+  if (!cfCloud.canParty(c.id)) return null;
+  const st = cfCloud.party(c.id),
+    p = st?.p;
+  const act = (what, f) => async (ev) => {
+    ev?.preventDefault?.();
+    (setWork(what), setMsg(null));
+    try {
+      await f();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setWork(null);
+    }
+  };
+  const err = msg || (v.err && st ? v.err.message : null) || st?.err;
+  const errEl = err && l.jsx("p", { className: "cf-party-err small", role: "alert", children: err });
+  if (!st)
+    return l.jsxs("div", {
+      id: "sec-party",
+      className: "box wide cf-party",
+      children: [head, l.jsx("p", { className: "muted small", children: "Checking for a party…" }), errEl],
+    });
+  if (!p)
+    return l.jsxs("div", {
+      id: "sec-party",
+      className: "box wide cf-party",
+      children: [
+        head,
+        l.jsxs("p", {
+          className: "muted small",
+          children: [c.name || "This hero", " isn't in a party. Start one and share its join code, or join a friend's. A hero can be in one party at a time."],
+        }),
+        l.jsxs("div", {
+          className: "cf-party-forms",
+          children: [
+            l.jsxs("form", {
+              className: "cf-party-form",
+              onSubmit: act("create", () => cfCloud.createParty(c.id, name.trim()).then(() => setName(""))),
+              children: [
+                l.jsx("label", { htmlFor: "cf-party-name", children: "Start a party" }),
+                l.jsxs("div", {
+                  className: "cf-party-row",
+                  children: [
+                    l.jsx("input", {
+                      id: "cf-party-name",
+                      value: name,
+                      maxLength: 40,
+                      placeholder: "Party name",
+                      onChange: (e) => setName(e.target.value),
+                    }),
+                    l.jsx("button", {
+                      type: "submit",
+                      className: "btn",
+                      disabled: !!work || !name.trim(),
+                      children: work === "create" ? "Starting…" : "Start party",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            l.jsxs("form", {
+              className: "cf-party-form",
+              onSubmit: act("join", () => cfCloud.joinParty(c.id, code).then(() => setCode(""))),
+              children: [
+                l.jsx("label", { htmlFor: "cf-party-code", children: "Join with a code" }),
+                l.jsxs("div", {
+                  className: "cf-party-row",
+                  children: [
+                    l.jsx("input", {
+                      id: "cf-party-code",
+                      className: "cf-party-codein",
+                      value: code,
+                      maxLength: 12,
+                      autoCapitalize: "characters",
+                      autoComplete: "off",
+                      spellCheck: !1,
+                      placeholder: "ABC234",
+                      onChange: (e) => setCode(e.target.value.toUpperCase()),
+                    }),
+                    l.jsx("button", {
+                      type: "submit",
+                      className: "btn",
+                      disabled: !!work || code.replace(/[^A-Za-z0-9]/g, "").length < 6,
+                      children: work === "join" ? "Joining…" : "Join party",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+        errEl,
+      ],
+    });
+  const copy = () => navigator.clipboard?.writeText(p.code).then(() => setMsg(null), () => {});
+  return l.jsxs("div", {
+    id: "sec-party",
+    className: "box wide cf-party in",
+    children: [
+      l.jsxs("div", {
+        className: "cf-party-top",
+        children: [
+          l.jsxs("h3", { children: ["Party: ", l.jsx("span", { className: "cf-party-name", children: p.name })] }),
+          l.jsxs("div", {
+            className: "cf-party-code",
+            children: [
+              l.jsx("span", { className: "muted small", children: "Join code" }),
+              l.jsx("button", {
+                type: "button",
+                className: "cf-party-codebtn",
+                title: "Copy the join code",
+                "aria-label": `Join code ${p.code.split("").join(" ")}. Copy`,
+                onClick: copy,
+                children: p.code,
+              }),
+            ],
+          }),
+        ],
+      }),
+      l.jsx("ul", {
+        className: "cf-party-members",
+        "aria-label": "Party members",
+        children: p.members.map((x) =>
+          l.jsxs(
+            "li",
+            {
+              className: x.hero === c.id ? "me" : "",
+              children: [
+                l.jsx("strong", { children: x.name }),
+                l.jsxs("span", {
+                  className: "muted small",
+                  children: [
+                    " ",
+                    [x.level && `Level ${x.level}`, x.class && x.class.replace(/^./, (y) => y.toUpperCase())].filter(Boolean).join(" "),
+                    x.hero === c.id ? " (you)" : ` (${x.profile})`,
+                  ],
+                }),
+              ],
+            },
+            x.hero,
+          ),
+        ),
+      }),
+      l.jsx("h4", { children: "Party log" }),
+      st.log.length
+        ? l.jsx("ol", {
+            className: "cf-party-log",
+            "aria-label": "Party log",
+            children: st.log
+              .slice()
+              .reverse()
+              .map((e) =>
+                l.jsxs(
+                  "li",
+                  {
+                    children: [
+                      l.jsx("time", { className: "muted small", dateTime: e.created_at, children: cfPartyTime(e.created_at) }),
+                      " ",
+                      cfPartyLine(e),
+                    ],
+                  },
+                  e.id,
+                ),
+              ),
+          })
+        : l.jsx("p", { className: "muted small", children: "Nothing in the log yet." }),
+      l.jsxs("div", {
+        className: "cf-party-foot",
+        children: [
+          l.jsxs("span", { className: "muted small", children: ["Updated ", cfAgo(st.at), ". It refreshes every 30 seconds."] }),
+          l.jsx("button", {
+            type: "button",
+            className: "btn small",
+            disabled: !!work,
+            onClick: act("refresh", () => cfCloud.refreshParty(c.id)),
+            children: work === "refresh" ? "Refreshing…" : "Refresh",
+          }),
+          l.jsx("button", {
+            type: "button",
+            className: "btn small",
+            disabled: !!work,
+            onClick: act("leave", async () => {
+              if (window.confirm(`Take ${c.name || "this hero"} out of the party ${p.name}?`)) await cfCloud.leaveParty(c.id);
+            }),
+            children: work === "leave" ? "Leaving…" : "Leave party",
+          }),
+        ],
+      }),
+      errEl,
     ],
   });
 }
@@ -43005,6 +43294,7 @@ function CfJump({ v, groups = [] }) {
   const links = [
     ...(v === "features" ? groups.map(([id, t]) => [`sec-f-${id}`, t, "f"]) : []),
     ["sec-notes", "Notes", "s"],
+    ...(cfCloud.configured() ? [["sec-party", "Party", "s"]] : []),
     ["sec-story", "Personality", "s"],
     ["sec-appear", "Appearance", "s"],
     ["sec-back", "Backstory", "s"],
@@ -43793,6 +44083,7 @@ function Ow({
                 className: `sheet-story ${v === "features" ? "cf-story-tail" : ""}`,
                 children: [
                   l.jsx(CfNotes, { c: n, update: o }),
+                  l.jsx(CfParty, { c: n }),
                   l.jsxs("div", {
                     id: "sec-story",
                     className: "box wide cf-persona",
