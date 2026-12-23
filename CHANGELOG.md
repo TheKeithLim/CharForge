@@ -8,6 +8,9 @@
 - Only you see a lookup. **Share to party** posts a short version (at most 700 characters, sources and picture link) to the party log, where everyone can open it. **Report this** hides a part on your device, or hides a shared entry for the whole party. Lookups are kept on the device for a week.
 - Database: new `cf_lore_share` (checks size, sources, picture host, and refuses text that reads like a stat block) and `cf_lore_hide`. Run `supabase/schema.sql` again.
 
+### Fixed
+- Healing or temporary HP could be lost when two devices open on the same hero saved it at the same moment (the server keeps one copy). Each device now checks the last 10 minutes of healing sent to its heroes, and applies any that its copy has no record of, once. Run `supabase/schema.sql` again.
+
 ### Parties (phase 3): buffs and debuffs
 - **Buff…** on an ally's card: cast your buff spells that can target others (Bless, Shield of Faith, Aid, Guidance, Heroism, Sanctuary, Resistance, Protection from Evil and Good…) on that ally and up to two more, yourself included, or send a custom effect (name, what it does, buff or debuff, duration). Also `/buff NAME SPELL [NAME2 NAME3]`, with Tab completing spells and names (`me` for yourself). Slots are spent as for healing; a concentration spell becomes what you concentrate on.
 - Effects are reminder chips ("Bless: +1d4 to attack rolls and saving throws · 1 min · Mira"), shown under Conditions on your sheet and on each hero's party card along with their conditions and concentration. Debuffs are dashed, red and marked ▼. Aid raises HP and max HP; Shield of Faith adds 2 to AC. Durations are shown, not timed.
