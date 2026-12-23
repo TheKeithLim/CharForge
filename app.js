@@ -41276,7 +41276,8 @@ const cfCloud = (() => {
     const np = { ...p, effects: [...cfFx(c), fx], ...(fx.hp && p.hp != null ? { hp: p.hp + fx.hp } : {}) };
     const ap = { ...(p.cfApplied || {}), [ev.id]: { k: "buff", ref, at: Date.now() } };
     const keys = Object.keys(ap);
-    keys.length > 30 && keys.slice(0, keys.length - 30).forEach((k) => delete ap[k]);
+    // The same 100 as applyHP, so a buff never forgets a heal hpSync still checks.
+    keys.length > 100 && keys.slice(0, keys.length - 100).forEach((k) => delete ap[k]);
     return { ...c, play: { ...np, cfApplied: ap } };
   }
   // A buff ended by the other side: the effect comes off (target), or the
