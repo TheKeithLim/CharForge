@@ -895,6 +895,78 @@ begin
                            'settled', e.settled_at is not null);
 end $$;
 
+-- Monster lore (phase 5) ------------------------------------------------------
+-- The app looks lore up itself (Open5e, the Forgotten Realms Wiki, Wikipedia,
+-- Wikimedia Commons, straight from the browser). Sharing it posts a short
+-- "lore" line to the party log; any party member can hide one ("Report this").
+-- Payload: {"name", "text" (descriptions, never stats), "sources": [{"name",
+-- "url", "lic"}], "image"?: {"url", "page", "author", "lic"}}. Pictures are
+-- linked from Wikimedia, never copied.
+create or replace function public.cf_lore_share(p_profile uuid, p_hero text, p_payload jsonb) returns bigint
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare pid uuid; src jsonb; srcs jsonb := '[]'::jsonb; img jsonb; pl jsonb; t text;
+begin
+  perform public.cf_own_hero(p_profile, p_hero);
+  perform public.cf_tick();
+  select party_id into pid from public.cf_party_members where hero_id = p_hero;
+  if pid is null then raise exception 'cf:not-member' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_payload) is distinct from 'object' or octet_length(p_payload::text) > 4000
+     or char_length(coalesce(p_payload->>'name', '')) not between 1 and 80
+     or jsonb_typeof(p_payload->'text') is distinct from 'string'
+     or char_length(p_payload->>'text') not between 1 and 700
+     or jsonb_typeof(p_payload->'sources') is distinct from 'array'
+     or jsonb_array_length(p_payload->'sources') not between 1 and 4 then
+    raise exception 'cf:bad-payload' using errcode = 'P0001';
+  end if;
+  t := p_payload->>'text';
+  -- Lore, not a stat block.
+  if t ~* '(armor class|hit points|challenge rating|\mCR\s*[0-9]|[+-][0-9]+ to hit|\mDC\s*[0-9]|[0-9]+d[0-9]+|\m(STR|DEX|CON|INT|WIS|CHA)\s+[0-9])' then
+    raise exception 'cf:stats' using errcode = 'P0001';
+  end if;
+  for src in select * from jsonb_array_elements(p_payload->'sources') loop
+    if jsonb_typeof(src) is distinct from 'object'
+       or char_length(coalesce(src->>'name', '')) not between 1 and 60
+       or char_length(coalesce(src->>'lic', '')) not between 1 and 40
+       or char_length(coalesce(src->>'url', '')) > 300
+       or coalesce(src->>'url', '') !~ '^https://(api\.open5e\.com|open5e\.com|forgottenrealms\.fandom\.com|en\.wikipedia\.org)/[^ ]+$' then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+    srcs := srcs || jsonb_build_array(jsonb_build_object('name', src->>'name', 'url', src->>'url', 'lic', src->>'lic'));
+  end loop;
+  if p_payload ? 'image' then
+    img := p_payload->'image';
+    if jsonb_typeof(img) is distinct from 'object'
+       or char_length(coalesce(img->>'url', '')) > 400 or char_length(coalesce(img->>'page', '')) > 400
+       or coalesce(img->>'url', '') !~ '^https://upload\.wikimedia\.org/[^ ]+$'
+       or coalesce(img->>'page', '') !~ '^https://commons\.wikimedia\.org/[^ ]+$'
+       or char_length(coalesce(img->>'author', '')) not between 1 and 120
+       or char_length(coalesce(img->>'lic', '')) not between 1 and 40 then
+      raise exception 'cf:bad-payload' using errcode = 'P0001';
+    end if;
+    img := jsonb_build_object('url', img->>'url', 'page', img->>'page', 'author', img->>'author', 'lic', img->>'lic');
+  end if;
+  pl := jsonb_build_object('name', btrim(p_payload->>'name'), 'text', t, 'sources', srcs)
+        || case when img is null then '{}'::jsonb else jsonb_build_object('image', img) end;
+  return public.cf_event(pid, p_hero, null, 'lore', pl, 'applied', true);
+end $$;
+
+-- Hide shared lore (it showed stats, say). Any member of that party can.
+create or replace function public.cf_lore_hide(p_profile uuid, p_hero text, p_event bigint) returns boolean
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare pid uuid; n int;
+begin
+  perform public.cf_own_hero(p_profile, p_hero);
+  select party_id into pid from public.cf_party_members where hero_id = p_hero;
+  if pid is null then raise exception 'cf:not-member' using errcode = 'P0001'; end if;
+  update public.cf_events
+     set payload = jsonb_build_object('name', payload->>'name', 'hidden', true,
+                                      'by', (select coalesce(nullif(btrim(data->>'name'), ''), 'A party member') from public.cf_heroes where id = p_hero)),
+         resolved_at = now()
+   where id = p_event and party_id = pid and kind = 'lore' and not coalesce((payload->>'hidden')::boolean, false);
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
 -- Maintenance: run by the database (scheduled below), never by the website --
 
 -- Removes profiles deleted over 30 days ago (with their characters). Keeps
@@ -951,7 +1023,8 @@ grant execute on function
   public.cf_party_leave(uuid, text), public.cf_party_members(uuid, text),
   public.cf_party_log(uuid, text, bigint, timestamptz),
   public.cf_send(uuid, text, text, text, jsonb, text), public.cf_inbox(uuid),
-  public.cf_resolve(uuid, bigint, text)
+  public.cf_resolve(uuid, bigint, text),
+  public.cf_lore_share(uuid, text, jsonb), public.cf_lore_hide(uuid, text, bigint)
   to anon, authenticated;
 
 -- Run cf_prune() every night at 03:17 UTC, if pg_cron is available (it is on
