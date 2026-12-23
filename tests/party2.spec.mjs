@@ -611,3 +611,35 @@ test("a heal lost to another device's save at the same moment is applied again, 
   // Still one heal event, applied.
   expect(events(b.id)).toEqual([{ kind: "heal", status: "applied", settled: true }]);
 });
+
+test("a buff arriving after 30 other events doesn't forget a recent heal, so the heal isn't applied twice", async ({ browser }) => {
+  const a = await heroOn(browser, "hb-a", "Life Cleric", "Mira");
+  const b = await heroOn(browser, "hb-b", "Champion Fighter", "Bors");
+  await party(a, b);
+  await setHp(b, 2);
+  await a.page.reload();
+  await cmd(a.page, "/heal bors 3");
+  await poll(async () => (await wake(b.page), hpOf(b))).toBe(5);
+  await poll(() => dbHero(b.id).play.hp).toBe(5);
+  // The heal is 1 minute old, so each sync checks it was applied (cf_inbox's hp list).
+  sql(`update cf_events set applied_at = now() - interval '1 minute' where kind = 'heal' and to_hero = '${b.id}'`);
+  // Bors's device has applied 40 later events since (newer ids than the heal's).
+  await b.page.evaluate(
+    ([k, id]) => {
+      const cs = JSON.parse(localStorage.getItem(k));
+      const c = cs.find((y) => y.id === id);
+      for (let i = 0; i < 40; i++) c.play.cfApplied[String(9e8 + i)] = { k: "heal", amt: 0, at: Date.now() };
+      c.updatedAt = new Date().toISOString();
+      localStorage.setItem(k, JSON.stringify(cs));
+    },
+    [CHARS, b.id],
+  );
+  await b.page.reload();
+  await poll(() => Object.keys(dbHero(b.id).play.cfApplied || {}).length).toBe(41);
+  // Now a buff arrives.
+  await cmd(a.page, "/buff bors bless");
+  await poll(async () => (await wake(b.page), (await hero(b.page, b.id)).play.effects?.map((e) => e.name))).toContain("Bless");
+  for (let i = 0; i < 4; i++) (await wake(b.page), await b.page.waitForTimeout(600));
+  expect(await hpOf(b)).toBe(5);
+  await poll(() => dbHero(b.id).play.hp).toBe(5);
+});
