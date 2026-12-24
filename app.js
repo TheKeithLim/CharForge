@@ -38232,7 +38232,7 @@ const cfLoreMatch = (title, q) => {
 };
 // Look a monster up in every source at once; a source that fails is left out.
 const cfLore = (() => {
-  const K = "cf.lore.v1",
+  const K = "cf.lore.v2",
     H = "cf.lore.hidden",
     get = (k, d) => {
       try {
@@ -38295,6 +38295,24 @@ const cfLore = (() => {
     if (!free || !url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) return null;
     return { url, page: ii.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`, ...free };
   }
+  // Otherwise, a search of Wikimedia Commons by the monster's name: the first
+  // picture whose file name has every word of it and whose licence is free.
+  async function find(q) {
+    const d = await j(
+      mw("commons.wikimedia.org", { generator: "search", gsrsearch: `${q} filetype:bitmap`, gsrnamespace: "6", gsrlimit: "10", prop: "imageinfo", iiprop: "url|extmetadata|mime", iiurlwidth: "360" }),
+    );
+    const pages = (d?.query?.pages || []).slice().sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    for (const pg of pages) {
+      const ii = pg.imageinfo?.[0],
+        name = String(pg.title || "").replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "");
+      if (!ii || !/^image\//.test(ii.mime || "image/") || !cfLoreMatch(name, q)) continue;
+      const free = cfLoreFree(ii.extmetadata),
+        url = ii.thumburl || ii.url;
+      if (!free || !url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) continue;
+      return { url, page: ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, ...free, found: !0 };
+    }
+    return null;
+  }
   const hidden = () => new Set(get(H, []));
   return {
     async look(q0) {
@@ -38308,7 +38326,7 @@ const cfLore = (() => {
         const parts = [a, b, c].map((x) => (x.status === "fulfilled" ? x.value : null)).filter(Boolean);
         const failed = [a, b, c].filter((x) => x.status === "rejected").length;
         const w = parts.find((x) => x.src === "wp");
-        const image = await img(w?.file).catch(() => null);
+        const image = (await img(w?.file).catch(() => null)) || (parts.length ? await find(q).catch(() => null) : null);
         r = { q, name: parts[0]?.title || q, parts: parts.map(({ file, ...x }) => x), image, failed };
         if (parts.length) {
           cache[key] = { at: Date.now(), r };
@@ -44002,6 +44020,7 @@ function CfLoreCredit({ img }) {
       img.lic,
       ", via ",
       l.jsx("a", { href: img.page, target: "_blank", rel: "noopener noreferrer", children: "Wikimedia Commons" }),
+      img.found ? ". Found by name, so it may not show this exact creature." : "",
     ],
   });
 }
