@@ -93,7 +93,17 @@ const commons = (free) => ({
 });
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 // Mock every lore host on a browser context; counts requests per host.
-async function mockLore(ctx, { free = true, fail = [] } = {}) {
+// Commons search results: an unrelated file first, then a non-free match, then the free one.
+const COMMONS_SEARCH = {
+  query: {
+    pages: [
+      { title: "File:Owlbear figure painted.jpg", index: 3, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/c/cd/Owlbear_figure_painted.jpg", thumburl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Owlbear_figure_painted.jpg/360px-Owlbear_figure_painted.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Owlbear_figure_painted.jpg", extmetadata: { LicenseShortName: { value: "CC BY 4.0" }, Artist: { value: "Bo Painter" } } }] },
+      { title: "File:Great horned owl.jpg", index: 1, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/a/aa/Great_horned_owl.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Great_horned_owl.jpg", extmetadata: { LicenseShortName: { value: "CC0" } } }] },
+      { title: "File:Owlbear box art.jpg", index: 2, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/b/bb/Owlbear_box_art.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Owlbear_box_art.jpg", extmetadata: { LicenseShortName: { value: "Fair use" }, NonFree: { value: "true" } } }] },
+    ],
+  },
+};
+async function mockLore(ctx, { free = true, fail = [], wpImage = true, search = true } = {}) {
   const hits = {};
   const json = (r, body) => r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
   await ctx.route(/^https:\/\/(api\.open5e\.com|forgottenrealms\.fandom\.com|en\.wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org)\//, (r) => {
@@ -103,8 +113,12 @@ async function mockLore(ctx, { free = true, fail = [] } = {}) {
     if (host === "api.open5e.com") return json(r, O5E);
     if (host === "forgottenrealms.fandom.com")
       return json(r, { query: { pages: [{ title: "Owlbear", revisions: [{ slots: { main: { content: FR_WIKITEXT } } }] }] } });
-    if (host === "en.wikipedia.org") return json(r, WP);
-    if (host === "commons.wikimedia.org") return json(r, commons(free));
+    if (host === "en.wikipedia.org")
+      return json(r, wpImage ? WP : { query: { pages: [{ ...WP.query.pages[0], pageprops: {} }] } });
+    if (host === "commons.wikimedia.org")
+      return new URL(r.request().url()).searchParams.get("generator") === "search"
+        ? json(r, search ? COMMONS_SEARCH : { query: { pages: [] } })
+        : json(r, commons(free));
     return r.fulfill({ contentType: "image/png", body: PNG });
   });
   return hits;
@@ -234,7 +248,7 @@ test.describe("lore in the party", () => {
   });
 
   test("no picture unless its licence is free; a source that's down is left out", async ({ browser }) => {
-    const a = await heroOn(browser, "ln-a", "Life Cleric", "Mira", { free: !1, fail: ["api.open5e.com"] });
+    const a = await heroOn(browser, "ln-a", "Life Cleric", "Mira", { free: !1, search: !1, fail: ["api.open5e.com"] });
     const b = await heroOn(browser, "ln-b", "Champion Fighter", "Bors");
     await party(a, b);
     await view(a.page, "Story");
@@ -247,6 +261,37 @@ test.describe("lore in the party", () => {
     await expect(d.getByRole("region", { name: /Open5e|Feathered/ })).toHaveCount(0);
     await expect(d.getByRole("img")).toHaveCount(0);
     expect(a.hits["upload.wikimedia.org"] || 0).toBe(0);
+  });
+
+  test("with no picture on the Wikipedia article, Commons is searched by name: the first free file named after it, marked as found by name", async ({ browser }) => {
+    const a = await heroOn(browser, "lc-a", "Life Cleric", "Mira", { wpImage: !1 });
+    const b = await heroOn(browser, "lc-b", "Champion Fighter", "Bors");
+    await party(a, b);
+    await view(a.page, "Story");
+    await a.page.getByRole("button", { name: "Lore…" }).click();
+    const d = dlg(a.page);
+    await d.getByLabel("Monster").fill("owlbear");
+    await d.getByRole("button", { name: "Look up" }).click();
+    await expect(d.getByRole("img", { name: "Owlbear" })).toHaveAttribute("src", /360px-Owlbear_figure_painted\.jpg$/);
+    await expect(d.locator("figcaption")).toContainText("Picture: Bo Painter, CC BY 4.0, via Wikimedia Commons. Found by name, so it may not show this exact creature.");
+    // Shared, it keeps the same picture.
+    await d.getByRole("button", { name: "Share to party" }).click();
+    await expect(d.getByRole("status")).toContainText("Shared to your party's log.");
+    expect(JSON.parse(sql(`select payload->'image' from cf_events where kind = 'lore'`))).toMatchObject({ author: "Bo Painter", lic: "CC BY 4.0", page: "https://commons.wikimedia.org/wiki/File:Owlbear_figure_painted.jpg" });
+  });
+
+  test("no free picture named after it: none shown", async ({ browser }) => {
+    const a = await heroOn(browser, "lx-a", "Life Cleric", "Mira", { wpImage: !1, search: !1 });
+    const b = await heroOn(browser, "lx-b", "Champion Fighter", "Bors");
+    await party(a, b);
+    await view(a.page, "Story");
+    await a.page.getByRole("button", { name: "Lore…" }).click();
+    const d = dlg(a.page);
+    await d.getByLabel("Monster").fill("owlbear");
+    await d.getByRole("button", { name: "Look up" }).click();
+    await expect(d.getByRole("region", { name: "From Wikipedia" })).toBeVisible();
+    await expect(d.getByRole("img")).toHaveCount(0);
+    await expect(d.getByRole("link", { name: "See images on the web" })).toBeVisible();
   });
 
   test("Share to party posts it to the log for everyone; Report this hides it for the party; the server refuses stats and other image hosts", async ({ browser }) => {

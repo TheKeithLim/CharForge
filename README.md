@@ -145,8 +145,9 @@ wait and go when the connection is back.
 behaviour, ecology and habitat, never its stats. It comes straight from your
 browser from Open5e (OGL or ORC, the book named), the Forgotten Realms Wiki
 (CC BY-SA 3.0, text only), Wikipedia (CC BY-SA 4.0) and, when Wikimedia Commons
-shows a free licence for it, the Wikipedia article's own picture, credited and
-linked rather than copied. Only you see it until you press Share to party,
+shows a free licence for it, the Wikipedia article's own picture (or else the
+first free picture on Commons named after the monster), credited and linked
+rather than copied. Only you see it until you press Share to party,
 which posts a short version to the party log. Report this hides a part on your
 device, or a shared entry for the whole party.
 
