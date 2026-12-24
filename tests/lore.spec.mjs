@@ -1,5 +1,5 @@
 // Monster lore (party phase 5): descriptions from Open5e, the Forgotten Realms
-// Wiki, Wikipedia and a free Commons picture, never stats. Every outside host
+// Wiki and Wikipedia; text only, never stats or pictures. Every outside host
 // is mocked here; nothing leaves the test machine.
 import { test, expect } from "@playwright/test";
 import { CHARS, storage, view } from "./helpers.mjs";
@@ -67,43 +67,14 @@ const WP = {
         title: "Owlbear",
         extract:
           "An owlbear is a fictional creature from the Dungeons & Dragons role-playing game, a cross between a bear and an owl. Gary Gygax created it for the 1975 Greyhawk supplement. In fifth edition it has 59 hit points and an Armor Class of 13.",
-        pageprops: { page_image_free: "Owlbear_figure.jpg" },
+        pageprops: {},
       },
     ],
   },
 };
-const commons = (free) => ({
-  query: {
-    pages: [
-      {
-        title: "File:Owlbear_figure.jpg",
-        imageinfo: [
-          {
-            url: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Owlbear_figure.jpg",
-            thumburl: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Owlbear_figure.jpg/360px-Owlbear_figure.jpg",
-            descriptionurl: "https://commons.wikimedia.org/wiki/File:Owlbear_figure.jpg",
-            extmetadata: free
-              ? { LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:Ann">Ann Example</a>' } }
-              : { LicenseShortName: { value: "Fair use" }, NonFree: { value: "true" }, Artist: { value: "Wizards" } },
-          },
-        ],
-      },
-    ],
-  },
-});
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-// Mock every lore host on a browser context; counts requests per host.
-// Commons search results: an unrelated file first, then a non-free match, then the free one.
-const COMMONS_SEARCH = {
-  query: {
-    pages: [
-      { title: "File:Owlbear figure painted.jpg", index: 3, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/c/cd/Owlbear_figure_painted.jpg", thumburl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Owlbear_figure_painted.jpg/360px-Owlbear_figure_painted.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Owlbear_figure_painted.jpg", extmetadata: { LicenseShortName: { value: "CC BY 4.0" }, Artist: { value: "Bo Painter" } } }] },
-      { title: "File:Great horned owl.jpg", index: 1, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/a/aa/Great_horned_owl.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Great_horned_owl.jpg", extmetadata: { LicenseShortName: { value: "CC0" } } }] },
-      { title: "File:Owlbear box art.jpg", index: 2, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/wikipedia/commons/b/bb/Owlbear_box_art.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Owlbear_box_art.jpg", extmetadata: { LicenseShortName: { value: "Fair use" }, NonFree: { value: "true" } } }] },
-    ],
-  },
-};
-async function mockLore(ctx, { free = true, fail = [], wpImage = true, search = true } = {}) {
+// Mock every lore host on a browser context; counts requests per host. Any
+// request to Wikimedia Commons or its image host is counted too: there must be none.
+async function mockLore(ctx, { fail = [] } = {}) {
   const hits = {};
   const json = (r, body) => r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
   await ctx.route(/^https:\/\/(api\.open5e\.com|forgottenrealms\.fandom\.com|en\.wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org)\//, (r) => {
@@ -113,13 +84,8 @@ async function mockLore(ctx, { free = true, fail = [], wpImage = true, search = 
     if (host === "api.open5e.com") return json(r, O5E);
     if (host === "forgottenrealms.fandom.com")
       return json(r, { query: { pages: [{ title: "Owlbear", revisions: [{ slots: { main: { content: FR_WIKITEXT } } }] }] } });
-    if (host === "en.wikipedia.org")
-      return json(r, wpImage ? WP : { query: { pages: [{ ...WP.query.pages[0], pageprops: {} }] } });
-    if (host === "commons.wikimedia.org")
-      return new URL(r.request().url()).searchParams.get("generator") === "search"
-        ? json(r, search ? COMMONS_SEARCH : { query: { pages: [] } })
-        : json(r, commons(free));
-    return r.fulfill({ contentType: "image/png", body: PNG });
+    if (host === "en.wikipedia.org") return json(r, WP);
+    return r.fulfill({ status: 404, body: "" });
   });
   return hits;
 }
@@ -138,12 +104,6 @@ test.describe("lore text", () => {
         ),
         keep: L.cfLoreStrip("Owlbears stand 8 feet tall and weigh up to 1,500 pounds. They are found in old forests."),
         plain: L.cfWikiPlain("The [[High Forest|great forest]] and [[Neverwinter]]{{Cite|x}}<ref>y</ref> '''here'''."),
-        free: [
-          L.cfLoreFree({ LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: "<b>Ann</b>" } }),
-          L.cfLoreFree({ LicenseShortName: { value: "Public domain" } }),
-          L.cfLoreFree({ LicenseShortName: { value: "Fair use" }, NonFree: { value: "true" } }),
-          L.cfLoreFree({ LicenseShortName: { value: "All rights reserved" } }),
-        ],
       };
     }, [FR_WIKITEXT, O5E]);
     // Forgotten Realms Wiki: lead, Description, Behavior, Ecology, Habitats; no infobox, Abilities or Combat.
@@ -167,7 +127,6 @@ test.describe("lore text", () => {
     expect(r.block).toBe("");
     expect(r.keep).toBe("Owlbears stand 8 feet tall and weigh up to 1,500 pounds. They are found in old forests.");
     expect(r.plain).toBe("The great forest and Neverwinter here.");
-    expect(r.free).toEqual([{ lic: "CC BY-SA 4.0", author: "Ann" }, { lic: "Public domain", author: "Unknown author" }, null, null]);
   });
 });
 
@@ -209,7 +168,7 @@ test.describe("lore in the party", () => {
   }
   const dlg = (page) => page.getByRole("dialog", { name: "Monster lore" });
 
-  test("/lore shows descriptions with sources, licences and a free picture's credit, no stats; cached; Report this hides an entry", async ({ browser }) => {
+  test("/lore shows descriptions with sources and licences, no stats and no picture; cached; Report this hides an entry", async ({ browser }) => {
     const a = await heroOn(browser, "l-a", "Life Cleric", "Mira");
     const b = await heroOn(browser, "l-b", "Champion Fighter", "Bors");
     await party(a, b);
@@ -228,8 +187,8 @@ test.describe("lore in the party", () => {
     await expect(d.getByRole("region", { name: "From Wikipedia" })).toContainText("CC BY-SA 4.0");
     await expect(d.getByRole("region", { name: "From Wikipedia" })).not.toContainText("hit points");
     expect(await d.innerText()).not.toMatch(/armor class|hit points|challenge rating|to hit|\d+d\d+|multiattack/i);
-    await expect(d.getByRole("img", { name: "Owlbear" })).toHaveAttribute("src", /^https:\/\/upload\.wikimedia\.org\/.*360px-Owlbear_figure\.jpg$/);
-    await expect(d.locator("figcaption")).toContainText("Picture: Ann Example, CC BY-SA 4.0, via Wikimedia Commons");
+    await expect(d.getByRole("img")).toHaveCount(0);
+    expect((a.hits["commons.wikimedia.org"] || 0) + (a.hits["upload.wikimedia.org"] || 0)).toBe(0);
     await expect(d.getByRole("link", { name: "See images on the web" })).toHaveAttribute("href", /duckduckgo\.com.*Owlbear/);
     await expect(d.getByRole("link", { name: "Forgotten Realms Wiki" })).toHaveAttribute("href", "https://forgottenrealms.fandom.com/wiki/Owlbear");
     // Only Mira sees it: nothing in the party log.
@@ -247,8 +206,8 @@ test.describe("lore in the party", () => {
     await expect(d.getByRole("region", { name: "From Wikipedia" })).toHaveCount(0);
   });
 
-  test("no picture unless its licence is free; a source that's down is left out", async ({ browser }) => {
-    const a = await heroOn(browser, "ln-a", "Life Cleric", "Mira", { free: !1, search: !1, fail: ["api.open5e.com"] });
+  test("a source that's down is left out", async ({ browser }) => {
+    const a = await heroOn(browser, "ln-a", "Life Cleric", "Mira", { fail: ["api.open5e.com"] });
     const b = await heroOn(browser, "ln-b", "Champion Fighter", "Bors");
     await party(a, b);
     await view(a.page, "Story");
@@ -263,38 +222,7 @@ test.describe("lore in the party", () => {
     expect(a.hits["upload.wikimedia.org"] || 0).toBe(0);
   });
 
-  test("with no picture on the Wikipedia article, Commons is searched by name: the first free file named after it, marked as found by name", async ({ browser }) => {
-    const a = await heroOn(browser, "lc-a", "Life Cleric", "Mira", { wpImage: !1 });
-    const b = await heroOn(browser, "lc-b", "Champion Fighter", "Bors");
-    await party(a, b);
-    await view(a.page, "Story");
-    await a.page.getByRole("button", { name: "Lore…" }).click();
-    const d = dlg(a.page);
-    await d.getByLabel("Monster").fill("owlbear");
-    await d.getByRole("button", { name: "Look up" }).click();
-    await expect(d.getByRole("img", { name: "Owlbear" })).toHaveAttribute("src", /360px-Owlbear_figure_painted\.jpg$/);
-    await expect(d.locator("figcaption")).toContainText("Picture: Bo Painter, CC BY 4.0, via Wikimedia Commons. Found by name, so it may not show this exact creature.");
-    // Shared, it keeps the same picture.
-    await d.getByRole("button", { name: "Share to party" }).click();
-    await expect(d.getByRole("status")).toContainText("Shared to your party's log.");
-    expect(JSON.parse(sql(`select payload->'image' from cf_events where kind = 'lore'`))).toMatchObject({ author: "Bo Painter", lic: "CC BY 4.0", page: "https://commons.wikimedia.org/wiki/File:Owlbear_figure_painted.jpg" });
-  });
-
-  test("no free picture named after it: none shown", async ({ browser }) => {
-    const a = await heroOn(browser, "lx-a", "Life Cleric", "Mira", { wpImage: !1, search: !1 });
-    const b = await heroOn(browser, "lx-b", "Champion Fighter", "Bors");
-    await party(a, b);
-    await view(a.page, "Story");
-    await a.page.getByRole("button", { name: "Lore…" }).click();
-    const d = dlg(a.page);
-    await d.getByLabel("Monster").fill("owlbear");
-    await d.getByRole("button", { name: "Look up" }).click();
-    await expect(d.getByRole("region", { name: "From Wikipedia" })).toBeVisible();
-    await expect(d.getByRole("img")).toHaveCount(0);
-    await expect(d.getByRole("link", { name: "See images on the web" })).toBeVisible();
-  });
-
-  test("Share to party posts it to the log for everyone; Report this hides it for the party; the server refuses stats and other image hosts", async ({ browser }) => {
+  test("Share to party posts it to the log for everyone; Report this hides it for the party; the server refuses stats and pictures", async ({ browser }) => {
     const a = await heroOn(browser, "ls-a", "Life Cleric", "Mira");
     const b = await heroOn(browser, "ls-b", "Champion Fighter", "Bors");
     await party(a, b);
@@ -312,12 +240,7 @@ test.describe("lore in the party", () => {
     expect(pl.text.length).toBeLessThanOrEqual(700);
     expect(pl.text).not.toMatch(STATS);
     expect(pl.sources.map((x) => x.lic)).toEqual(["OGL 1.0a", "CC BY-SA 3.0", "CC BY-SA 4.0"]);
-    expect(pl.image).toEqual({
-      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Owlbear_figure.jpg/360px-Owlbear_figure.jpg",
-      page: "https://commons.wikimedia.org/wiki/File:Owlbear_figure.jpg",
-      author: "Ann Example",
-      lic: "CC BY-SA 4.0",
-    });
+    expect(pl).not.toHaveProperty("image");
     // Bors reads it in his party log.
     await view(b.page, "Story");
     const log = b.page.getByRole("list", { name: "Party log" });
@@ -325,8 +248,7 @@ test.describe("lore in the party", () => {
     await log.getByRole("button", { name: "Read it" }).click();
     await expect(log).toContainText("A great shaggy beast with the head of an owl");
     await expect(log).toContainText("Gary Gygax created it");
-    await expect(log.getByRole("img", { name: "Owlbear" })).toBeVisible();
-    await expect(log).toContainText("Picture: Ann Example, CC BY-SA 4.0");
+    await expect(log.getByRole("img")).toHaveCount(0);
     // Bors reports it: hidden for both.
     b.page.once("dialog", (x) => x.accept());
     await log.getByRole("button", { name: "Report this" }).click();
@@ -339,7 +261,7 @@ test.describe("lore in the party", () => {
     const ok = { name: "Owlbear", text: "A shaggy beast with an owl's head.", sources: [{ name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Owlbear", lic: "CC BY-SA 4.0" }] };
     expect((await share({ ...ok, text: "It has 59 hit points and Armor Class 13." })).body?.message).toBe("cf:stats");
     expect((await share({ ...ok, text: "Bite: +7 to hit, 1d10 + 5." })).body?.message).toBe("cf:stats");
-    expect((await share({ ...ok, image: { url: "https://example.com/x.jpg", page: "https://commons.wikimedia.org/wiki/File:X", author: "A", lic: "CC0" } })).body?.message).toBe("cf:bad-payload");
+    expect((await share({ ...ok, image: { url: "https://upload.wikimedia.org/x.jpg", page: "https://commons.wikimedia.org/wiki/File:X", author: "A", lic: "CC0" } })).body?.message).toBe("cf:bad-payload");
     expect((await share({ ...ok, sources: [{ name: "Elsewhere", url: "https://example.com/owlbear", lic: "?" }] })).body?.message).toBe("cf:bad-payload");
     expect((await share({ ...ok, text: "x".repeat(701) })).body?.message).toBe("cf:bad-payload");
     expect((await share({ ...ok, sources: [] })).body?.message).toBe("cf:bad-payload");

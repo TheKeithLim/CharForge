@@ -38082,9 +38082,8 @@ function cfTakeItem(c, row, n) {
 // ---- Monster lore (party phase 5) ----
 // Descriptions of a monster from open sources, looked up from the browser
 // (each source allows it): Open5e (OGL / ORC), the Forgotten Realms Wiki
-// (CC BY-SA 3.0, text only), Wikipedia (CC BY-SA 4.0), and one picture from
-// Wikimedia Commons when its licence is free. Never stats: cfLoreStrip drops
-// any sentence that reads like a stat block. Pictures are linked, not copied.
+// (CC BY-SA 3.0) and Wikipedia (CC BY-SA 4.0); text only, no pictures. Never
+// stats: cfLoreStrip drops any sentence that reads like a stat block.
 const cfLoreStat = [
   /\barmou?r class\b/i,
   /\bhit points?\b/i,
@@ -38216,15 +38215,6 @@ function cfLoreO5e(results, q) {
     lic: /orclicense/i.test(r.document__license_url || "") ? "ORC License" : "OGL 1.0a",
   };
 }
-// Whether a Commons file's licence is free, from its extmetadata.
-function cfLoreFree(meta) {
-  const v = (k) => String(meta?.[k]?.value ?? "");
-  if (/^true$/i.test(v("NonFree"))) return null;
-  const lic = v("LicenseShortName").trim();
-  if (!/^(cc0|cc[- ]by(-sa)?(\s|-|$)|cc[- ]by|public domain|pd\b|pd-|gfdl)/i.test(lic)) return null;
-  const author = v("Artist").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() || "Unknown author";
-  return { lic: lic.slice(0, 40), author: author.slice(0, 120) };
-}
 const cfLoreMatch = (title, q) => {
   const w = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
   const t = String(title || "").toLowerCase();
@@ -38232,7 +38222,7 @@ const cfLoreMatch = (title, q) => {
 };
 // Look a monster up in every source at once; a source that fails is left out.
 const cfLore = (() => {
-  const K = "cf.lore.v2",
+  const K = "cf.lore.v3",
     H = "cf.lore.hidden",
     get = (k, d) => {
       try {
@@ -38275,43 +38265,14 @@ const cfLore = (() => {
   }
   async function wp(q) {
     const d = await j(
-      mw("en.wikipedia.org", { generator: "search", gsrsearch: `${q} Dungeons & Dragons creature`, gsrlimit: "1", prop: "extracts|pageprops", exintro: "1", explaintext: "1", ppprop: "page_image_free|disambiguation", redirects: "1" }),
+      mw("en.wikipedia.org", { generator: "search", gsrsearch: `${q} Dungeons & Dragons creature`, gsrlimit: "1", prop: "extracts|pageprops", exintro: "1", explaintext: "1", ppprop: "disambiguation", redirects: "1" }),
     );
     const pg = d?.query?.pages?.[0];
     if (!pg || pg.pageprops?.disambiguation !== undefined || !cfLoreMatch(pg.title, q)) return null;
     const text = cfLoreCut(cfLoreStrip(pg.extract || ""), 700);
     return text
-      ? { src: "wp", title: pg.title, book: "Wikipedia", text, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, lic: "CC BY-SA 4.0", file: pg.pageprops?.page_image_free || null }
+      ? { src: "wp", title: pg.title, book: "Wikipedia", text, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, lic: "CC BY-SA 4.0" }
       : null;
-  }
-  // The Wikipedia article's own free picture (no image search), if Commons
-  // shows a free licence for it.
-  async function img(file) {
-    if (!file) return null;
-    const d = await j(mw("commons.wikimedia.org", { titles: `File:${file}`, prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "360" }));
-    const ii = d?.query?.pages?.[0]?.imageinfo?.[0];
-    const free = ii && cfLoreFree(ii.extmetadata);
-    const url = ii?.thumburl || ii?.url;
-    if (!free || !url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) return null;
-    return { url, page: ii.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`, ...free };
-  }
-  // Otherwise, a search of Wikimedia Commons by the monster's name: the first
-  // picture whose file name has every word of it and whose licence is free.
-  async function find(q) {
-    const d = await j(
-      mw("commons.wikimedia.org", { generator: "search", gsrsearch: `${q} filetype:bitmap`, gsrnamespace: "6", gsrlimit: "10", prop: "imageinfo", iiprop: "url|extmetadata|mime", iiurlwidth: "360" }),
-    );
-    const pages = (d?.query?.pages || []).slice().sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    for (const pg of pages) {
-      const ii = pg.imageinfo?.[0],
-        name = String(pg.title || "").replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "");
-      if (!ii || !/^image\//.test(ii.mime || "image/") || !cfLoreMatch(name, q)) continue;
-      const free = cfLoreFree(ii.extmetadata),
-        url = ii.thumburl || ii.url;
-      if (!free || !url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) continue;
-      return { url, page: ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, ...free, found: !0 };
-    }
-    return null;
   }
   const hidden = () => new Set(get(H, []));
   return {
@@ -38325,9 +38286,7 @@ const cfLore = (() => {
         const [a, b, c] = await Promise.allSettled([o5e(q), fr(q), wp(q)]);
         const parts = [a, b, c].map((x) => (x.status === "fulfilled" ? x.value : null)).filter(Boolean);
         const failed = [a, b, c].filter((x) => x.status === "rejected").length;
-        const w = parts.find((x) => x.src === "wp");
-        const image = (await img(w?.file).catch(() => null)) || (parts.length ? await find(q).catch(() => null) : null);
-        r = { q, name: parts[0]?.title || q, parts: parts.map(({ file, ...x }) => x), image, failed };
+        r = { q, name: parts[0]?.title || q, parts, failed };
         if (parts.length) {
           cache[key] = { at: Date.now(), r };
           const ks = Object.keys(cache).sort((x, y) => cache[y].at - cache[x].at);
@@ -38336,26 +38295,25 @@ const cfLore = (() => {
         }
       }
       const hd = hidden();
-      return { ...r, parts: r.parts.filter((x) => !hd.has(x.url)), image: r.image && !hd.has(r.image.page) ? r.image : null };
+      return { ...r, parts: r.parts.filter((x) => !hd.has(x.url)) };
     },
     // "Report this": never show this entry on this device again.
     hide(url) {
       const h = [...hidden(), url].slice(-200);
       put(H, h);
     },
-    // What sharing to the party posts: short text, sources, picture link.
+    // What sharing to the party posts: short text and its sources.
     payload(r) {
       const text = cfLoreCut(r.parts.map((x) => x.text.split(/\n\s*\n/)[0]).join("\n\n"), 700);
       return {
         name: String(r.name).slice(0, 80),
         text,
-        sources: r.parts.slice(0, 4).map((x) => ({ name: `${x.book}${x.src === "o5e" ? "" : ""}`.slice(0, 60), url: x.url, lic: x.lic })),
-        ...(r.image ? { image: { url: r.image.url, page: r.image.page, author: r.image.author, lic: r.image.lic } } : {}),
+        sources: r.parts.slice(0, 4).map((x) => ({ name: String(x.book).slice(0, 60), url: x.url, lic: x.lic })),
       };
     },
   };
 })();
-typeof window < "u" && (window.cfLoreLib = { cfLoreStrip, cfWikiPlain, cfLoreFR, cfLoreO5e, cfLoreFree, cfLoreCut });
+typeof window < "u" && (window.cfLoreLib = { cfLoreStrip, cfWikiPlain, cfLoreFR, cfLoreO5e, cfLoreCut });
 // ---- Buffs and debuffs (party phase 3) ----
 // play.effects: what's on a hero, [{id, name, type: buff|debuff, note, dur,
 // conc, spell, hp, ac, from, fromName, mine, at}]. `from` is the hero who sent
@@ -41757,7 +41715,7 @@ const cfCloud = (() => {
         if (e.code === "cf:stats") e.message = "That text reads like a stat block, so it wasn't shared.";
         if (e.code === "cf:full") e.message = "The party log is full for today.";
         if (e.code === "cf:not-member") e.message = "Join a party to share lore.";
-        if (e.code === "cf:bad-payload") e.message = "This lore couldn't be shared (too long, or a source or picture the party log doesn't take).";
+        if (e.code === "cf:bad-payload") e.message = "This lore couldn't be shared (too long, or from a source the party log doesn't take).";
         throw e;
       });
       (await partyLoad(h), nudgeHero(h));
@@ -44010,20 +43968,6 @@ function CfCmdBar({ c, m, casters, setPlay }) {
 // The monster lore window: /lore NAME, or a Lore button. Shows what it found
 // to this player only; "Share to party" posts it to the party log.
 let cfLoreOpen = null;
-function CfLoreCredit({ img }) {
-  return l.jsxs("figcaption", {
-    className: "muted small",
-    children: [
-      "Picture: ",
-      img.author,
-      ", ",
-      img.lic,
-      ", via ",
-      l.jsx("a", { href: img.page, target: "_blank", rel: "noopener noreferrer", children: "Wikimedia Commons" }),
-      img.found ? ". Found by name, so it may not show this exact creature." : "",
-    ],
-  });
-}
 function CfLoreDialog() {
   const [st, setSt] = Z.useState(null),
     [q, setQ] = Z.useState(""),
@@ -44057,7 +44001,7 @@ function CfLoreDialog() {
     inParty = !!(st.hero && cfCloud.party(st.hero)?.p),
     web = res && `https://duckduckgo.com/?ia=images&iax=images&q=${encodeURIComponent(res.name + " D&D monster")}`;
   const report = (url) => {
-    (cfLore.hide(url), setRes((r) => r && { ...r, parts: r.parts.filter((x) => x.url !== url), image: r.image?.page === url ? null : r.image }));
+    (cfLore.hide(url), setRes((r) => r && { ...r, parts: r.parts.filter((x) => x.url !== url) }));
     setMsg("Hidden on this device. Thanks: it won't be shown again here.");
   };
   const share = async () => {
@@ -44096,15 +44040,6 @@ function CfLoreDialog() {
         }),
         l.jsx("p", { className: "muted small", children: "Descriptions only, never stats: what your hero might have heard. Only you see this unless you share it." }),
         err && l.jsx("p", { className: "cf-party-err small", role: "alert", children: err }),
-        res?.image &&
-          l.jsxs("figure", {
-            className: "cf-lore-img",
-            children: [
-              l.jsx("img", { src: res.image.url, alt: res.name, loading: "lazy", referrerPolicy: "no-referrer" }),
-              l.jsx(CfLoreCredit, { img: res.image }),
-              l.jsx("button", { type: "button", className: "link small", onClick: () => report(res.image.page), children: "Report this picture" }),
-            ],
-          }),
         ...(res?.parts || []).map((x) =>
           l.jsxs(
             "section",
@@ -44143,7 +44078,7 @@ function CfLoreDialog() {
     }),
   }), document.body);
 }
-// Shared lore in the party log: the text, sources and picture, and Report this.
+// Shared lore in the party log: the text, its sources, and Report this.
 function CfLoreLog({ c, e }) {
   const pl = e.payload || {},
     [open, setOpen] = Z.useState(!1);
@@ -44155,11 +44090,6 @@ function CfLoreLog({ c, e }) {
         l.jsxs("div", {
           className: "cf-lore-part",
           children: [
-            pl.image &&
-              l.jsxs("figure", {
-                className: "cf-lore-img",
-                children: [l.jsx("img", { src: pl.image.url, alt: pl.name, loading: "lazy", referrerPolicy: "no-referrer" }), l.jsx(CfLoreCredit, { img: pl.image })],
-              }),
             ...String(pl.text || "")
               .split(/\n\s*\n/)
               .map((t, i) => l.jsx("p", { children: t }, i)),

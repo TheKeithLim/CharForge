@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+### Monster lore: no pictures
+- Lore briefly showed a Wikimedia picture when it could find a free one. Very few monsters had one, and a search by name found the wrong thing (a screenshot of the game Rogue for "rogue"), so pictures are gone. The database refuses a picture in shared lore and removes the ones already shared. Run `supabase/schema.sql` again.
+
 ### Parties (phase 5): monster lore
 - **Lore** (next to `/` above your allies in the Turn view, and by the party log), or `/lore owlbear`: what a hero might have heard about a monster. Descriptions only (look, behaviour, ecology, habitat), never stats: any sentence with AC, HP, CR, speeds, ability scores, saves, skills, senses, dice, attacks or numbered traits is dropped.
-- Sources, looked up straight from your browser: Open5e (OGL or ORC; the book is named), the Forgotten Realms Wiki (CC BY-SA 3.0, text only, never its pictures), Wikipedia (CC BY-SA 4.0), and the Wikipedia article's own picture from Wikimedia Commons only when Commons shows a free licence, credited with its author and licence. Each part links its source. "See images on the web" opens an image search instead of showing official art. Pictures are linked from Wikimedia, never copied.
-- Only you see a lookup. **Share to party** posts a short version (at most 700 characters, sources and picture link) to the party log, where everyone can open it. **Report this** hides a part on your device, or hides a shared entry for the whole party. Lookups are kept on the device for a week.
-- Database: new `cf_lore_share` (checks size, sources, picture host, and refuses text that reads like a stat block) and `cf_lore_hide`. Run `supabase/schema.sql` again.
+- Sources, looked up straight from your browser: Open5e (OGL or ORC; the book is named), the Forgotten Realms Wiki (CC BY-SA 3.0) and Wikipedia (CC BY-SA 4.0), as text; each part links its source. "See images on the web" opens an image search; lore shows no pictures itself.
+- Only you see a lookup. **Share to party** posts a short version (at most 700 characters, with its sources) to the party log, where everyone can open it. **Report this** hides a part on your device, or hides a shared entry for the whole party. Lookups are kept on the device for a week.
+- Database: new `cf_lore_share` (checks size and sources, and refuses pictures and text that reads like a stat block) and `cf_lore_hide`. Run `supabase/schema.sql` again.
 
 ### Fixed
 - Healing or temporary HP could be lost when two devices open on the same hero saved it at the same moment (the server keeps one copy). Each device now checks the last 10 minutes of healing sent to its heroes, and applies any that its copy has no record of, once. Run `supabase/schema.sql` again.
