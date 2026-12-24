@@ -908,15 +908,14 @@ begin
 end $$;
 
 -- Monster lore (phase 5) ------------------------------------------------------
--- The app looks lore up itself (Open5e, the Forgotten Realms Wiki, Wikipedia,
--- Wikimedia Commons, straight from the browser). Sharing it posts a short
+-- The app looks lore up itself (Open5e, the Forgotten Realms Wiki and
+-- Wikipedia, straight from the browser). Sharing it posts a short
 -- "lore" line to the party log; any party member can hide one ("Report this").
 -- Payload: {"name", "text" (descriptions, never stats), "sources": [{"name",
--- "url", "lic"}], "image"?: {"url", "page", "author", "lic"}}. Pictures are
--- linked from Wikimedia, never copied.
+-- "url", "lic"}]}. Text only: a payload with a picture is refused.
 create or replace function public.cf_lore_share(p_profile uuid, p_hero text, p_payload jsonb) returns bigint
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare pid uuid; src jsonb; srcs jsonb := '[]'::jsonb; img jsonb; pl jsonb; t text;
+declare pid uuid; src jsonb; srcs jsonb := '[]'::jsonb; pl jsonb; t text;
 begin
   perform public.cf_own_hero(p_profile, p_hero);
   perform public.cf_tick();
@@ -945,22 +944,14 @@ begin
     end if;
     srcs := srcs || jsonb_build_array(jsonb_build_object('name', src->>'name', 'url', src->>'url', 'lic', src->>'lic'));
   end loop;
-  if p_payload ? 'image' then
-    img := p_payload->'image';
-    if jsonb_typeof(img) is distinct from 'object'
-       or char_length(coalesce(img->>'url', '')) > 400 or char_length(coalesce(img->>'page', '')) > 400
-       or coalesce(img->>'url', '') !~ '^https://upload\.wikimedia\.org/[^ ]+$'
-       or coalesce(img->>'page', '') !~ '^https://commons\.wikimedia\.org/[^ ]+$'
-       or char_length(coalesce(img->>'author', '')) not between 1 and 120
-       or char_length(coalesce(img->>'lic', '')) not between 1 and 40 then
-      raise exception 'cf:bad-payload' using errcode = 'P0001';
-    end if;
-    img := jsonb_build_object('url', img->>'url', 'page', img->>'page', 'author', img->>'author', 'lic', img->>'lic');
-  end if;
-  pl := jsonb_build_object('name', btrim(p_payload->>'name'), 'text', t, 'sources', srcs)
-        || case when img is null then '{}'::jsonb else jsonb_build_object('image', img) end;
+  -- Text only: shared lore carries no picture.
+  if p_payload ? 'image' then raise exception 'cf:bad-payload' using errcode = 'P0001'; end if;
+  pl := jsonb_build_object('name', btrim(p_payload->>'name'), 'text', t, 'sources', srcs);
   return public.cf_event(pid, p_hero, null, 'lore', pl, 'applied', true);
 end $$;
+
+-- Lore shared while it could carry a picture loses it.
+update public.cf_events set payload = payload - 'image' where kind = 'lore' and payload ? 'image';
 
 -- Hide shared lore (it showed stats, say). Any member of that party can.
 create or replace function public.cf_lore_hide(p_profile uuid, p_hero text, p_event bigint) returns boolean

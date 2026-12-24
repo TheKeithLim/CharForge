@@ -11188,8 +11188,6 @@ html:root .cf-play .cf-onway ul {
 .cf-lore-part { margin-top: 0.8rem; line-height: 1.5; max-width: 68ch; }
 .cf-lore-part p { margin: 0 0 0.6rem; }
 .cf-lore-src { border-top: 1px solid var(--line); padding-top: 0.35rem; }
-.cf-lore-img { margin: 0.8rem 0 0; }
-.cf-lore-img img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; border: 1px solid var(--line); }
 .cf-lore-foot { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.8rem; }
 .cf-lore-log { margin-top: 0.2rem; }
 .cf-lore-log .cf-lore-part { margin-top: 0.3rem; }

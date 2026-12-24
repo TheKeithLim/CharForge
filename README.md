@@ -78,7 +78,7 @@ The tests (in `tests/`) cover the things that have broken before:
   return, the offline queue, slash commands, Realtime nudges, the creator
   leaving and a deleted hero leaving its party
 - monster lore (`tests/lore.spec.mjs`, every outside site mocked): the stat
-  filter on wiki and Open5e text, sources, licences and picture credits, the
+  filter on wiki and Open5e text, sources and licences, no pictures, the
   device cache, Report this, and sharing to the party log
 
 The sync tests need a local Postgres and PostgREST set up like a Supabase
@@ -144,10 +144,8 @@ wait and go when the connection is back.
 `/lore owlbear`, shows what a hero might have heard about a monster: its look,
 behaviour, ecology and habitat, never its stats. It comes straight from your
 browser from Open5e (OGL or ORC, the book named), the Forgotten Realms Wiki
-(CC BY-SA 3.0, text only), Wikipedia (CC BY-SA 4.0) and, when Wikimedia Commons
-shows a free licence for it, the Wikipedia article's own picture (or else the
-first free picture on Commons named after the monster), credited and linked
-rather than copied. Only you see it until you press Share to party,
+(CC BY-SA 3.0) and Wikipedia (CC BY-SA 4.0), as text only: no pictures, but a
+link to see images on the web. Only you see it until you press Share to party,
 which posts a short version to the party log. Report this hides a part on your
 device, or a shared entry for the whole party.
 
