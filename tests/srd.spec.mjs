@@ -1,7 +1,7 @@
 // Full rules text from the SRD 5.1 (CC-BY-4.0): spells, features, traits, conditions.
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { trackErrors, startHero, go, view } from "./helpers.mjs";
+import { CHARS, trackErrors, startHero, go, view } from "./helpers.mjs";
 
 const srd = JSON.parse(readFileSync(new URL("../srd.json", import.meta.url), "utf8"));
 
@@ -78,7 +78,7 @@ test("a spell row's ▾ opens the full text below it", async ({ page }) => {
   await expect(panel).toHaveCount(0);
 });
 
-test("builder: ¶ opens the full text in a dialog; non-SRD spells say so", async ({ page }) => {
+test("builder: ¶ opens the full text in a dialog; non-SRD spells get our own full description", async ({ page }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   const id = await startHero(page, "Evocation Wizard");
@@ -89,9 +89,47 @@ test("builder: ¶ opens the full text in a dialog; non-SRD spells say so", async
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
   await page.getByRole("button", { name: "Full rules text of Blade Ward" }).first().click();
-  await expect(page.getByRole("dialog", { name: "Blade Ward" })).toContainText("Not in the SRD: summary only.");
+  const bw = page.getByRole("dialog", { name: "Blade Ward" });
+  await expect(bw.locator(".cf-srd-meta")).toContainText("Abjuration cantrip · Casting time 1 action · Range Self");
+  await expect(bw).toContainText("resistance to bludgeoning, piercing and slashing damage from weapon attacks");
+  await expect(bw).toContainText("CharForge’s own description of the rules, not the book’s wording");
+  await expect(bw).not.toContainText("System Reference Document");
+  await expect(bw).not.toContainText("summary only");
   await page.getByRole("button", { name: "Close" }).click();
   expect(errors).toEqual([]);
+});
+
+test("every spell in the app has full text, from the SRD or our own", async ({ page }) => {
+  await page.goto("./");
+  const srd = await (await page.request.get("srd.json")).json();
+  const src = await (await page.request.get("app.js")).text();
+  const lines = src.split("l0 = `")[1].split("`")[0].trim().split("\n");
+  const slug = (n) => n.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const own = src.split("const cfOwnSpellText = ")[1].split("\n};")[0];
+  const missing = lines.map((l) => l.split("|")[0]).filter((n) => !srd.s[slug(n)] && !own.includes(`"${slug(n)}": [`));
+  expect(lines.length).toBeGreaterThan(300);
+  expect(missing).toEqual([]);
+});
+
+test("a non-SRD spell's full text: Hex, with its material and concentration", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id = await startHero(page, "Evocation Wizard");
+  await page.evaluate(
+    ([k, id]) => {
+      const cs = JSON.parse(localStorage.getItem(k));
+      Object.assign(cs.find((x) => x.id === id), { classId: "warlock", subclassId: "fiend", level: 1 });
+      localStorage.setItem(k, JSON.stringify(cs));
+    },
+    [CHARS, id],
+  );
+  await page.reload();
+  await go(page, `#/build/${id}/spells`);
+  await page.getByRole("tab", { name: "1st level" }).click();
+  await page.getByRole("button", { name: "Full rules text of Hex" }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Hex" });
+  await expect(dlg.locator(".cf-srd-meta")).toContainText("1st-level enchantment · Casting time 1 bonus action · Range 90 ft · Components V, S, M (the petrified eye of a newt) · Duration Concentration, up to 1 hour");
+  await expect(dlg).toContainText("extra 1d6 necrotic damage");
+  await expect(dlg).toContainText("up to 24 hours");
 });
 
 test("the old wikidot links are gone", async ({ page }) => {
