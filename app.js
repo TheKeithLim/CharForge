@@ -28838,7 +28838,7 @@ function PpSpellBody({ d, casters }) {
             "h" + g.level,
           ),
           ...g.spells.map((s) => {
-          const x = srd && (srd.s[s.id] || srd.s[s.name.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")]);
+          const x = cfSpellText(srd, s);
           return l.jsxs(
             "article",
             {
@@ -28880,7 +28880,7 @@ function PpSpellBody({ d, casters }) {
       srd &&
         l.jsx("p", {
           className: "pp-small pp-srd-src",
-          children: "Spell text from the System Reference Document 5.1 by Wizards of the Coast, CC-BY-4.0.",
+          children: "Spell text from the System Reference Document 5.1 by Wizards of the Coast, CC-BY-4.0. Spells that aren’t in it use CharForge’s own descriptions of their rules.",
         }),
     ],
   });
@@ -45114,6 +45114,21 @@ function CfSlotMini({ m, play }) {
 function cfActFeats(m) {
   const feats = [];
   for (const f of [...m.features, ...m.traits]) {
+    // Divine Smite isn't an action of its own: it's used on a hit, so it
+    // sits with the attacks, saying when to use it.
+    if (f.name === "Divine Smite") {
+      const imp = m.features.some((h) => h.name === "Improved Divine Smite");
+      feats.push({
+        key: `f-${f.name}-${f.source}`,
+        bucket: "action",
+        name: f.name,
+        sub: f.source,
+        meta:
+          "Use it after a melee weapon attack hits (you can decide once you know it hit): spend a spell slot for 2d8 radiant damage, +1d8 per slot level above 1st (at most 5d8), and +1d8 against an undead or a fiend. On a critical hit, roll the dice twice." +
+          (imp ? " Improved Divine Smite already adds 1d8 radiant to every melee weapon hit." : ""),
+      });
+      continue;
+    }
     const b =
       Ly(f.summary) ?? (/^Channel Divinity:/.test(f.name) ? "action" : null);
     if (!b) continue;
@@ -46692,6 +46707,76 @@ function CfSrdSrc() {
     ],
   });
 }
+// Spells the app has that the SRD doesn't: our own full descriptions of the
+// rules (not the book's wording). [material component or null, paragraphs]
+const cfOwnSpellText = {
+  "blade-ward": [null, ["You trace a protective sign in the air. Until the end of your next turn, you have resistance to bludgeoning, piercing and slashing damage from weapon attacks."]],
+  "friends": ["a little makeup put on your face as you cast", ["Pick one creature that isn't hostile to you. While you concentrate, up to 1 minute, you have advantage on every Charisma check aimed at it.", "When the spell ends, the creature knows you used magic to sway it and turns hostile to you. What it does about that is up to the DM: a violent creature might attack, another might look for payback some other way, depending on how you dealt with it."]],
+  "thorn-whip": ["the stem of a thorny plant", ["A thorny, vine-like whip lashes out at a creature within range. Make a melee spell attack against it. On a hit it takes 1d6 piercing damage, and if it is Large or smaller you pull it up to 10 feet closer to you.", "The damage grows as you level: 2d6 at 5th level, 3d6 at 11th, 4d6 at 17th."]],
+  "armor-of-agathys": ["a cup of water", ["Frost covers you, and you gain 5 temporary hit points for the hour.", "While you still have any of those temporary hit points, each creature that hits you with a melee attack takes 5 cold damage.", "With a higher slot: +5 temporary hit points and +5 cold damage for each slot level above 1st."]],
+  "arms-of-hadar": [null, ["Dark tendrils burst out of you. Every creature within 10 feet of you makes a Strength saving throw.", "On a failure it takes 2d6 necrotic damage and can't take reactions until the start of its next turn. On a success it takes half the damage and nothing else happens.", "With a higher slot: +1d6 damage for each slot level above 1st."]],
+  "chromatic-orb": ["a diamond worth at least 50 gp", ["You throw a small orb of energy at a creature within range. Pick its type when you cast: acid, cold, fire, lightning, poison or thunder. Make a ranged spell attack; on a hit the target takes 3d8 damage of that type.", "With a higher slot: +1d8 damage for each slot level above 1st."]],
+  "compelled-duel": [null, ["A creature you can see within range makes a Wisdom saving throw. On a failure it is drawn to fight you while you concentrate, up to 1 minute.", "During that time it has disadvantage on attack rolls against anyone but you. Each time it tries to move somewhere more than 30 feet from you, it makes another Wisdom save; a success frees its movement for that turn.", "The spell ends early if you attack another creature, cast a spell at a hostile creature other than the target, a creature friendly to you damages the target or casts a harmful spell on it, or you end your turn more than 30 feet from it."]],
+  "dissonant-whispers": [null, ["You whisper a jarring tune that only one creature of your choice within range can hear. It makes a Wisdom saving throw.", "On a failure it takes 3d6 psychic damage and must at once use its reaction, if it has one, to move as far from you as its speed allows. It won't move into obvious danger such as fire or a pit. On a success it takes half the damage and doesn't move. A deafened creature succeeds automatically.", "With a higher slot: +1d6 damage for each slot level above 1st."]],
+  "ensnaring-strike": [null, ["The next time you hit a creature with a weapon attack while you concentrate (up to 1 minute), thorny vines burst out around it. The target makes a Strength saving throw, with advantage if it is Large or bigger. On a success the vines wither away.", "On a failure it is restrained by the vines until the spell ends, and takes 1d6 piercing damage at the start of each of its turns.", "The restrained creature, or a creature that can touch it, can use an action to make a Strength check against your spell save DC. On a success the target is free.", "With a higher slot: +1d6 damage for each slot level above 1st."]],
+  "hail-of-thorns": [null, ["The next time you hit a creature with a ranged weapon attack while you concentrate (up to 1 minute), thorns spray from your shot. On top of the attack's normal effect, the target and every creature within 5 feet of it make a Dexterity saving throw: 1d10 piercing damage on a failure, half on a success.", "With a higher slot: +1d10 damage for each slot level above 1st, up to 6d10."]],
+  "hex": ["the petrified eye of a newt", ["You curse a creature you can see within range. While you concentrate (up to 1 hour), you deal an extra 1d6 necrotic damage to it each time you hit it with an attack.", "Pick one ability when you cast. The target has disadvantage on ability checks made with that ability.", "If the target drops to 0 hit points before the spell ends, you can use a bonus action on a later turn to curse a new creature. Remove curse on the target ends the spell early.", "With a 3rd- or 4th-level slot you can concentrate for up to 8 hours; with a 5th-level slot or higher, up to 24 hours."]],
+  "ray-of-sickness": [null, ["A ray of sickly green energy shoots at a creature within range. Make a ranged spell attack. On a hit the target takes 2d8 poison damage and makes a Constitution saving throw; on a failure it is also poisoned until the end of your next turn.", "With a higher slot: +1d8 damage for each slot level above 1st."]],
+  "searing-smite": [null, ["The next time you hit with a melee weapon attack while you concentrate (up to 1 minute), your weapon flares white-hot. The attack deals an extra 1d6 fire damage and sets the target on fire.", "At the start of each of the target's turns until the spell ends, it makes a Constitution saving throw. On a failure it takes 1d6 fire damage; on a success the spell ends. The spell also ends if the target, or a creature within 5 feet of it, uses an action to put the flames out, or if something else douses them, such as being plunged into water.", "With a higher slot: the first hit's extra damage goes up by 1d6 for each slot level above 1st."]],
+  "thunderous-smite": [null, ["The first time you hit with a melee weapon attack while you concentrate (up to 1 minute), your weapon booms with thunder that can be heard 300 feet away. The attack deals an extra 2d6 thunder damage.", "If the target is a creature, it makes a Strength saving throw. On a failure it is pushed 10 feet away from you and knocked prone."]],
+  "witch-bolt": ["a twig from a tree that has been struck by lightning", ["A crackling blue beam leaps at a creature within range. Make a ranged spell attack. On a hit it takes 1d12 lightning damage and the beam stays locked on.", "On each of your later turns while you concentrate (up to 1 minute), you can use your action to deal 1d12 lightning damage to it automatically. The spell ends if you use your action for anything else, or if the target is ever out of range or behind total cover from you.", "With a higher slot: the first hit's damage goes up by 1d12 for each slot level above 1st."]],
+  "wrathful-smite": [null, ["The next time you hit with a melee weapon attack while you concentrate (up to 1 minute), the attack deals an extra 1d6 psychic damage.", "If the target is a creature, it makes a Wisdom saving throw. On a failure it is frightened of you until the spell ends. It can use its action to make a Wisdom check against your spell save DC; on a success it shakes off the fear and the spell ends."]],
+  "beast-sense": [null, ["You touch a willing beast. While you concentrate (up to 1 hour), you can use your action to see through its eyes and hear what it hears, and you keep doing so until you use an action to return to your own senses.", "While you use the beast's senses you also get any special senses it has, but you are blinded and deafened to your own surroundings.", "Ritual: you can cast it as a ritual, taking 10 minutes longer and no spell slot."]],
+  "cloud-of-daggers": ["a sliver of glass", ["Spinning daggers fill a 5-foot cube centered on a point you choose within range, for as long as you concentrate (up to 1 minute).", "A creature takes 4d4 slashing damage when it enters the cube for the first time on a turn or starts its turn there. There is no saving throw.", "With a higher slot: +2d4 damage for each slot level above 2nd."]],
+  "cordon-of-arrows": ["four or more arrows or bolts", ["You plant four pieces of nonmagical ammunition in the ground within range to guard the area. When you cast it you can name any creatures you like; the spell ignores them.", "For 8 hours, whenever any other creature comes within 30 feet of the ammunition for the first time on a turn, or ends its turn there, one piece flies up at it. The creature makes a Dexterity saving throw or takes 1d6 piercing damage. That piece is destroyed either way. The spell ends when none are left.", "With a higher slot: 2 more pieces of ammunition for each slot level above 2nd."]],
+  "crown-of-madness": [null, ["A humanoid you can see within range makes a Wisdom saving throw. On a failure it is charmed by you while you concentrate (up to 1 minute), and a twisted crown of jagged iron appears on its head.", "On each of its turns, before moving, the charmed creature must use its action to make a melee attack against a creature other than itself that you pick in your mind. If you pick no one, or no one is within its reach, it acts normally.", "On each of your later turns you must use your action to keep control of it, or the spell ends. The target also makes a Wisdom save at the end of each of its turns; a success ends the spell."]],
+  "phantasmal-force": ["a bit of fleece", ["You put an illusion into the mind of a creature you can see within range. It makes an Intelligence saving throw. Undead and constructs are unaffected.", "On a failure, while you concentrate (up to 1 minute), you create an illusory object, creature or other visible effect of your choice, no bigger than a 10-foot cube, that only the target can perceive. It can come with sounds, temperature and other sensations, also noticed only by the target.", "The target treats the illusion as real and explains away anything about it that doesn't make sense. It can use its action to study the illusion with an Intelligence (Investigation) check against your spell save DC; on a success it realizes it isn't real and the spell ends.", "The target can be hurt by it: on each of your turns, the illusion can deal 1d6 psychic damage to the target if it is in the illusion's area or within 5 feet of it, as long as the illusion is something that could plausibly hurt it, such as a monster or a hazard. The target feels the damage as whatever kind fits the illusion."]],
+  "aura-of-vitality": [null, ["Healing energy spreads out from you in a 30-foot radius and moves with you while you concentrate (up to 1 minute).", "Until the spell ends, you can use a bonus action on each of your turns to have one creature in the aura, you included, regain 2d6 hit points."]],
+  "blinding-smite": [null, ["The next time you hit with a melee weapon attack while you concentrate (up to 1 minute), your weapon blazes with bright light and the attack deals an extra 3d8 radiant damage.", "The target makes a Constitution saving throw. On a failure it is blinded until the spell ends. A creature blinded this way makes another Constitution save at the end of each of its turns, and on a success it can see again."]],
+  "conjure-barrage": ["one piece of ammunition or a thrown weapon", ["You throw a nonmagical weapon or fire a piece of nonmagical ammunition into the air, and it becomes a spray of identical copies that streak forward in a 60-foot cone and then vanish.", "Each creature in the cone makes a Dexterity saving throw: 3d8 damage on a failure, half on a success. The damage is the same type as the weapon or ammunition you used."]],
+  "crusaders-mantle": [null, ["Holy power radiates from you in a 30-foot radius and moves with you while you concentrate (up to 1 minute).", "Each creature in the aura that isn't hostile to you, you included, deals an extra 1d4 radiant damage when it hits with a weapon attack."]],
+  "elemental-weapon": [null, ["You touch a nonmagical weapon and it becomes magical. Pick acid, cold, fire, lightning or thunder.", "While you concentrate (up to 1 hour), the weapon has +1 to attack rolls and deals an extra 1d4 damage of the chosen type when it hits.", "With a 5th- or 6th-level slot: +2 to attack rolls and 2d4 extra damage. With a 7th-level slot or higher: +3 and 3d4."]],
+  "feign-death": ["a pinch of graveyard dirt", ["You touch a willing creature and put it into a deathlike trance. For 1 hour, or until you use an action to touch it and end the spell, it looks dead to any inspection, including spells that check whether a creature is alive.", "Meanwhile it is blinded and incapacitated, its speed is 0, and it has resistance to all damage except psychic. If it is diseased or poisoned when you cast the spell, or becomes so during it, the disease or poison has no effect until the spell ends.", "Ritual: you can cast it as a ritual, taking 10 minutes longer and no spell slot."]],
+  "hunger-of-hadar": ["a pickled octopus tentacle", ["You open a gate to the cold dark between the stars: a 20-foot-radius sphere of blackness centered on a point within range, lasting while you concentrate (up to 1 minute). Soft whispers and slurping sounds can be heard from it up to 30 feet away.", "No light of any kind can brighten the area, and creatures entirely inside it are blinded. The area is difficult terrain.", "A creature that starts its turn inside takes 2d6 cold damage. A creature that ends its turn inside makes a Dexterity saving throw or takes 2d6 acid damage as unseen tentacles brush against it."]],
+  "lightning-arrow": [null, ["The next time you make a ranged weapon attack while you concentrate (up to 1 minute), the ammunition, or the weapon itself if you throw it, turns into a bolt of lightning. Roll the attack as normal.", "Instead of the weapon's normal damage, the target takes 4d8 lightning damage on a hit, or half that on a miss. Hit or miss, every creature within 10 feet of the target then makes a Dexterity saving throw: 2d8 lightning damage on a failure, half on a success. The ammunition or weapon then returns to normal.", "With a higher slot: +1d8 to both damage rolls for each slot level above 3rd."]],
+  "aura-of-life": [null, ["Life-protecting energy radiates from you in a 30-foot radius and moves with you while you concentrate (up to 10 minutes).", "Each creature in the aura that isn't hostile to you, you included, has resistance to necrotic damage, and its hit point maximum can't be reduced. A living creature that isn't hostile to you and starts its turn in the aura at 0 hit points regains 1 hit point."]],
+  "aura-of-purity": [null, ["Cleansing energy radiates from you in a 30-foot radius and moves with you while you concentrate (up to 10 minutes).", "Each creature in the aura that isn't hostile to you, you included, can't catch a disease, has resistance to poison damage, and has advantage on saving throws against anything that would leave it blinded, charmed, deafened, frightened, paralyzed, poisoned or stunned."]],
+  "grasping-vine": [null, ["A vine sprouts from the ground in an unoccupied space you can see within range, and lasts while you concentrate (up to 1 minute).", "When you cast the spell, the vine can lash at a creature you can see within 30 feet of it. That creature makes a Dexterity saving throw or is pulled 20 feet straight toward the vine. On each of your later turns, you can use a bonus action to have it lash at the same creature or another one."]],
+  "staggering-smite": [null, ["The next time you hit a creature with a melee weapon attack while you concentrate (up to 1 minute), the blow strikes mind as well as body: an extra 4d6 psychic damage.", "The target makes a Wisdom saving throw. On a failure, until the end of its next turn it has disadvantage on attack rolls and ability checks and can't take reactions."]],
+  "banishing-smite": [null, ["The next time you hit a creature with a weapon attack while you concentrate (up to 1 minute), your weapon crackles with force and the attack deals an extra 5d10 force damage.", "If that attack leaves the target at 50 hit points or fewer, you banish it. A creature from another plane of existence goes back to its home plane. A creature from your current plane vanishes into a harmless demiplane, where it is incapacitated.", "It stays there until the spell ends, then reappears in the space it left, or the nearest unoccupied space if that one is taken."]],
+  "circle-of-power": [null, ["Divine energy that disrupts magic radiates from you in a 30-foot radius and moves with you while you concentrate (up to 10 minutes).", "Each creature in the aura that is friendly to you, you included, has advantage on saving throws against spells and other magical effects. And when one of them succeeds on such a save against something that deals half damage on a success, it takes no damage instead."]],
+  "conjure-volley": ["one piece of ammunition or one thrown weapon", ["You fire a piece of nonmagical ammunition, or throw a nonmagical weapon, into the air and pick a point within range. Hundreds of copies rain down and then disappear.", "Each creature in a cylinder 40 feet in radius and 20 feet high, centered on that point, makes a Dexterity saving throw: 8d8 damage on a failure, half on a success. The damage is the same type as the ammunition or weapon you used."]],
+  "destructive-wave": [null, ["You strike the ground and a wave of divine energy rolls out from you. Each creature you choose within 30 feet of you makes a Constitution saving throw.", "On a failure it takes 5d6 thunder damage plus 5d6 radiant or necrotic damage (your choice) and is knocked prone. On a success it takes half the damage and stays on its feet."]],
+  "swift-quiver": ["a quiver holding at least one piece of ammunition", ["You touch your quiver, and while you concentrate (up to 1 minute) it never runs out of nonmagical ammunition: each piece you use is replaced by a similar one, which seems to jump into your hand.", "On each of your turns until the spell ends, you can use a bonus action to make two attacks with a weapon that uses ammunition from the quiver.", "Ammunition the spell created crumbles to dust when the spell ends. The spell ends if the quiver leaves your possession."]],
+  "arcane-gate": [null, ["You open two linked portals while you concentrate (up to 10 minutes). Pick two points on the ground you can see: one within 10 feet of you and one within 500 feet. A glowing ring 10 feet across, filled with opaque mist, opens upright just above each point. If either would open in a space a creature occupies, the spell fails and is wasted.", "Each ring works from one side only, which you choose. A creature or object that enters the working side of one portal comes out of the other as if the two were side by side. Going through from the other side does nothing. The mist blocks sight through the portals.", "On your turn you can use a bonus action to turn the rings so their working sides face another way."]],
+  "telepathy": ["a pair of linked silver rings", ["You link minds with a willing creature you know well. It can be anywhere on your plane of existence; the spell ends if you or it leave that plane.", "For 24 hours, you and it can instantly share words, images, sounds and other sensations through the link, and it knows the messages come from you. Any creature with an Intelligence of at least 1 understands your words and the sense of what you send it, even without a shared language."]],
+  "tsunami": [null, ["Casting takes 1 minute. A wall of water appears at a point you choose within sight: up to 300 feet long, 300 feet high and 50 feet thick, lasting while you concentrate (up to 6 rounds).", "When it appears, each creature in its area makes a Strength saving throw: 6d10 bludgeoning damage on a failure, half on a success.", "At the start of each of your turns after that, the wall moves 50 feet away from you, carrying the creatures inside it. Any Huge or smaller creature inside the wall, or whose space it moves into, makes a Strength save or takes 5d10 bludgeoning damage; a creature can take this damage only once a round. At the end of that turn the wall loses 50 feet of height, and its damage on later rounds drops by 1d10. The spell ends when the wall's height reaches 0.", "A creature caught in the wall can swim, but must first succeed on a Strength (Athletics) check against your spell save DC to move at all. A creature that leaves the wall falls to the ground."]],
+  "power-word-heal": [null, ["Healing energy washes over the creature you touch. It regains all its hit points, and if it is charmed, frightened, paralyzed or stunned, that condition ends. If it is prone, it can use its reaction to stand up.", "It has no effect on undead or constructs."]],
+};
+const cfOrd = (n) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
+// The full text for a spell: the SRD's when it has it, else our own, in the
+// same shape ({h, t, r, c, d, p}, plus own: true).
+function cfSpellText(d, s) {
+  const slug = (n) => n.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const id = s.id || slug(s.name),
+    x = d && (d.s[id] || d.s[slug(s.name)]);
+  if (x) return x;
+  const o = cfOwnSpellText[id],
+    w = $n[id];
+  if (!o || !w) return null;
+  const sch = (w.school || "").toLowerCase();
+  return {
+    own: !0,
+    h: (w.level ? `${cfOrd(w.level)}-level ${sch}` : `${cfSrdCap(sch)} cantrip`) + (w.ritual ? " (ritual)" : ""),
+    t: w.time,
+    r: w.range,
+    c: w.components + (o[0] ? ` (${o[0]})` : ""),
+    d: w.concentration ? `Concentration, up to ${w.duration}` : w.duration,
+    p: o[1],
+  };
+}
+const CF_OWN_NOTE =
+  "Not in the SRD, so this is CharForge’s own description of the rules, not the book’s wording.";
 function CfSrdSpellBody({ x }) {
   const m = (k, v) => [" · ", l.jsx("b", { children: k }), " ", v];
   return l.jsxs("div", {
@@ -46708,12 +46793,16 @@ function CfSrdSpellBody({ x }) {
         ],
       }),
       l.jsx(CfSrdParas, { p: x.p }),
-      l.jsx(CfSrdSrc, {}),
+      x.own
+        ? l.jsx("p", { className: "cf-srd-src", children: CF_OWN_NOTE })
+        : l.jsx(CfSrdSrc, {}),
     ],
   });
 }
 function CfSrdSpellText({ s }) {
   const d = useSrd();
+  const own = cfSpellText(null, s);
+  if (own) return l.jsx(CfSrdSpellBody, { x: own });
   if (d === null)
     return l.jsx("p", { className: "muted small", children: "Loading…" });
   if (d === !1)
@@ -46722,7 +46811,7 @@ function CfSrdSpellText({ s }) {
       children:
         "Full text hasn’t been downloaded yet. Open it once while online.",
     });
-  const x = d.s[s.id];
+  const x = cfSpellText(d, s);
   return x
     ? l.jsx(CfSrdSpellBody, { x })
     : l.jsx("p", {

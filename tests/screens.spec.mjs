@@ -1,6 +1,6 @@
 // Every main screen opens without errors and fits its width.
 import { test, expect } from "@playwright/test";
-import { PHONE, trackErrors, startHero, go, view } from "./helpers.mjs";
+import { PHONE, CHARS, trackErrors, startHero, go, view } from "./helpers.mjs";
 
 const screens = (id) => [
   ["Home", "#/"],
@@ -162,6 +162,33 @@ test("Actions are split into Attack, Bonus action and Reaction, and All actions 
   await all.getByText("All actions").click();
   for (const a of ["Attack", "Grapple", "Shove", "Dash", "Disengage", "Dodge", "Help", "Hide", "Ready", "Search", "Use an Object"])
     await expect(all.getByText(a, { exact: true })).toBeVisible();
+});
+
+test("Divine Smite sits with the attacks, saying to use it after a melee weapon attack hits", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await startHero(page, "Champion Fighter");
+  await go(page, `#/sheet/${id}`);
+  await expect(page.locator(".act-action")).not.toContainText("Divine Smite");
+  const be = async (patch) => {
+    await page.evaluate(
+      ([k, id, patch]) => {
+        const cs = JSON.parse(localStorage.getItem(k));
+        Object.assign(cs.find((x) => x.id === id), patch);
+        localStorage.setItem(k, JSON.stringify(cs));
+      },
+      [CHARS, id, patch],
+    );
+    await page.reload();
+  };
+  await be({ classId: "paladin", subclassId: null, level: 2 });
+  const card = page.locator(".act-action .cf-card", { hasText: "Divine Smite" });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Use it after a melee weapon attack hits");
+  await expect(card).toContainText("2d8 radiant");
+  await expect(card).not.toContainText("Improved Divine Smite");
+  for (const sec of [".act-bonus", ".act-reaction"]) await expect(page.locator(sec)).not.toContainText("Divine Smite");
+  await be({ level: 11 });
+  await expect(page.locator(".act-action .cf-card", { hasText: "Divine Smite" })).toContainText("Improved Divine Smite already adds 1d8 radiant");
 });
 
 test("tooltips are readable in dark mode", async ({ browser }) => {

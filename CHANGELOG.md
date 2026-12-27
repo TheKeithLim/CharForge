@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Full text for every spell
+- The 42 spells that aren't in the SRD (Hex, Armor of Agathys, the paladin smites, Compelled Duel, Chromatic Orb and the rest) now have full descriptions of their rules, where they used to say "Not in the SRD: summary only". They're CharForge's own wording, not the book's, and say so. They show everywhere the SRD text does: the builder's ¶, the sheet's ▾ and the printed spell pages, which now also work without the SRD download.
+
+### Divine Smite on the Turn view
+- Divine Smite now shows under Attack, saying to use it after a melee weapon attack hits (you can decide once you know it hit), with its damage: 2d8 radiant for a 1st-level slot, +1d8 per level above, at most 5d8, +1d8 against an undead or a fiend, dice doubled on a critical hit. At level 11 it notes that Improved Divine Smite already adds 1d8 to every melee weapon hit.
+
 ### Monster lore: no pictures
 - Lore briefly showed a Wikimedia picture when it could find a free one. Very few monsters had one, and a search by name found the wrong thing (a screenshot of the game Rogue for "rogue"), so pictures are gone. The database refuses a picture in shared lore and removes the ones already shared. Run `supabase/schema.sql` again.
 
