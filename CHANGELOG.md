@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Divine Smite on the Turn view
+- Divine Smite now shows under Attack, saying to use it after a melee weapon attack hits (you can decide once you know it hit), with its damage: 2d8 radiant for a 1st-level slot, +1d8 per level above, at most 5d8, +1d8 against an undead or a fiend, dice doubled on a critical hit. At level 11 it notes that Improved Divine Smite already adds 1d8 to every melee weapon hit.
+
 ### Monster lore: no pictures
 - Lore briefly showed a Wikimedia picture when it could find a free one. Very few monsters had one, and a search by name found the wrong thing (a screenshot of the game Rogue for "rogue"), so pictures are gone. The database refuses a picture in shared lore and removes the ones already shared. Run `supabase/schema.sql` again.
 

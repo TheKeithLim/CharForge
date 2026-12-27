@@ -45114,6 +45114,21 @@ function CfSlotMini({ m, play }) {
 function cfActFeats(m) {
   const feats = [];
   for (const f of [...m.features, ...m.traits]) {
+    // Divine Smite isn't an action of its own: it's used on a hit, so it
+    // sits with the attacks, saying when to use it.
+    if (f.name === "Divine Smite") {
+      const imp = m.features.some((h) => h.name === "Improved Divine Smite");
+      feats.push({
+        key: `f-${f.name}-${f.source}`,
+        bucket: "action",
+        name: f.name,
+        sub: f.source,
+        meta:
+          "Use it after a melee weapon attack hits (you can decide once you know it hit): spend a spell slot for 2d8 radiant damage, +1d8 per slot level above 1st (at most 5d8), and +1d8 against an undead or a fiend. On a critical hit, roll the dice twice." +
+          (imp ? " Improved Divine Smite already adds 1d8 radiant to every melee weapon hit." : ""),
+      });
+      continue;
+    }
     const b =
       Ly(f.summary) ?? (/^Channel Divinity:/.test(f.name) ? "action" : null);
     if (!b) continue;
